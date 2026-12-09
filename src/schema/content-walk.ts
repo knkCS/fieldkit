@@ -9,6 +9,7 @@
 // `edges`, and a container hands what it holds back to the walk through its
 // `records` (ADR-0007), so the walk never learns a type's name.
 
+import { conditionHolds } from "./condition";
 import type {
 	EdgeTarget,
 	FieldTypePlugin,
@@ -64,7 +65,8 @@ type Visit = (
  * through its plugin's `records` — every Field of what it holds. Markers are
  * skipped, and so is a Field whose value is absent, or whose type no plugin
  * implements. A hidden Field is visited, as validation checks it (#223 D4),
- * and told so — as is every Field inside it: `inHidden`.
+ * and told so — as is every Field inside it: `inHidden`. A Field whose
+ * Condition does not hold against its record is hidden so (ADR-0032).
  */
 function walkFields(
 	fields: readonly Field[],
@@ -85,7 +87,11 @@ function walkFields(
 		const plugin = plugins.get(field.field_type);
 		if (!plugin) continue;
 		const at = [...segments, accessor];
-		const hidden = inHidden || Boolean(field.config.hidden);
+		// A Field whose Condition does not hold is a hidden one (ADR-0032).
+		const hidden =
+			inHidden ||
+			Boolean(field.config.hidden) ||
+			!conditionHolds(field, record, fields);
 		visit(field, plugin, value, at, hidden);
 		for (const held of plugin.records?.(field, value, context) ?? []) {
 			walkFields(
@@ -134,7 +140,8 @@ function walkData(
  * It reads data validation accepted, and checks nothing: a value of the wrong
  * shape yields no edge. Markers yield none, and neither does a `lookup`; a
  * hidden Field yields its edges like any other, so the Content Graph stays
- * complete (#223 D4). Throws on data that is not an object. `options` is
+ * complete (#223 D4) — and so does one whose Condition does not hold
+ * (ADR-0032). Throws on data that is not an object. `options` is
  * validation's: whose Blueprint each referenced Content is (`ValueContext`).
  */
 export function edges(
@@ -176,7 +183,8 @@ function toEdge(edge: ValueEdge, segments: readonly string[]): Edge {
  * Each Field weighs by its own `config.search`, inside a row as at the root:
  * `off` yields nothing, and Unset weighs `D`. A value yielding no text yields
  * nothing; markers yield none. A hidden Field — or one inside a hidden Field
- * — yields none unless its `search` is set, and then weighs that (#223 D4).
+ * — yields none unless its `search` is set, and then weighs that (#223 D4);
+ * so does a Field whose Condition does not hold (ADR-0032).
  * Throws on data that is not an object. `options` is validation's (`ValueContext`): a Reference's values
  * are read only against the Reference Spec they follow.
  */

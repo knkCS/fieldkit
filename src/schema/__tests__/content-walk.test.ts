@@ -150,3 +150,113 @@ describe("edges() and texts()", () => {
 		expect(texts(spec, { title: "Hi" }, new Map())).toEqual([]);
 	});
 });
+
+describe("texts and edges: Conditions (ADR-0032)", () => {
+	const kind = field("text", "kind");
+	const isBook = { field: "kind", operator: "eq" as const, value: "book" };
+	const conditional = (
+		type: string,
+		accessor: string,
+		extra: Partial<Field["config"]> = {},
+		more: Partial<Field> = {},
+	) =>
+		field(type, accessor, {
+			config: {
+				name: accessor,
+				api_accessor: accessor,
+				required: false,
+				instructions: "",
+				condition: isBook,
+				...extra,
+			},
+			...more,
+		});
+
+	it("yields no text for a Field whose Condition does not hold", () => {
+		const spec = resolved([kind, conditional("text", "title")]);
+		expect(
+			texts(spec, { kind: "journal", title: "Moby" }, builtInFieldTypes),
+		).toEqual([{ path: "/kind", weight: "D", text: "journal" }]);
+		expect(
+			texts(spec, { kind: "book", title: "Moby" }, builtInFieldTypes),
+		).toEqual([
+			{ path: "/kind", weight: "D", text: "book" },
+			{ path: "/title", weight: "D", text: "Moby" },
+		]);
+	});
+
+	it("yields it when the Field's own search is set", () => {
+		const spec = resolved([kind, conditional("text", "title", { search: "B" })]);
+		expect(
+			texts(spec, { kind: "journal", title: "Moby" }, builtInFieldTypes),
+		).toEqual([
+			{ path: "/kind", weight: "D", text: "journal" },
+			{ path: "/title", weight: "B", text: "Moby" },
+		]);
+	});
+
+	it("yields nothing inside it either, unless a Field's own search is set", () => {
+		const spec = resolved([
+			kind,
+			conditional(
+				"group",
+				"rows",
+				{},
+				{
+					children: [
+						field("text", "a"),
+						field("text", "b", {
+							config: {
+								name: "b",
+								api_accessor: "b",
+								required: false,
+								instructions: "",
+								search: "A",
+							},
+						}),
+					],
+				},
+			),
+		]);
+		expect(
+			texts(
+				spec,
+				{ kind: "journal", rows: [{ _id: "r1", a: "x", b: "y" }] },
+				builtInFieldTypes,
+			),
+		).toEqual([
+			{ path: "/kind", weight: "D", text: "journal" },
+			{ path: "/rows/r1/b", weight: "A", text: "y" },
+		]);
+	});
+
+	it("reads a row's own siblings", () => {
+		const spec = resolved([
+			field("group", "rows", {
+				children: [kind, conditional("text", "title")],
+			}),
+		]);
+		expect(
+			texts(
+				spec,
+				{
+					rows: [
+						{ _id: "r1", kind: "book", title: "Moby" },
+						{ _id: "r2", kind: "journal", title: "Dick" },
+					],
+				},
+				builtInFieldTypes,
+			).map((t) => t.path),
+		).toEqual(["/rows/r1/kind", "/rows/r1/title", "/rows/r2/kind"]);
+	});
+
+	it("still yields a non-applying Field's edges", () => {
+		const spec = resolved([kind, conditional("media", "cover")]);
+		expect(
+			edges(spec, { kind: "journal", cover: ["m1"] }, builtInFieldTypes),
+		).toEqual(edges(spec, { kind: "book", cover: ["m1"] }, builtInFieldTypes));
+		expect(
+			edges(spec, { kind: "journal", cover: ["m1"] }, builtInFieldTypes),
+		).toHaveLength(1);
+	});
+});
