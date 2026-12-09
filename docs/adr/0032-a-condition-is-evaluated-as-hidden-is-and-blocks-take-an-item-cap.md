@@ -19,6 +19,7 @@ The data contract freezes with the first Blueprint Release (ADR-0024). What a Co
 - **A Field whose Condition does not hold is treated exactly as a `hidden` Field is (#223 D4):** the form does not render it, read mode does not show it, and it is never `required`, nor is any Field inside it, at any depth. A value it holds is still checked against its type.
 - **A value left behind is no error.** When the Author switches the controlling `select` from one alternative to another, the Fields of the first keep their values in the form and in stored data. They are not stripped on save. Switching back shows them again. Rejecting such a value would make every stored Content that changed its switch invalid, and a rule once relaxed may never tighten again (ADR-0019): the loosest rule is the one we can still change.
 - **A Field whose Condition holds is an ordinary Field**: `required` applies as written.
+- **Search texts and edges follow `hidden` too.** `texts` yields nothing for a Field whose Condition does not hold, nor for anything inside it, unless its own `search` is set, as for a hidden Field (#223 D4). `edges` yields its edges like any other Field's, as a hidden Field's are, so the Content Graph stays complete whatever the switch says.
 
 ### Whose value a Condition reads
 
@@ -40,9 +41,11 @@ The controlling value is read in canonical form (ADR-0021).
 
 An Unset controlling value makes `eq`, `in` and `exists` false and `neq` and `not_in` true.
 
+`eq` and `neq` compare against one scalar (a string, a number or a boolean), and `in` and `not_in` against a list of scalars. An object, or a list holding one, is no valid `value`.
+
 ### `validateSpec` checks a Condition
 
-TS's `validateSpec` and Go's settings validation report a Condition that names no sibling, names a Marker, a container or itself, carries a `value` that does not fit its operator (`in` and `not_in` need a list that is not empty, `eq` and `neq` a value that is not Unset, `exists` none), or closes a cycle. Each is one new error code, `invalid_condition`, at the Field's `config/condition`, its `reason` param naming which. A new code is an addition (ADR-0019).
+TS's `validateSpec` and Go's settings validation report a Condition that names no sibling (`unknown_field`), names a Marker or a container (`not_a_value`) or itself (`self`), has an operator outside the five (`unknown_operator`), carries a `value` that does not fit its operator (`invalid_value`: `in` and `not_in` need a list of scalars that is not empty, `eq` and `neq` a scalar, `exists` none), or closes a cycle (`cycle`). Each is one new error code, `invalid_condition`, at the Field's `config/condition`, its `reason` param naming which. A new code is an addition (ADR-0019).
 
 ### Blocks take `min_items` and `max_items`
 
@@ -58,6 +61,6 @@ TS's `validateSpec` and Go's settings validation report a Condition that names n
 ## Consequences
 
 - `specToZodSchema` can no longer be a fixed shape for a Spec with Conditions: a conditional Field is optional in the shape and required, when its Condition holds, by a refinement over its record.
-- The conformance fixtures of `validate-spec` and `validate-value` gain cases for every operator, chaining, a cycle, a left-behind value and the Blocks caps, so that TS and Go answer alike.
+- The conformance fixtures of `validate-spec`, `validate-value` and `texts` gain cases for every operator, chaining, a cycle, a left-behind value and the Blocks caps, so that TS and Go answer alike.
 - The spec editor's authoring UI for Conditions stays a known limitation; this ADR is the semantics it will author.
 - A generator, the agent control plane's Modeling Flow among them, may mark a conditional Field `required` once it targets the release that carries this.
