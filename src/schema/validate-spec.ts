@@ -1,4 +1,10 @@
 import { blockTypeSpecs, duplicateBlockTypes } from "./block-types";
+import {
+	CONDITION_OPERATORS,
+	conditionOf,
+	controlsCondition,
+	isScalar,
+} from "./condition";
 import { partitionSchemaBySections } from "./partition";
 import { partitionTabByCards } from "./partition-cards";
 import type { FieldTypePlugin, Position } from "./plugin";
@@ -62,7 +68,13 @@ export type SpecFieldErrorCode =
 	/** A settings key the type's `settingsSchema` does not declare. */
 	| "unknown_setting"
 	/** A declared setting whose value the type's `settingsSchema` refuses. */
-	| "invalid_setting";
+	| "invalid_setting"
+	/** A malformed Condition (ADR-0032), at the Field's `config/condition`,
+	 * its `reason` param naming the fault: `unknown_field` (no sibling has
+	 * that Accessor), `not_a_value` (a Marker or a container), `self`,
+	 * `unknown_operator`, `invalid_value` (a `value` that does not fit the
+	 * operator) or `cycle`. */
+	| "invalid_condition";
 
 export interface SpecFieldError {
 	accessor: string;
@@ -177,6 +189,7 @@ export function validateSpec(
 	checkBlockTypes(fields, [], plugins, fieldErrors);
 	checkSettingsRules(fields, [], plugins, fieldErrors);
 	checkFields(fields, [], "root", plugins, options.policy, fieldErrors);
+	checkConditions(fields, [], plugins, fieldErrors);
 	if (options.resolved) {
 		checkReleaseSettings(fields, [], plugins, fieldErrors);
 	}
@@ -670,4 +683,114 @@ function checkFields(
 			);
 		}
 	}
+}
+
+/** Why a Condition is malformed: `invalid_condition`'s `reason` param. */
+type ConditionFault =
+	| "unknown_field"
+	| "not_a_value"
+	| "self"
+	| "unknown_operator"
+	| "invalid_value"
+	| "cycle";
+
+/**
+ * ADR-0032: a Condition names a sibling — a Field of the same record, Markers
+ * no boundary — that holds a scalar value, never itself; its operator is one
+ * of the five; its `value` fits the operator; and no chain of Conditions
+ * closes a cycle. A fault is `invalid_condition` at the Field's
+ * `config/condition`, with the first fault found as its `reason`, in that
+ * order: one error per Condition. Only a Condition with no other fault can
+ * close a cycle, and every Field on the cycle is reported.
+ *
+ * Each field list is its own record: a Group's `children`, a Block Type's
+ * Fields and a Reference Spec are checked against their own siblings, as the
+ * value is read (`conditionHolds`). Go's `ValidateSpec` has the same rule.
+ */
+function checkConditions(
+	fields: Field[],
+	list: Segments,
+	plugins: Map<string, FieldTypePlugin>,
+	fieldErrors: SpecFieldError[],
+): void {
+	const byAccessor = new Map<string, Field>();
+	for (const field of fields) {
+		// The first of a duplicate Accessor, as the value is read.
+		if (!byAccessor.has(field.config.api_accessor)) {
+			byAccessor.set(field.config.api_accessor, field);
+		}
+	}
+	const faults = new Map<Field, ConditionFault>();
+	// The Field each well-formed Condition reads, for the cycle check.
+	const reads = new Map<Field, Field>();
+	for (const field of fields) {
+		const condition = conditionOf(field);
+		if (!condition) continue;
+		const fault = conditionFault(field, condition, byAccessor);
+		if (fault) {
+			faults.set(field, fault);
+		} else {
+			reads.set(field, byAccessor.get(condition.field as string) as Field);
+		}
+	}
+	for (const field of reads.keys()) {
+		if (closesCycle(field, reads)) faults.set(field, "cycle");
+	}
+	for (const field of fields) {
+		const accessor = field.config.api_accessor;
+		const segments = [...list, accessor];
+		const reason = faults.get(field);
+		if (reason) {
+			fieldErrors.push({
+				accessor,
+				code: "invalid_condition",
+				message: `Field "${accessor}" has an invalid condition (${reason})`,
+				path: toPath([...segments, "config", "condition"]),
+				params: { reason },
+			});
+		}
+		for (const nested of nestedSpecs(field, segments, "root", plugins)) {
+			checkConditions(nested.fields, nested.list, plugins, fieldErrors);
+		}
+	}
+}
+
+function conditionFault(
+	field: Field,
+	condition: Record<string, unknown>,
+	byAccessor: ReadonlyMap<string, Field>,
+): ConditionFault | undefined {
+	const named = condition.field;
+	if (named === field.config.api_accessor) return "self";
+	const controller =
+		typeof named === "string" ? byAccessor.get(named) : undefined;
+	if (!controller) return "unknown_field";
+	if (!controlsCondition(controller)) return "not_a_value";
+	const operator = condition.operator;
+	if (
+		typeof operator !== "string" ||
+		!(CONDITION_OPERATORS as readonly string[]).includes(operator)
+	) {
+		return "unknown_operator";
+	}
+	// Read canonically: a `value` of `null` or `""` is Unset (ADR-0021).
+	const value = canonicalValue(condition.value);
+	const fits =
+		operator === "exists"
+			? value === undefined
+			: operator === "in" || operator === "not_in"
+				? Array.isArray(value) && value.length > 0 && value.every(isScalar)
+				: isScalar(value);
+	return fits ? undefined : "invalid_value";
+}
+
+/** Whether following `reads` from `field` comes back to it. */
+function closesCycle(field: Field, reads: ReadonlyMap<Field, Field>): boolean {
+	const seen = new Set<Field>();
+	for (let at = reads.get(field); at; at = reads.get(at)) {
+		if (at === field) return true;
+		if (seen.has(at)) return false;
+		seen.add(at);
+	}
+	return false;
 }
