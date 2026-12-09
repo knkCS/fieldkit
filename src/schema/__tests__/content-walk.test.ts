@@ -186,7 +186,10 @@ describe("texts and edges: Conditions (ADR-0032)", () => {
 	});
 
 	it("yields it when the Field's own search is set", () => {
-		const spec = resolved([kind, conditional("text", "title", { search: "B" })]);
+		const spec = resolved([
+			kind,
+			conditional("text", "title", { search: "B" }),
+		]);
 		expect(
 			texts(spec, { kind: "journal", title: "Moby" }, builtInFieldTypes),
 		).toEqual([

@@ -296,7 +296,8 @@ class ConditionalZodType extends ZodType<unknown, ConditionalDef> {
 	override _parse(input: ParseInput): ParseReturnType<unknown> {
 		const { field, fields, applies, hidden } = this._def;
 		const record: unknown = input.parent?.data;
-		const holds = isPlainObject(record) && conditionHolds(field, record, fields);
+		const holds =
+			isPlainObject(record) && conditionHolds(field, record, fields);
 		return (holds ? applies : hidden)._parse(input);
 	}
 }

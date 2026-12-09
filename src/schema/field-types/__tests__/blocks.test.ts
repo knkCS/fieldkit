@@ -342,9 +342,7 @@ describe("blocks caps: min_items and max_items (ADR-0032)", () => {
 		expect(validate(1)).toEqual([{ path: "/content", code: "too_small" }]);
 		expect(validate(2)).toEqual([]);
 		expect(validate(3)).toEqual([]);
-		expect(validate(4)).toEqual([
-			{ path: "/content", code: "too_many_items" },
-		]);
+		expect(validate(4)).toEqual([{ path: "/content", code: "too_many_items" }]);
 	});
 
 	it("caps Blocks of any shape, with no Block Types declared", () => {
