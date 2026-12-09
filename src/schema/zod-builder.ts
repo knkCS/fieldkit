@@ -5,14 +5,17 @@ import {
 	type SyncParseReturnType,
 	ZodObject,
 	type ZodRawShape,
+	ZodType,
 	type ZodTypeAny,
+	type ZodTypeDef,
 	z,
 } from "zod";
+import { conditionHolds, conditionOf } from "./condition";
 import { valueDocuments } from "./documents";
 import type { FieldTypePlugin, ValueContext } from "./plugin";
 import { mintMissingIds } from "./row-ids";
 import type { Field } from "./types";
-import { stripUnset } from "./unset";
+import { isPlainObject, stripUnset } from "./unset";
 
 /** Structural field types that don't produce a value in the form data.
  * One set covers BOTH paths: specToZodSchema (schema) and getDefaultValues
@@ -161,16 +164,21 @@ function canonicalResult<T>(
 /**
  * What a composed object checks: a form's values (`form`, hidden Fields
  * skipped), stored data (`stored`, hidden Fields checked but not required),
- * or stored data inside a hidden Field (`hidden`, no Field required).
+ * or either inside a Field that is hidden or whose Condition does not hold
+ * (`formHidden`, `hidden`: no Field required, #223 D4, ADR-0032).
  */
-type BuildMode = "form" | "stored" | "hidden";
+type BuildMode = "form" | "formHidden" | "stored" | "hidden";
 
 /** One level of a Spec as a Zod object. Called again, through the
  * `composeChildren` argument below, for every container plugin that holds
  * child Fields — so a Fieldset's children obey the same rules its siblings do,
  * and a Fieldset embedding a Fieldset composes all the way down. Termination
  * is `resolveSpec()`'s job: it rejects a Blueprint cycle before children ever
- * reach here. */
+ * reach here.
+ *
+ * A Field with a Condition (ADR-0032) is composed twice: as it is declared,
+ * and as a hidden Field is — optional, nothing inside it required. Which one
+ * checks its value is decided per record, by {@link ConditionalZodType}. */
 function buildObject(
 	fields: Field[],
 	pluginMap: PluginMap,
@@ -181,20 +189,23 @@ function buildObject(
 	const context: ValueContext | undefined = options?.targetBlueprint
 		? { targetBlueprint: options.targetBlueprint }
 		: undefined;
+	const form = mode === "form" || mode === "formHidden";
+	const inHidden = mode === "formHidden" || mode === "hidden";
 
-	for (const declared of fields) {
-		if (mode === "form" && !fieldProducesValue(declared)) continue;
-		if (mode !== "form" && !fieldHoldsValue(declared)) continue;
-		const field =
-			mode === "form"
-				? declared
-				: storedValueField(declared, mode === "hidden");
-
-		const plugin = pluginMap.get(field.field_type);
-		if (!plugin) continue;
-
-		const childMode: BuildMode =
-			mode === "form" ? "form" : field.config.hidden ? "hidden" : "stored";
+	/** The Field's Zod type, as declared or — `hidden` — as a hidden Field's. */
+	const typeOf = (
+		declared: Field,
+		plugin: FieldTypePlugin,
+		hidden: boolean,
+	): ZodTypeAny => {
+		// A form skips a hidden Field before here, so this marks only what sits
+		// inside one, or a Field whose Condition does not hold.
+		const field = storedValueField(declared, hidden);
+		const childMode: BuildMode = field.config.hidden
+			? form
+				? "formHidden"
+				: "hidden"
+			: mode;
 		let zodType = plugin.toZodType(
 			field as Field<unknown>,
 			(children) =>
@@ -227,11 +238,67 @@ function buildObject(
 		if (options?.overrides?.[field.config.api_accessor]) {
 			zodType = options.overrides[field.config.api_accessor](zodType);
 		}
+		return zodType;
+	};
 
-		shape[field.config.api_accessor] = zodType;
+	for (const declared of fields) {
+		if (form && !fieldProducesValue(declared)) continue;
+		if (!form && !fieldHoldsValue(declared)) continue;
+
+		const plugin = pluginMap.get(declared.field_type);
+		if (!plugin) continue;
+
+		const declaredType = typeOf(declared, plugin, inHidden);
+		// Inside a hidden Field both compositions are the same: nothing is
+		// required either way.
+		shape[declared.config.api_accessor] =
+			inHidden || !conditionOf(declared)
+				? declaredType
+				: new ConditionalZodType({
+						field: declared,
+						fields,
+						applies: declaredType,
+						hidden: typeOf(declared, plugin, true),
+					});
 	}
 
 	return z.object(shape);
+}
+
+interface ConditionalDef extends ZodTypeDef {
+	field: Field;
+	/** The Field's record's Fields: its siblings. */
+	fields: readonly Field[];
+	/** The Field as declared, checking its value while its Condition holds. */
+	applies: ZodTypeAny;
+	/** The Field as a hidden one: optional, nothing inside it required. */
+	hidden: ZodTypeAny;
+}
+
+/**
+ * A Field with a Condition (ADR-0032), in its record's shape. Its value is
+ * checked as the Field is declared while the Condition holds against the
+ * record — a `required` one reports `required` at its own path, as any
+ * required Field does, so a form's error display and tab badges need nothing
+ * new — and as a hidden Field's while it does not: still type-checked, never
+ * required, nothing inside it required (#223 D4).
+ *
+ * The record is the parse context's parent: Zod parses each key of an object
+ * with the object's own context as `parent`, whose `data` is the record. That
+ * is how one key reads its siblings and the object stays a `ZodObject` — a
+ * refinement over the record would make it a `ZodEffects`, which the
+ * containers' `.extend()` and `.passthrough()`, and the Consumers reading
+ * `.shape`, cannot take. So it must be the outermost type of its key, which
+ * `buildObject` makes it. Parsed on its own, with no record, it is optional:
+ * the hidden composition checks.
+ */
+class ConditionalZodType extends ZodType<unknown, ConditionalDef> {
+	override _parse(input: ParseInput): ParseReturnType<unknown> {
+		const { field, fields, applies, hidden } = this._def;
+		const record: unknown = input.parent?.data;
+		const holds = isPlainObject(record) && conditionHolds(field, record, fields);
+		return (holds ? applies : hidden)._parse(input);
+	}
 }
 
 /**

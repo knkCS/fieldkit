@@ -1,5 +1,6 @@
 // src/schema/validate-value.ts
 import type { ZodIssue } from "zod";
+import { conditionHolds } from "./condition";
 import { valueDocuments } from "./documents";
 import type { FieldTypePlugin, ValueContext } from "./plugin";
 import { itemSegments, toIdPath } from "./row-ids";
@@ -119,7 +120,9 @@ export const VALUE_CAPS = {
  * form's schema ignores them, and so are the value-less Markers. A hidden
  * Field is checked when its value is present, but never `required` — no form
  * can fill it — and neither is any Field inside it, at any depth (#223 D4);
- * the form's schema still skips it. A Field whose type is not among `plugins`
+ * the form's schema still skips it. A Field whose Condition does not hold
+ * against its record is treated exactly so (ADR-0032), and a value left on it
+ * is no error. A Field whose type is not among `plugins`
  * is skipped. Data that is not an object is one `invalid_type` at `""`.
  *
  * Containers are validated through their `toZodType` like any type, and so
@@ -181,8 +184,12 @@ export function validateValue(
 		if (!fieldHoldsValue(declared)) continue;
 		const plugin = pluginMap.get(declared.field_type);
 		if (!plugin) continue;
-		// A hidden Field is checked, but never required (#223 D4).
-		const field = storedValueField(declared);
+		// A hidden Field is checked, but never required (#223 D4), and so is
+		// one whose Condition does not hold (ADR-0032).
+		const field = storedValueField(
+			declared,
+			!conditionHolds(declared, canonical, spec),
+		);
 
 		const accessor = field.config.api_accessor;
 		const at = [accessor];
