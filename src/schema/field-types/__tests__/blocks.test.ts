@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import type { Field } from "../../types";
+import { validateSpec } from "../../validate-spec";
+import { validateValue } from "../../validate-value";
 import { specToZodSchema } from "../../zod-builder";
 import type { BlockDefinition, BlocksSettings } from "../blocks";
 import { blocksPlugin } from "../blocks";
@@ -303,5 +305,60 @@ describe("blocksPlugin", () => {
 		expect(
 			schema.safeParse({ blocks: [{ _id: "r21", _type: "video" }] }).success,
 		).toBe(false);
+	});
+});
+
+describe("blocks caps: min_items and max_items (ADR-0032)", () => {
+	const plugins = new Map(builtInFieldTypes.map((p) => [p.id, p]));
+
+	it("accepts both as settings, and refuses a negative one", () => {
+		const capped = createField({
+			settings: { allowed_blocks: [], min_items: 1, max_items: 1 },
+		});
+		expect(validateSpec([capped], plugins).fieldErrors).toEqual([]);
+		const negative = createField({
+			settings: { allowed_blocks: [], min_items: -1 },
+		});
+		expect(
+			validateSpec([negative], plugins).fieldErrors.map((e) => [
+				e.code,
+				e.path,
+			]),
+		).toEqual([["invalid_setting", "/content/settings/min_items"]]);
+	});
+
+	it("reports fewer Blocks than min_items as too_small and more than max_items as too_many_items", () => {
+		const capped = createField({
+			settings: {
+				allowed_blocks: [{ type: "quote", name: "Quote", fields: [] }],
+				min_items: 2,
+				max_items: 3,
+			},
+		});
+		const blocks = (n: number) =>
+			Array.from({ length: n }, (_, i) => ({ _id: `b${i}`, _type: "quote" }));
+		const validate = (n: number) =>
+			validateValue([capped], { content: blocks(n) }, builtInFieldTypes);
+		expect(validate(1)).toEqual([{ path: "/content", code: "too_small" }]);
+		expect(validate(2)).toEqual([]);
+		expect(validate(3)).toEqual([]);
+		expect(validate(4)).toEqual([
+			{ path: "/content", code: "too_many_items" },
+		]);
+	});
+
+	it("caps Blocks of any shape, with no Block Types declared", () => {
+		const schema = blocksPlugin.toZodType(
+			createField({ settings: { allowed_blocks: [], max_items: 1 } }),
+		);
+		const issues = schema.safeParse([
+			{ _id: "a", _type: "x" },
+			{ _id: "b", _type: "y" },
+		]);
+		expect(issues.success).toBe(false);
+		expect(issues.error?.issues[0]).toMatchObject({
+			code: "too_big",
+			maximum: 1,
+		});
 	});
 });

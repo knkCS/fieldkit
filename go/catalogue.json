@@ -43,6 +43,14 @@
 			"settings_schema": {
 				"type": "object",
 				"properties": {
+					"min_items": {
+						"type": "integer",
+						"minimum": 0
+					},
+					"max_items": {
+						"type": "integer",
+						"minimum": 0
+					},
 					"allowed_blocks": {
 						"type": "array",
 						"items": {
