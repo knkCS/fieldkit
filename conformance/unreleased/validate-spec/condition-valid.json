@@ -1,0 +1,227 @@
+{
+	"description": "Well-formed Conditions are valid (ADR-0032): every operator with a value that fits it, a sibling on another Tab of the same record (a Section is no boundary), a Condition reading a Field that has one itself, and the same in a Group's children",
+	"spec": [
+		{
+			"field_type": "section",
+			"config": {
+				"name": "first",
+				"api_accessor": "first",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "select",
+			"config": {
+				"name": "kind",
+				"api_accessor": "kind",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"options": [
+					{
+						"key": "a",
+						"label": "A"
+					},
+					{
+						"key": "b",
+						"label": "B"
+					},
+					{
+						"key": "c",
+						"label": "C"
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "checkboxes",
+			"config": {
+				"name": "topics",
+				"api_accessor": "topics",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"options": [
+					{
+						"key": "x",
+						"label": "X"
+					},
+					{
+						"key": "y",
+						"label": "Y"
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "section",
+			"config": {
+				"name": "second",
+				"api_accessor": "second",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "a",
+				"api_accessor": "a",
+				"required": true,
+				"instructions": "",
+				"condition": {
+					"field": "kind",
+					"operator": "eq",
+					"value": "a"
+				}
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "b",
+				"api_accessor": "b",
+				"required": false,
+				"instructions": "",
+				"condition": {
+					"field": "kind",
+					"operator": "neq",
+					"value": "a"
+				}
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "c",
+				"api_accessor": "c",
+				"required": false,
+				"instructions": "",
+				"condition": {
+					"field": "topics",
+					"operator": "in",
+					"value": [
+						"x",
+						"y"
+					]
+				}
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "d",
+				"api_accessor": "d",
+				"required": false,
+				"instructions": "",
+				"condition": {
+					"field": "kind",
+					"operator": "not_in",
+					"value": [
+						"a",
+						1,
+						true
+					]
+				}
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "e",
+				"api_accessor": "e",
+				"required": false,
+				"instructions": "",
+				"condition": {
+					"field": "a",
+					"operator": "exists"
+				}
+			},
+			"system": false
+		},
+		{
+			"field_type": "number",
+			"config": {
+				"name": "n",
+				"api_accessor": "n",
+				"required": false,
+				"instructions": "",
+				"condition": {
+					"field": "e",
+					"operator": "eq",
+					"value": 2.5
+				}
+			},
+			"system": false
+		},
+		{
+			"field_type": "group",
+			"config": {
+				"name": "rows",
+				"api_accessor": "rows",
+				"required": false,
+				"instructions": ""
+			},
+			"children": [
+				{
+					"field_type": "select",
+					"config": {
+						"name": "kind",
+						"api_accessor": "kind",
+						"required": false,
+						"instructions": ""
+					},
+					"settings": {
+						"options": [
+							{
+								"key": "a",
+								"label": "A"
+							},
+							{
+								"key": "b",
+								"label": "B"
+							},
+							{
+								"key": "c",
+								"label": "C"
+							}
+						]
+					},
+					"system": false
+				},
+				{
+					"field_type": "text",
+					"config": {
+						"name": "isbn",
+						"api_accessor": "isbn",
+						"required": true,
+						"instructions": "",
+						"condition": {
+							"field": "kind",
+							"operator": "in",
+							"value": [
+								"a"
+							]
+						}
+					},
+					"system": false
+				}
+			],
+			"system": false
+		}
+	],
+	"expect": {
+		"validateSpec": []
+	}
+}

@@ -1,0 +1,127 @@
+{
+	"description": "A Condition naming its own Field is invalid_condition (self, ADR-0032), at the root, in a Group's children, in a Block Type and in a Reference Spec",
+	"spec": [
+		{
+			"field_type": "text",
+			"config": {
+				"name": "isbn",
+				"api_accessor": "isbn",
+				"required": false,
+				"instructions": "",
+				"condition": {
+					"field": "isbn",
+					"operator": "exists"
+				}
+			},
+			"system": false
+		},
+		{
+			"field_type": "group",
+			"config": {
+				"name": "rows",
+				"api_accessor": "rows",
+				"required": false,
+				"instructions": ""
+			},
+			"children": [
+				{
+					"field_type": "text",
+					"config": {
+						"name": "isbn",
+						"api_accessor": "isbn",
+						"required": false,
+						"instructions": "",
+						"condition": {
+							"field": "isbn",
+							"operator": "exists"
+						}
+					},
+					"system": false
+				}
+			],
+			"system": false
+		},
+		{
+			"field_type": "blocks",
+			"config": {
+				"name": "content",
+				"api_accessor": "content",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"allowed_blocks": [
+					{
+						"type": "part",
+						"name": "Part",
+						"fields": [
+							{
+								"field_type": "text",
+								"config": {
+									"name": "isbn",
+									"api_accessor": "isbn",
+									"required": false,
+									"instructions": "",
+									"condition": {
+										"field": "isbn",
+										"operator": "exists"
+									}
+								},
+								"system": false
+							}
+						]
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "reference",
+			"config": {
+				"name": "related",
+				"api_accessor": "related",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"spec": [
+					{
+						"field_type": "text",
+						"config": {
+							"name": "isbn",
+							"api_accessor": "isbn",
+							"required": false,
+							"instructions": "",
+							"condition": {
+								"field": "isbn",
+								"operator": "exists"
+							}
+						},
+						"system": false
+					}
+				]
+			},
+			"system": false
+		}
+	],
+	"expect": {
+		"validateSpec": [
+			{
+				"path": "/isbn/config/condition",
+				"code": "invalid_condition"
+			},
+			{
+				"path": "/rows/children/isbn/config/condition",
+				"code": "invalid_condition"
+			},
+			{
+				"path": "/content/settings/allowed_blocks/0/fields/isbn/config/condition",
+				"code": "invalid_condition"
+			},
+			{
+				"path": "/related/settings/spec/isbn/config/condition",
+				"code": "invalid_condition"
+			}
+		]
+	}
+}

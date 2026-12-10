@@ -1,0 +1,339 @@
+{
+	"description": "A Condition reads its sibling in its own record (ADR-0032): two rows of one Group require different Fields, a Block and a resolved Fieldset's record read their own switch; a Field inside a Field whose Condition does not hold is never required, at any depth",
+	"spec": [
+		{
+			"field_type": "group",
+			"config": {
+				"name": "rows",
+				"api_accessor": "rows",
+				"required": false,
+				"instructions": ""
+			},
+			"children": [
+				{
+					"field_type": "select",
+					"config": {
+						"name": "kind",
+						"api_accessor": "kind",
+						"required": false,
+						"instructions": ""
+					},
+					"settings": {
+						"options": [
+							{
+								"key": "a",
+								"label": "A"
+							},
+							{
+								"key": "b",
+								"label": "B"
+							},
+							{
+								"key": "c",
+								"label": "C"
+							}
+						]
+					},
+					"system": false
+				},
+				{
+					"field_type": "text",
+					"config": {
+						"name": "isbn",
+						"api_accessor": "isbn",
+						"required": true,
+						"instructions": "",
+						"condition": {
+							"field": "kind",
+							"operator": "eq",
+							"value": "a"
+						}
+					},
+					"system": false
+				},
+				{
+					"field_type": "text",
+					"config": {
+						"name": "issn",
+						"api_accessor": "issn",
+						"required": true,
+						"instructions": "",
+						"condition": {
+							"field": "kind",
+							"operator": "eq",
+							"value": "b"
+						}
+					},
+					"system": false
+				}
+			],
+			"system": false
+		},
+		{
+			"field_type": "blocks",
+			"config": {
+				"name": "content",
+				"api_accessor": "content",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"allowed_blocks": [
+					{
+						"type": "part",
+						"name": "Part",
+						"fields": [
+							{
+								"field_type": "select",
+								"config": {
+									"name": "kind",
+									"api_accessor": "kind",
+									"required": false,
+									"instructions": ""
+								},
+								"settings": {
+									"options": [
+										{
+											"key": "a",
+											"label": "A"
+										},
+										{
+											"key": "b",
+											"label": "B"
+										},
+										{
+											"key": "c",
+											"label": "C"
+										}
+									]
+								},
+								"system": false
+							},
+							{
+								"field_type": "text",
+								"config": {
+									"name": "isbn",
+									"api_accessor": "isbn",
+									"required": true,
+									"instructions": "",
+									"condition": {
+										"field": "kind",
+										"operator": "eq",
+										"value": "a"
+									}
+								},
+								"system": false
+							}
+						]
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "fieldset",
+			"config": {
+				"name": "address",
+				"api_accessor": "address",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"blueprint": "bp-address"
+			},
+			"children": [
+				{
+					"field_type": "select",
+					"config": {
+						"name": "kind",
+						"api_accessor": "kind",
+						"required": false,
+						"instructions": ""
+					},
+					"settings": {
+						"options": [
+							{
+								"key": "a",
+								"label": "A"
+							},
+							{
+								"key": "b",
+								"label": "B"
+							},
+							{
+								"key": "c",
+								"label": "C"
+							}
+						]
+					},
+					"system": false
+				},
+				{
+					"field_type": "text",
+					"config": {
+						"name": "street",
+						"api_accessor": "street",
+						"required": true,
+						"instructions": "",
+						"condition": {
+							"field": "kind",
+							"operator": "neq",
+							"value": "a"
+						}
+					},
+					"system": false
+				},
+				{
+					"field_type": "text",
+					"config": {
+						"name": "box",
+						"api_accessor": "box",
+						"required": true,
+						"instructions": "",
+						"condition": {
+							"field": "kind",
+							"operator": "eq",
+							"value": "a"
+						}
+					},
+					"system": false
+				}
+			],
+			"system": false
+		},
+		{
+			"field_type": "select",
+			"config": {
+				"name": "mode",
+				"api_accessor": "mode",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"options": [
+					{
+						"key": "a",
+						"label": "A"
+					},
+					{
+						"key": "b",
+						"label": "B"
+					},
+					{
+						"key": "c",
+						"label": "C"
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "group",
+			"config": {
+				"name": "extra",
+				"api_accessor": "extra",
+				"required": false,
+				"instructions": "",
+				"condition": {
+					"field": "mode",
+					"operator": "eq",
+					"value": "b"
+				}
+			},
+			"children": [
+				{
+					"field_type": "text",
+					"config": {
+						"name": "name",
+						"api_accessor": "name",
+						"required": true,
+						"instructions": ""
+					},
+					"system": false
+				},
+				{
+					"field_type": "group",
+					"config": {
+						"name": "inner",
+						"api_accessor": "inner",
+						"required": false,
+						"instructions": ""
+					},
+					"children": [
+						{
+							"field_type": "text",
+							"config": {
+								"name": "deep",
+								"api_accessor": "deep",
+								"required": true,
+								"instructions": ""
+							},
+							"system": false
+						}
+					],
+					"system": false
+				}
+			],
+			"system": false
+		}
+	],
+	"data": {
+		"rows": [
+			{
+				"_id": "r1",
+				"kind": "a"
+			},
+			{
+				"_id": "r2",
+				"kind": "b"
+			}
+		],
+		"content": [
+			{
+				"_id": "b1",
+				"_type": "part",
+				"kind": "a"
+			},
+			{
+				"_id": "b2",
+				"_type": "part",
+				"kind": "b"
+			}
+		],
+		"address": {
+			"kind": "a"
+		},
+		"mode": "a",
+		"extra": [
+			{
+				"_id": "e1",
+				"inner": [
+					{
+						"_id": "i1"
+					}
+				]
+			}
+		]
+	},
+	"expect": {
+		"validateSpec": [],
+		"validateValue": [
+			{
+				"path": "/rows/r1/isbn",
+				"code": "required"
+			},
+			{
+				"path": "/rows/r2/issn",
+				"code": "required"
+			},
+			{
+				"path": "/content/b1/isbn",
+				"code": "required"
+			},
+			{
+				"path": "/address/box",
+				"code": "required"
+			}
+		]
+	}
+}

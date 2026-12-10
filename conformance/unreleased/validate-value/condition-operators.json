@@ -1,0 +1,205 @@
+{
+	"description": "Each operator against a select (ADR-0032): a required Field left Unset is required exactly while its Condition holds — eq and in when the value matches, neq and not_in when it does not, exists when it is set",
+	"spec": [
+		{
+			"field_type": "select",
+			"config": {
+				"name": "kind",
+				"api_accessor": "kind",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"options": [
+					{
+						"key": "a",
+						"label": "A"
+					},
+					{
+						"key": "b",
+						"label": "B"
+					},
+					{
+						"key": "c",
+						"label": "C"
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "eq_a",
+				"api_accessor": "eq_a",
+				"required": true,
+				"instructions": "",
+				"condition": {
+					"field": "kind",
+					"operator": "eq",
+					"value": "a"
+				}
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "eq_b",
+				"api_accessor": "eq_b",
+				"required": true,
+				"instructions": "",
+				"condition": {
+					"field": "kind",
+					"operator": "eq",
+					"value": "b"
+				}
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "neq_a",
+				"api_accessor": "neq_a",
+				"required": true,
+				"instructions": "",
+				"condition": {
+					"field": "kind",
+					"operator": "neq",
+					"value": "a"
+				}
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "neq_b",
+				"api_accessor": "neq_b",
+				"required": true,
+				"instructions": "",
+				"condition": {
+					"field": "kind",
+					"operator": "neq",
+					"value": "b"
+				}
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "in_ab",
+				"api_accessor": "in_ab",
+				"required": true,
+				"instructions": "",
+				"condition": {
+					"field": "kind",
+					"operator": "in",
+					"value": [
+						"a",
+						"b"
+					]
+				}
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "in_bc",
+				"api_accessor": "in_bc",
+				"required": true,
+				"instructions": "",
+				"condition": {
+					"field": "kind",
+					"operator": "in",
+					"value": [
+						"b",
+						"c"
+					]
+				}
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "not_in_ab",
+				"api_accessor": "not_in_ab",
+				"required": true,
+				"instructions": "",
+				"condition": {
+					"field": "kind",
+					"operator": "not_in",
+					"value": [
+						"a",
+						"b"
+					]
+				}
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "not_in_bc",
+				"api_accessor": "not_in_bc",
+				"required": true,
+				"instructions": "",
+				"condition": {
+					"field": "kind",
+					"operator": "not_in",
+					"value": [
+						"b",
+						"c"
+					]
+				}
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "exists",
+				"api_accessor": "exists",
+				"required": true,
+				"instructions": "",
+				"condition": {
+					"field": "kind",
+					"operator": "exists"
+				}
+			},
+			"system": false
+		}
+	],
+	"data": {
+		"kind": "a"
+	},
+	"expect": {
+		"validateSpec": [],
+		"validateValue": [
+			{
+				"path": "/eq_a",
+				"code": "required"
+			},
+			{
+				"path": "/neq_b",
+				"code": "required"
+			},
+			{
+				"path": "/in_ab",
+				"code": "required"
+			},
+			{
+				"path": "/not_in_bc",
+				"code": "required"
+			},
+			{
+				"path": "/exists",
+				"code": "required"
+			}
+		]
+	}
+}

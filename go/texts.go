@@ -261,8 +261,9 @@ func (c *Catalogue) ValueText(f Field, value json.RawMessage) string {
 //
 // It reads data ValidateValue accepted, and checks nothing; markers yield
 // none. A hidden Field — or one inside a hidden Field — yields none unless its
-// search is set, and then weighs that (#223 D4). Data that is not a JSON
-// object is an error; empty data is {}.
+// search is set, and then weighs that (#223 D4); so does a Field whose
+// config.condition does not hold against its record (ADR-0032). Data that is
+// not a JSON object is an error; empty data is {}.
 func Texts(resolved *ResolvedSpec, data json.RawMessage, opts ...ValueOption) ([]FieldText, error) {
 	return DefaultCatalogue().Texts(resolved, data, opts...)
 }

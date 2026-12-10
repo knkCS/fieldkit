@@ -96,7 +96,8 @@ func rowRecords(value any, path string, fieldsOf func(map[string]any) []Field) [
 // fieldVisit is called with each Field the walk reaches and its value —
 // canonical and not Unset — at the value's path. settings are the Field's
 // canonical settings ({} when Unset). hidden says the Field is hidden, or
-// sits inside a hidden Field (#223 D4).
+// sits inside a hidden Field (#223 D4) — or its Condition does not hold, or
+// it sits inside a Field whose Condition does not (ADR-0032).
 type fieldVisit func(f Field, settings map[string]any, value any, path string, hidden bool)
 
 // walkFields visits every Field of a record that holds a value, in Spec
@@ -120,7 +121,9 @@ func (c *Catalogue) walkFields(fields []Field, record map[string]any, path strin
 			settingsObj = map[string]any{}
 		}
 		at := joinPath(path, f.Config.APIAccessor)
-		hidden := inHidden || isHidden(f)
+		// A Field whose Condition does not hold is a hidden one (ADR-0032):
+		// Texts drop its text, Edges ignore hidden.
+		hidden := inHidden || isHidden(f) || !conditionHolds(f, record, fields)
 		visit(f, settingsObj, value, at, hidden)
 		for _, held := range c.heldRecords(f, settingsObj, value, at, targets) {
 			c.walkFields(held.fields, held.record, held.path, targets, hidden, visit)

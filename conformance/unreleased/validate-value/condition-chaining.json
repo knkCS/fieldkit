@@ -1,0 +1,194 @@
+{
+	"description": "Conditions chain (ADR-0032): a Field whose controlling Field is hidden, or does not apply by its own Condition, does not apply either, whatever the controlling value holds; a chain whose every link holds applies",
+	"spec": [
+		{
+			"field_type": "select",
+			"config": {
+				"name": "kind",
+				"api_accessor": "kind",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"options": [
+					{
+						"key": "a",
+						"label": "A"
+					},
+					{
+						"key": "b",
+						"label": "B"
+					},
+					{
+						"key": "c",
+						"label": "C"
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "select",
+			"config": {
+				"name": "secret",
+				"api_accessor": "secret",
+				"required": false,
+				"instructions": "",
+				"hidden": true
+			},
+			"settings": {
+				"options": [
+					{
+						"key": "a",
+						"label": "A"
+					},
+					{
+						"key": "b",
+						"label": "B"
+					},
+					{
+						"key": "c",
+						"label": "C"
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "by_hidden",
+				"api_accessor": "by_hidden",
+				"required": true,
+				"instructions": "",
+				"condition": {
+					"field": "secret",
+					"operator": "eq",
+					"value": "a"
+				}
+			},
+			"system": false
+		},
+		{
+			"field_type": "select",
+			"config": {
+				"name": "variant",
+				"api_accessor": "variant",
+				"required": false,
+				"instructions": "",
+				"condition": {
+					"field": "kind",
+					"operator": "eq",
+					"value": "b"
+				}
+			},
+			"settings": {
+				"options": [
+					{
+						"key": "a",
+						"label": "A"
+					},
+					{
+						"key": "b",
+						"label": "B"
+					},
+					{
+						"key": "c",
+						"label": "C"
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "by_inapplicable",
+				"api_accessor": "by_inapplicable",
+				"required": true,
+				"instructions": "",
+				"condition": {
+					"field": "variant",
+					"operator": "eq",
+					"value": "a"
+				}
+			},
+			"system": false
+		},
+		{
+			"field_type": "select",
+			"config": {
+				"name": "mode",
+				"api_accessor": "mode",
+				"required": false,
+				"instructions": "",
+				"condition": {
+					"field": "kind",
+					"operator": "eq",
+					"value": "a"
+				}
+			},
+			"settings": {
+				"options": [
+					{
+						"key": "a",
+						"label": "A"
+					},
+					{
+						"key": "b",
+						"label": "B"
+					},
+					{
+						"key": "c",
+						"label": "C"
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "by_applicable",
+				"api_accessor": "by_applicable",
+				"required": true,
+				"instructions": "",
+				"condition": {
+					"field": "mode",
+					"operator": "eq",
+					"value": "a"
+				}
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "two_links",
+				"api_accessor": "two_links",
+				"required": true,
+				"instructions": "",
+				"condition": {
+					"field": "by_applicable",
+					"operator": "exists"
+				}
+			},
+			"system": false
+		}
+	],
+	"data": {
+		"kind": "a",
+		"secret": "a",
+		"variant": "a",
+		"mode": "a"
+	},
+	"expect": {
+		"validateSpec": [],
+		"validateValue": [
+			{
+				"path": "/by_applicable",
+				"code": "required"
+			}
+		]
+	}
+}

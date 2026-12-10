@@ -76,7 +76,9 @@ type valueRule func(f Field, settings map[string]any, value any, errs *valueErro
 // Keys the Spec does not name are otherwise ignored, as the TS form's schema
 // ignores them, and so are the Markers. A hidden Field is checked when its
 // value is present, but never CodeRequired — no form can fill it — and
-// neither is any Field inside it, at any depth (#223 D4). Data that is not a
+// neither is any Field inside it, at any depth (#223 D4) — and so is a Field
+// whose config.condition does not hold against its record (ADR-0032), whose
+// value is kept and checked, never refused for being there. Data that is not a
 // JSON object is one CodeInvalidType at ""; empty data is {}.
 //
 // A rich_text value is checked by knkeditor (rich_text.go). Without a
@@ -163,8 +165,10 @@ func validateFields(fields []Field, record map[string]any, path string, errs *va
 			continue
 		}
 		// A hidden Field is checked, but never required — no form can fill it
-		// — and neither is any Field inside it, at any depth (#223 D4).
-		hidden := errs.ctx.inHidden() || isHidden(f)
+		// — and neither is any Field inside it, at any depth (#223 D4). A
+		// Field whose Condition does not hold in its record is one (ADR-0032):
+		// a value left behind on it is still checked, and no error.
+		hidden := errs.ctx.inHidden() || isHidden(f) || !conditionHolds(f, record, fields)
 		if hidden {
 			f.Config.Required = false
 		}

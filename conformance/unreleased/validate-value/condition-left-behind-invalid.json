@@ -1,0 +1,161 @@
+{
+	"description": "A value left behind on a Field whose Condition does not hold is still checked against its type (ADR-0032): a wrong type is invalid_type, a rule its validation states is reported, in a row too — but nothing is required",
+	"spec": [
+		{
+			"field_type": "select",
+			"config": {
+				"name": "kind",
+				"api_accessor": "kind",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"options": [
+					{
+						"key": "a",
+						"label": "A"
+					},
+					{
+						"key": "b",
+						"label": "B"
+					},
+					{
+						"key": "c",
+						"label": "C"
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "isbn",
+				"api_accessor": "isbn",
+				"required": true,
+				"instructions": "",
+				"condition": {
+					"field": "kind",
+					"operator": "eq",
+					"value": "a"
+				}
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "code",
+				"api_accessor": "code",
+				"required": false,
+				"instructions": "",
+				"condition": {
+					"field": "kind",
+					"operator": "eq",
+					"value": "a"
+				}
+			},
+			"validation": {
+				"max_length": 3
+			},
+			"system": false
+		},
+		{
+			"field_type": "group",
+			"config": {
+				"name": "rows",
+				"api_accessor": "rows",
+				"required": false,
+				"instructions": ""
+			},
+			"children": [
+				{
+					"field_type": "select",
+					"config": {
+						"name": "kind",
+						"api_accessor": "kind",
+						"required": false,
+						"instructions": ""
+					},
+					"settings": {
+						"options": [
+							{
+								"key": "a",
+								"label": "A"
+							},
+							{
+								"key": "b",
+								"label": "B"
+							},
+							{
+								"key": "c",
+								"label": "C"
+							}
+						]
+					},
+					"system": false
+				},
+				{
+					"field_type": "text",
+					"config": {
+						"name": "isbn",
+						"api_accessor": "isbn",
+						"required": true,
+						"instructions": "",
+						"condition": {
+							"field": "kind",
+							"operator": "eq",
+							"value": "a"
+						}
+					},
+					"system": false
+				},
+				{
+					"field_type": "text",
+					"config": {
+						"name": "note",
+						"api_accessor": "note",
+						"required": true,
+						"instructions": "",
+						"condition": {
+							"field": "kind",
+							"operator": "eq",
+							"value": "a"
+						}
+					},
+					"system": false
+				}
+			],
+			"system": false
+		}
+	],
+	"data": {
+		"kind": "b",
+		"isbn": 7,
+		"code": "toolong",
+		"rows": [
+			{
+				"_id": "r1",
+				"kind": "b",
+				"isbn": false
+			}
+		]
+	},
+	"expect": {
+		"validateSpec": [],
+		"validateValue": [
+			{
+				"path": "/isbn",
+				"code": "invalid_type"
+			},
+			{
+				"path": "/code",
+				"code": "too_big"
+			},
+			{
+				"path": "/rows/r1/isbn",
+				"code": "invalid_type"
+			}
+		]
+	}
+}

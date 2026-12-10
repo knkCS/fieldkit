@@ -1,0 +1,234 @@
+{
+	"description": "A Field whose Condition does not hold yields no text unless its own search is set (ADR-0032, as a hidden Field, #223 D4) — nor does anything inside it; one whose Condition holds weighs as any; in a row, each row reads its own switch",
+	"spec": [
+		{
+			"field_type": "select",
+			"config": {
+				"name": "kind",
+				"api_accessor": "kind",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"options": [
+					{
+						"key": "a",
+						"label": "A"
+					},
+					{
+						"key": "b",
+						"label": "B"
+					},
+					{
+						"key": "c",
+						"label": "C"
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "isbn",
+				"api_accessor": "isbn",
+				"required": false,
+				"instructions": "",
+				"condition": {
+					"field": "kind",
+					"operator": "eq",
+					"value": "b"
+				}
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "summary",
+				"api_accessor": "summary",
+				"required": false,
+				"instructions": "",
+				"condition": {
+					"field": "kind",
+					"operator": "eq",
+					"value": "b"
+				},
+				"search": "B"
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "title",
+				"api_accessor": "title",
+				"required": false,
+				"instructions": "",
+				"condition": {
+					"field": "kind",
+					"operator": "eq",
+					"value": "a"
+				}
+			},
+			"system": false
+		},
+		{
+			"field_type": "group",
+			"config": {
+				"name": "extra",
+				"api_accessor": "extra",
+				"required": false,
+				"instructions": "",
+				"condition": {
+					"field": "kind",
+					"operator": "eq",
+					"value": "b"
+				}
+			},
+			"children": [
+				{
+					"field_type": "text",
+					"config": {
+						"name": "name",
+						"api_accessor": "name",
+						"required": false,
+						"instructions": ""
+					},
+					"system": false
+				},
+				{
+					"field_type": "text",
+					"config": {
+						"name": "keyword",
+						"api_accessor": "keyword",
+						"required": false,
+						"instructions": "",
+						"search": "A"
+					},
+					"system": false
+				}
+			],
+			"system": false
+		},
+		{
+			"field_type": "group",
+			"config": {
+				"name": "rows",
+				"api_accessor": "rows",
+				"required": false,
+				"instructions": ""
+			},
+			"children": [
+				{
+					"field_type": "select",
+					"config": {
+						"name": "kind",
+						"api_accessor": "kind",
+						"required": false,
+						"instructions": ""
+					},
+					"settings": {
+						"options": [
+							{
+								"key": "a",
+								"label": "A"
+							},
+							{
+								"key": "b",
+								"label": "B"
+							},
+							{
+								"key": "c",
+								"label": "C"
+							}
+						]
+					},
+					"system": false
+				},
+				{
+					"field_type": "text",
+					"config": {
+						"name": "note",
+						"api_accessor": "note",
+						"required": false,
+						"instructions": "",
+						"condition": {
+							"field": "kind",
+							"operator": "eq",
+							"value": "a"
+						}
+					},
+					"system": false
+				}
+			],
+			"system": false
+		}
+	],
+	"data": {
+		"kind": "a",
+		"isbn": "978",
+		"summary": "kept at B",
+		"title": "Shown",
+		"extra": [
+			{
+				"_id": "e1",
+				"name": "hidden",
+				"keyword": "loud"
+			}
+		],
+		"rows": [
+			{
+				"_id": "r1",
+				"kind": "a",
+				"note": "applies"
+			},
+			{
+				"_id": "r2",
+				"kind": "b",
+				"note": "does not"
+			}
+		]
+	},
+	"expect": {
+		"validateSpec": [],
+		"validateValue": [],
+		"texts": [
+			{
+				"path": "/kind",
+				"weight": "D",
+				"text": "A"
+			},
+			{
+				"path": "/summary",
+				"weight": "B",
+				"text": "kept at B"
+			},
+			{
+				"path": "/title",
+				"weight": "D",
+				"text": "Shown"
+			},
+			{
+				"path": "/extra/e1/keyword",
+				"weight": "A",
+				"text": "loud"
+			},
+			{
+				"path": "/rows/r1/kind",
+				"weight": "D",
+				"text": "A"
+			},
+			{
+				"path": "/rows/r1/note",
+				"weight": "D",
+				"text": "applies"
+			},
+			{
+				"path": "/rows/r2/kind",
+				"weight": "D",
+				"text": "B"
+			}
+		]
+	}
+}
