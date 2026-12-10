@@ -200,3 +200,40 @@ describe("specToZodSchema: Conditions", () => {
 		);
 	});
 });
+
+// A shape entry parsed on its own has no record: Zod's root context is its
+// parent, whose `data` is the value itself (zod-builder-parse-context.test.ts).
+// ADR-0032 reads a Condition only against a record, so the Field is checked
+// as a hidden one — optional, nothing inside it required, still type-checked.
+describe("specToZodSchema: a conditional Field's type parsed on its own", () => {
+	it("checks a conditional Fieldset as a hidden one, not reading its value as its record", () => {
+		const title = field("text", "title", { required: true });
+		const meta = field(
+			"fieldset",
+			"meta",
+			{ condition: isBook },
+			{ settings: { blueprint: "bp@1" }, children: [kind, title] },
+		);
+		const { shape } = specToZodSchema([kind, meta], builtInFieldTypes);
+		// Its own value names `kind: "book"`: read as the record, the
+		// Condition would hold and `title` be required.
+		expect(shape.meta.safeParse({ kind: "book" }).success).toBe(true);
+		expect(shape.meta.safeParse(undefined).success).toBe(true);
+		// Still type-checked — and as optional text (`string | ""`, hence the
+		// union), not as the required string it is declared.
+		const wrong = shape.meta.safeParse({ kind: "book", title: 5 });
+		expect(wrong.error?.issues.map((i) => [i.path, i.code])).toEqual([
+			[["title"], "invalid_union"],
+		]);
+	});
+
+	it("checks a conditional scalar Field as a hidden one", () => {
+		const { shape } = specToZodSchema([kind, isbn], builtInFieldTypes);
+		expect(shape.isbn.safeParse(undefined).success).toBe(true);
+		expect(shape.isbn.safeParse("").success).toBe(true);
+		expect(shape.isbn.safeParse("978-3").success).toBe(true);
+		// Still type-checked: optional text is `string | ""`, so a number
+		// fails the union.
+		expect(shape.isbn.safeParse(5).success).toBe(false);
+	});
+});
