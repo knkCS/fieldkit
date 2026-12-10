@@ -147,10 +147,47 @@ describe("specToZodSchema: Conditions", () => {
 		const schema = specToZodSchema([kind, isbn], builtInFieldTypes, {
 			overrides: { isbn: (base) => base.refine((v) => v !== "x") },
 		});
-		expect(schema.safeParse({ kind: "journal", isbn: "x" }).success).toBe(
-			false,
-		);
+		expect(schema.safeParse({ kind: "book", isbn: "x" }).success).toBe(false);
 		expect(schema.safeParse({ kind: "book", isbn: "y" }).success).toBe(true);
+	});
+
+	it("reads a Fieldset's own record", () => {
+		const embedded = field(
+			"fieldset",
+			"meta",
+			{},
+			{ settings: { blueprint: "bp@1" }, children: [kind, isbn] },
+		);
+		expect(issuePaths([embedded], { meta: { kind: "journal" } })).toEqual([]);
+		expect(issuePaths([embedded], { meta: { kind: "book" } })).toEqual([
+			"meta.isbn",
+		]);
+	});
+
+	it("reads a Reference's own values", () => {
+		const related = field(
+			"reference",
+			"related",
+			{},
+			{ settings: { blueprints: [], spec: [kind, isbn] } },
+		);
+		const node = (values: Record<string, unknown>) => ({
+			related: [{ _id: "n-a", id: "a", values }],
+		});
+		expect(issuePaths([related], node({ kind: "journal" }))).toEqual([]);
+		expect(issuePaths([related], node({ kind: "book" }))).toEqual([
+			"related.0.values.isbn",
+		]);
+	});
+
+	it("applies no override while the Condition does not hold", () => {
+		// An override is the Consumer's rule for a Field the form shows; a
+		// Field whose Condition does not hold is shown no more than a hidden
+		// one, which the form skips, override and all.
+		const schema = specToZodSchema([kind, isbn], builtInFieldTypes, {
+			overrides: { isbn: (base) => base.refine((v) => v !== "x") },
+		});
+		expect(schema.safeParse({ kind: "journal", isbn: "x" }).success).toBe(true);
 	});
 
 	it("leaves getDefaultValues as it was", () => {

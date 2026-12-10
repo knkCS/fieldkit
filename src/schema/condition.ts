@@ -22,8 +22,8 @@ export const CONDITION_OPERATORS: readonly FieldCondition["operator"][] = [
 /**
  * The value-holding types a Condition may still not read (ADR-0032): their
  * value is no scalar to compare, so the Condition reading one would compare
- * rows, a tree or a document. Named, not derived from a plugin's shape, so
- * that Go's list is the same six words.
+ * rows, a tree or a document. Named, not derived from a plugin's shape: they
+ * are ADR-0032's six words, which Go's list is to repeat (ADR-0018).
  */
 export const CONDITION_CONTAINER_TYPES: ReadonlySet<string> = new Set([
 	"group",
@@ -43,8 +43,9 @@ export function controlsCondition(field: Field): boolean {
 }
 
 /** The Field's Condition, or `undefined` for none — Unset (ADR-0021), or not
- * an object at all, which only a hand-written Spec carries and `validateSpec`
- * reports. */
+ * an object at all. The latter is no Condition its type allows, and Go's
+ * strict decoding refuses it (`DecodeSpec`); read here, it is ignored, as it
+ * always was. */
 export function conditionOf(field: Field): Record<string, unknown> | undefined {
 	const condition = canonicalValue(field.config?.condition);
 	return isPlainObject(condition) ? condition : undefined;

@@ -235,7 +235,10 @@ function buildObject(
 			}
 		}
 
-		if (options?.overrides?.[field.config.api_accessor]) {
+		// A Consumer's override is a rule for a Field the form shows: never on
+		// one whose Condition does not hold, as never on a hidden one, which
+		// the form skips whole.
+		if (!hidden && options?.overrides?.[field.config.api_accessor]) {
 			zodType = options.overrides[field.config.api_accessor](zodType);
 		}
 		return zodType;
@@ -295,6 +298,7 @@ interface ConditionalDef extends ZodTypeDef {
 class ConditionalZodType extends ZodType<unknown, ConditionalDef> {
 	override _parse(input: ParseInput): ParseReturnType<unknown> {
 		const { field, fields, applies, hidden } = this._def;
+		// Zod types `parent` as always there; `safeParse` passes `null`.
 		const record: unknown = input.parent?.data;
 		const holds =
 			isPlainObject(record) && conditionHolds(field, record, fields);

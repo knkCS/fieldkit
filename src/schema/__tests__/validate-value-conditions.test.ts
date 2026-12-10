@@ -180,6 +180,35 @@ describe("validateValue: Conditions", () => {
 		).toEqual([{ path: "/content/b2/isbn", code: "required" }]);
 	});
 
+	it("reads a Fieldset's own record", () => {
+		const meta = field(
+			"fieldset",
+			"meta",
+			{},
+			{ settings: { blueprint: "bp@1" }, children: [kind, isbn] },
+		);
+		expect(validate([meta], { meta: { kind: "journal" } })).toEqual([]);
+		expect(validate([meta], { meta: { kind: "book" } })).toEqual([
+			{ path: "/meta/isbn", code: "required" },
+		]);
+	});
+
+	it("reads a Reference's own values", () => {
+		const related = field(
+			"reference",
+			"related",
+			{},
+			{ settings: { blueprints: [], spec: [kind, isbn] } },
+		);
+		const node = (values: Record<string, unknown>) => ({
+			related: [{ _id: "n-a", id: "a", values }],
+		});
+		expect(validate([related], node({ kind: "journal" }))).toEqual([]);
+		expect(validate([related], node({ kind: "book" }))).toEqual([
+			{ path: "/related/n-a/values/isbn", code: "required" },
+		]);
+	});
+
 	it("type-checks a left-behind value inside a row", () => {
 		const rows = field("group", "rows", {}, { children: [kind, isbn] });
 		expect(

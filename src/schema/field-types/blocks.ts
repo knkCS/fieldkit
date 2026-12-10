@@ -4,7 +4,11 @@ import { BlocksField } from "../../renderer/fields/blocks-field";
 import { BlocksCell } from "../../table/cells/blocks-cell";
 import { blockTypeSpecs } from "../block-types";
 import type { ComposeChildrenSchema, FieldTypePlugin } from "../plugin";
-import { type RowArrayCaps, rowArrayCapsSchema } from "../row-array";
+import {
+	cappedRows,
+	type RowArrayCaps,
+	rowArrayCapsSchema,
+} from "../row-array";
 import { mintRowIds, RowZodArray, rowIdSchema, rowRecords } from "../row-ids";
 import type { Field } from "../types";
 
@@ -77,20 +81,6 @@ function blockUnion(
 	);
 }
 
-/** The Field's `min_items` and `max_items` on its array of Blocks, as a
- * Group's rows are capped (`rowArrayZodType`): `too_small` and
- * `too_many_items` in stored data (ADR-0032). */
-function capped<T extends ZodTypeAny>(
-	blocks: z.ZodArray<T>,
-	field: Field<BlocksSettings>,
-): z.ZodArray<T> {
-	const { min_items, max_items } = field.settings ?? {};
-	let schema = blocks;
-	if (min_items !== undefined) schema = schema.min(min_items);
-	if (max_items !== undefined) schema = schema.max(max_items);
-	return schema;
-}
-
 export const blocksPlugin: FieldTypePlugin<BlocksSettings> = {
 	id: "blocks",
 	name: "Blocks",
@@ -118,7 +108,10 @@ export const blocksPlugin: FieldTypePlugin<BlocksSettings> = {
 	toZodType(field: Field<BlocksSettings>, composeChildren) {
 		const allowedBlocks = field.settings?.allowed_blocks ?? [];
 		return RowZodArray.of(
-			capped(z.array(blockUnion(allowedBlocks, composeChildren)), field),
+			cappedRows(
+				z.array(blockUnion(allowedBlocks, composeChildren)),
+				field.settings,
+			),
 		);
 	},
 

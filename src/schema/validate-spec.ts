@@ -705,7 +705,8 @@ type ConditionFault =
  *
  * Each field list is its own record: a Group's `children`, a Block Type's
  * Fields and a Reference Spec are checked against their own siblings, as the
- * value is read (`conditionHolds`). Go's `ValidateSpec` has the same rule.
+ * value is read (`conditionHolds`). Go's settings validation is to report the
+ * same (ADR-0018, ADR-0032).
  */
 function checkConditions(
 	fields: Field[],
