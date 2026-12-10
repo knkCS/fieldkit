@@ -292,14 +292,26 @@ interface ConditionalDef extends ZodTypeDef {
  * refinement over the record would make it a `ZodEffects`, which the
  * containers' `.extend()` and `.passthrough()`, and the Consumers reading
  * `.shape`, cannot take. So it must be the outermost type of its key, which
- * `buildObject` makes it. Parsed on its own, with no record, it is optional:
- * the hidden composition checks.
+ * `buildObject` makes it.
+ *
+ * Parsed on its own — a Consumer's `specToZodSchema(...).shape.x.safeParse()`
+ * — it has no record, yet `parent` is still there: Zod hands the root parse
+ * context, whose `data` is the parsed value itself (pinned by
+ * zod-builder-parse-context.test.ts). A Fieldset's plain-object value would
+ * then be read as its own record, and could make its Condition hold. So a
+ * parent whose `data` is the very value parsed is no record: ADR-0032 reads a
+ * Condition only against one, and without it the Field is checked as a hidden
+ * one — optional, nothing inside it required, still type-checked. Inside a
+ * record the parent's `data` is the record and the input's is one of its
+ * keys' values, never the record itself, so a parse of a whole record is
+ * unchanged.
  */
 class ConditionalZodType extends ZodType<unknown, ConditionalDef> {
 	override _parse(input: ParseInput): ParseReturnType<unknown> {
 		const { field, fields, applies, hidden } = this._def;
-		// Zod types `parent` as always there; `safeParse` passes `null`.
-		const record: unknown = input.parent?.data;
+		// Parsed on its own, the parent is Zod's root context: no record.
+		const parentData: unknown = input.parent?.data;
+		const record = parentData === input.data ? undefined : parentData;
 		const holds =
 			isPlainObject(record) && conditionHolds(field, record, fields);
 		return (holds ? applies : hidden)._parse(input);

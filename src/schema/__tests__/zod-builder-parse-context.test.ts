@@ -65,8 +65,9 @@ describe("Zod's parse context: ParseInputLazyPath.parent", () => {
 	});
 
 	// Parsed on its own there is no record: the parent is the root context,
-	// whose data is the value itself. ConditionalZodType then sees a string,
-	// an array or a Fieldset's own object where a record would be, so it must
+	// whose data is the value itself. ConditionalZodType tells that apart by
+	// identity (`parent.data === data`) and checks the Field as a hidden one,
+	// rather than reading a Fieldset's own object as its record. It must still
 	// be the outermost type of its key for `parent.data` to mean the record.
 	it("hands a type parsed on its own its own value as input.parent.data", () => {
 		const probe = new ParentProbe({});
