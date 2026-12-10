@@ -98,6 +98,10 @@ Settings are strict (ADR-0018): a key a type does not declare is
   its own `search` is set. A `required` conditional Field used to be required
   whatever its Condition said, so this only accepts more. Go's `ValidateValue`
   and `Texts` answer alike (#464).
+  - **`specToZodSchema`'s `overrides`:** a Consumer's `overrides` entry is
+    no longer applied to a Field while that Field's Condition does not hold,
+    as it never was to a hidden Field. An override is a rule for a Field the
+    form shows; it applies again once the Condition holds.
 
 - **Forms submit canonical values:** Unset keys are stripped, and EditDrawer
   keeps a cleared field cleared (#210, ADR-0021).
