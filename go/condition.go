@@ -69,7 +69,15 @@ func canonicalRaw(raw json.RawMessage) any {
 	if err := dec.Decode(&value); err != nil || dec.More() {
 		return nil
 	}
-	value = stripUnset(toFloats(value))
+	return canonicalValue(toFloats(value))
+}
+
+// canonicalValue is a decoded value in canonical form (ADR-0021), as TS's
+// canonicalValue makes it: every Unset object key stripped at every depth, and
+// nil when the value is Unset as a whole. A list keeps its items, Unset or
+// not: [""] holds one element, and is not [].
+func canonicalValue(value any) any {
+	value = stripUnset(value)
 	if isUnset(value) {
 		return nil
 	}
@@ -92,10 +100,11 @@ func siblingNamed(fields []Field, accessor string) *Field {
 
 // conditionHolds reports whether a Field applies by its Condition: true
 // without one, else whether its operator holds against the controlling
-// sibling's value in record — read as Unset when absent or Unset (ADR-0021),
-// whether or not the caller stripped it — and whether that
-// sibling applies itself. A controlling Field that is hidden, or whose own
-// Condition does not hold, makes this one not apply either: Conditions chain.
+// sibling's value in record — read in canonical form (canonicalValue), as TS
+// reads it, so an absent or Unset value is nil and an unstripped one gives the
+// answer its stripped form does — and whether that sibling applies itself.
+// A controlling Field that is hidden, or whose own Condition does not hold,
+// makes this one not apply either: Conditions chain.
 // fields are the record's Fields, Markers and all: a Tab is no boundary. The
 // Field's own hidden is not read.
 //
@@ -116,7 +125,9 @@ func conditionHolds(f Field, record map[string]any, fields []Field) bool {
 		controller := siblingNamed(fields, cond.field)
 		var value any
 		if controller != nil && controlsCondition(*controller) {
-			value = record[controller.Config.APIAccessor]
+			// ValidateValue and the walk hand over stripped records, but this
+			// answer is not to depend on it: TS canonicalises here too.
+			value = canonicalValue(record[controller.Config.APIAccessor])
 		}
 		if !operatorHolds(cond.operator, value, cond.value) {
 			return false

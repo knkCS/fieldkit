@@ -231,3 +231,43 @@ func TestTextsDropANonApplyingFieldsTextUnlessItsSearchIsSet(t *testing.T) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }
+
+// TestConditionHoldsReadsTheControllingValueCanonically holds Go to TS's
+// answers for a controlling value no caller stripped, pinned in
+// src/schema/__tests__/condition.test.ts ("an unstripped controlling value"):
+// read as TS's canonicalValue reads it (ADR-0021). A list keeps its Unset
+// items — [""] holds one element — while an object whose keys are all Unset is
+// Unset itself. ValidateValue, Texts and Edges strip the data first, so this
+// is conditionHolds' own guarantee, not one they could show.
+func TestConditionHoldsReadsTheControllingValueCanonically(t *testing.T) {
+	cases := []struct {
+		value, operator, expected string
+		want                      bool
+	}{
+		{`[""]`, "exists", "", true},
+		{`[""]`, "in", `["a"]`, false},
+		{`[""]`, "not_in", `["a"]`, true},
+		{`["a",""]`, "exists", "", true},
+		{`["a",""]`, "in", `["a"]`, true},
+		{`["a",""]`, "not_in", `["a"]`, false},
+		{`["b",""]`, "in", `["a"]`, false},
+		{`["b",""]`, "not_in", `["a"]`, true},
+		{`{"k":""}`, "exists", "", false},
+		{`{"k":""}`, "neq", `"a"`, true},
+		{`{"k":[null]}`, "exists", "", true},
+		{`{"k":{"j":null}}`, "exists", "", false},
+	}
+	for _, c := range cases {
+		t.Run(c.value+" "+c.operator+" "+c.expected, func(t *testing.T) {
+			var value any
+			if err := json.Unmarshal([]byte(c.value), &value); err != nil {
+				t.Fatal(err)
+			}
+			target := conditional(valueField("text", "detail", ""), "kind", c.operator, c.expected)
+			fields := []Field{choice("kind"), target}
+			if got := conditionHolds(target, map[string]any{"kind": value}, fields); got != c.want {
+				t.Errorf("conditionHolds = %v, want %v", got, c.want)
+			}
+		})
+	}
+}
