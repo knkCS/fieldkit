@@ -104,7 +104,7 @@ func rowArrayValue(f Field, settings map[string]any, value any, path string, err
 	}
 }
 
-// rowCaps is cappedRows: settings.min_items and max_items bound how many rows
+// rowCaps is TS's cappedRows (src/schema/row-array.ts): settings.min_items and max_items bound how many rows
 // — or Blocks (ADR-0032) — a Field holds.
 func rowCaps(rows []any, settings map[string]any, path string, errs *valueErrors) {
 	if lo, ok := settings["min_items"].(float64); ok && float64(len(rows)) < lo {

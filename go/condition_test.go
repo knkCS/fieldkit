@@ -88,6 +88,27 @@ func TestValidateSpecReportsEachConditionFaultWithItsReason(t *testing.T) {
 		if strings.Join(got, ",") != strings.Join(c.want, ",") {
 			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
 		}
+		// The same record nested in every other kind of record: a Group's
+		// children, a Block Type's Fields and a Reference Spec, each reason at
+		// TS's path there.
+		fields := string(mustJSON(t, c.spec))
+		group := valueField("group", "rows", "")
+		group.Children = c.spec
+		nested := Spec{
+			group,
+			valueField("blocks", "content", `{"allowed_blocks":[{"type":"part","name":"Part","fields":`+fields+`}]}`),
+			valueField("reference", "related", `{"spec":`+fields+`}`),
+		}
+		var want []string
+		for _, list := range []string{"/content/settings/allowed_blocks/0/fields", "/related/settings/spec", "/rows/children"} {
+			for _, w := range c.want {
+				want = append(want, list+w)
+			}
+		}
+		got = conditionReasons(ValidateSpec(nested))
+		if strings.Join(got, ",") != strings.Join(want, ",") {
+			t.Errorf("%s, nested: got %v, want %v", c.name, got, want)
+		}
 	}
 }
 

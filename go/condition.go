@@ -66,7 +66,7 @@ func canonicalRaw(raw json.RawMessage) any {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
 	var value any
-	if err := dec.Decode(&value); err != nil {
+	if err := dec.Decode(&value); err != nil || dec.More() {
 		return nil
 	}
 	value = stripUnset(toFloats(value))
@@ -92,7 +92,8 @@ func siblingNamed(fields []Field, accessor string) *Field {
 
 // conditionHolds reports whether a Field applies by its Condition: true
 // without one, else whether its operator holds against the controlling
-// sibling's value in record — canonical, so Unset is absent — and whether that
+// sibling's value in record — read as Unset when absent or Unset (ADR-0021),
+// whether or not the caller stripped it — and whether that
 // sibling applies itself. A controlling Field that is hidden, or whose own
 // Condition does not hold, makes this one not apply either: Conditions chain.
 // fields are the record's Fields, Markers and all: a Tab is no boundary. The
