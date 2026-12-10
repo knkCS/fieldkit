@@ -1,7 +1,8 @@
 // src/renderer/fields/group-read.tsx
 import { Box, Stack } from "@chakra-ui/react";
 import type { GroupSettings } from "../../schema/field-types/group";
-import type { ReadProps } from "../../schema/plugin";
+import type { ReadProps, RenderReadValue } from "../../schema/plugin";
+import type { Field } from "../../schema/types";
 import { shownInRecord } from "../condition-record";
 import { FieldStack } from "../field-stack";
 import { ReadField } from "../spec-form/read-fields";
@@ -45,25 +46,50 @@ export function GroupReadValue({
 					p={4}
 					data-testid="group-read-row"
 				>
-					<FieldStack>
-						{/* The children someone filling in the form was shown in
-						    this row: a hidden child, or one whose Condition does not
-						    hold against this row (ADR-0032), has no row here for the
-						    same reason it has no control there. */}
-						{shownInRecord(children, item).map((child) => (
-							<ReadField key={child.config.api_accessor} field={child}>
-								{renderChild(
-									child,
-									(item as Record<string, unknown> | null)?.[
-										child.config.api_accessor
-									],
-								)}
-							</ReadField>
-						))}
-					</FieldStack>
+					<ReadRecordFields
+						fields={children}
+						record={item}
+						renderChild={renderChild}
+					/>
 				</Box>
 			))}
 		</Stack>
 	);
 }
 GroupReadValue.displayName = "GroupReadValue";
+
+/**
+ * One record's Fields in read mode — a Group row's, a Fieldset's record, a
+ * Block's values — laid out as read mode lays out a top-level Field, through
+ * the same `ReadField` and the form's rhythm.
+ *
+ * Only the children someone filling in the form was shown in this record: a
+ * hidden child, or one whose Condition does not hold against this record
+ * (ADR-0032), has no row here for the same reason it has no control there.
+ * The record is the container's own, never the root's, so two rows or two
+ * Blocks of one Field can show different Fields.
+ */
+export function ReadRecordFields({
+	fields,
+	record,
+	renderChild,
+}: {
+	fields: readonly Field[];
+	record: unknown;
+	renderChild: RenderReadValue;
+}) {
+	const values =
+		record !== null && typeof record === "object" && !Array.isArray(record)
+			? (record as Record<string, unknown>)
+			: {};
+	return (
+		<FieldStack>
+			{shownInRecord(fields, values).map((child) => (
+				<ReadField key={child.config.api_accessor} field={child}>
+					{renderChild(child, values[child.config.api_accessor])}
+				</ReadField>
+			))}
+		</FieldStack>
+	);
+}
+ReadRecordFields.displayName = "ReadRecordFields";

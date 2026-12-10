@@ -2,6 +2,7 @@ import { Frame } from "lucide-react";
 import { z } from "zod";
 import { FieldsetSettingsEditor } from "../../editor/field-settings/fieldset-settings";
 import { FieldsetField } from "../../renderer/fields/fieldset-field";
+import { FieldsetReadValue } from "../../renderer/fields/fieldset-read";
 import { FieldsetCell } from "../../table/cells/fieldset-cell";
 import { BLUEPRINT_PIN } from "../blueprint-link";
 import type { FieldTypePlugin } from "../plugin";
@@ -27,6 +28,10 @@ export const fieldsetPlugin: FieldTypePlugin<FieldsetSettings> = {
 
 	fieldComponent: FieldsetField,
 	cellComponent: FieldsetCell,
+	// The cell summarises the record on one line, which a table has room
+	// for; read mode lays its Fields out, so a child whose Condition does not
+	// hold is left out as the form leaves it out (ADR-0032).
+	readComponent: FieldsetReadValue,
 	settingsComponent: FieldsetSettingsEditor,
 
 	// A Fieldset holds ONE record, so its value is an object — this is what

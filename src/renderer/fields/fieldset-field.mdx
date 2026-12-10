@@ -228,8 +228,16 @@ record.
 
 `FieldsetCell` renders the record's primitive values joined by `", "`, on the
 same reasoning as `ListCell`: a column headed "Address" earns its place by
-saying "12 Bridge Lane, Ely", not "2 fields". SpecForm's read mode uses the same
-cell.
+saying "12 Bridge Lane, Ely", not "2 fields".
+
+## Read Mode
+
+SpecForm's read mode renders a resolved Fieldset through `FieldsetReadValue`:
+the record framed as the form frames it, each child Field its label above its
+value, as a Group's row reads. A child whose Condition does not hold against
+the record is not shown, nor is a `hidden` one (ADR-0032). An unresolved
+Fieldset has no Fields to lay its record out by — read mode fetches nothing —
+so it reads as the cell's summary.
 
 ## Collapsing
 
@@ -254,9 +262,8 @@ would make both the collapse and its accessible state untestable.
 - **No cycle guard on the self-resolve path.** A Blueprint that transitively
   embeds itself resolves one level per nested render. Cycle detection lives in
   `resolveSpec()`.
-- **Read mode summarises rather than expanding.** A resolved Group renders its
-  rows as label/value pairs in read mode; a Fieldset renders its cell. Nothing
-  needs the expanded form until Specs are routinely resolved.
+- **Read mode summarises an unresolved Fieldset.** Without `children` it
+  renders its cell, as above.
 - **A record of containers reads as empty in the cell.** Only primitive child
   values are summarised — a Fieldset whose children are all Groups or Lists
   shows the empty dash.

@@ -1,6 +1,7 @@
 import { Boxes } from "lucide-react";
 import { type ZodTypeAny, z } from "zod";
 import { BlocksField } from "../../renderer/fields/blocks-field";
+import { BlocksReadValue } from "../../renderer/fields/blocks-read";
 import { BlocksCell } from "../../table/cells/blocks-cell";
 import { blockTypeSpecs } from "../block-types";
 import type { ComposeChildrenSchema, FieldTypePlugin } from "../plugin";
@@ -90,6 +91,10 @@ export const blocksPlugin: FieldTypePlugin<BlocksSettings> = {
 
 	fieldComponent: BlocksField,
 	cellComponent: BlocksCell,
+	// The cell counts Blocks because a table row has no height for more; read
+	// mode shows each Block's Fields, each Block its own record for its
+	// Conditions (ADR-0032).
+	readComponent: BlocksReadValue,
 
 	// Each allowed type validates what it declares, so a required field inside
 	// a `heading` blocks submit and reports at `content.1.title` — the path
