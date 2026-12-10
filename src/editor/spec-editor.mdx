@@ -966,8 +966,9 @@ every edit) is replaced by the draft session described above:
   `config.condition` in the form, in read mode and in its field search
   (ADR-0032), and `validateSpec()` reports a malformed one; only the authoring
   UI is missing. Author Conditions via `defineSpec()` / hand-authored
-  `Field[]`. The canvas shows a conditional Field always, so it can be
-  selected and edited; Preview evaluates its Condition, as the form does.
+  `Field[]`. The canvas shows every top-level conditional Field, so it
+  can be selected and edited; inside a container's preview (a Fieldset's
+  record, a Block), and in Preview, Conditions are evaluated as in the form.
 - **Toasts.** SpecEditor mounts anker's `<Toaster />` for its own toasts
   (save errors, delete-undo, Preview submit). Hosts that mount a global
   `<Toaster />` are fine on anker ≥ 3.1.1, which dedupes mounted regions

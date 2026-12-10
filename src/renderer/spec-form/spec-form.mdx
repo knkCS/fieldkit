@@ -419,7 +419,8 @@ Each field's value is resolved in this order:
 
 A Field hidden by `hidden`, or by a Condition that does not hold against
 `values` (in its own record: a Group row's against that row), has no row in
-read mode — see [Conditions](#conditions).
+read mode — see [Conditions](#conditions). A Fieldset's and a Blocks
+Field's values read through their table cells, which evaluate no Condition.
 
 Because read mode has no form state, there are no dirty dots or error
 badges on its tabs, and no submit-jump behavior.

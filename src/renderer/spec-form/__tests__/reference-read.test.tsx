@@ -178,6 +178,32 @@ describe("SpecForm — read mode, reference tree", () => {
 		);
 	});
 
+	it("shows a Reference's value only while its Condition holds against that Reference's values (ADR-0032)", async () => {
+		const role = { ...specField("role", "Role"), field_type: "text" };
+		const page: Field = {
+			...specField("page", "Page"),
+			config: {
+				...specField("page", "Page").config,
+				condition: { field: "role", operator: "eq", value: "cited" },
+			},
+		};
+		renderRead(
+			{
+				related: [
+					{ _id: "r1", id: "article-1", values: { role: "cited", page: "12" } },
+					{ _id: "r2", id: "article-2", values: { role: "seen", page: "88" } },
+				],
+			},
+			referenceField({ blueprints: ARTICLE, spec: [role, page] }),
+		);
+
+		await screen.findByText("Cats of the world");
+		const rows = screen.getAllByTestId("reference-read-row");
+		expect(rows[0]).toHaveTextContent("12");
+		expect(rows[1]).not.toHaveTextContent("88");
+		expect(rows[1]).not.toHaveTextContent("Page");
+	});
+
 	it("shows a nested Reference's values on the nested Reference", async () => {
 		renderRead({
 			related: [

@@ -17,6 +17,7 @@ import {
 	visibleReferenceRows,
 } from "../../schema/reference-tree";
 import type { Field } from "../../schema/types";
+import { shownInRecord } from "../condition-record";
 import { useFieldLabelSuffix } from "../field-label-row";
 import { useResolvedContentNames } from "../hooks/use-resolved-content-names";
 import { EmptyReadValue } from "./empty-value";
@@ -447,7 +448,10 @@ function ReferenceReadRow({
 					data-testid="reference-read-name"
 				/>
 			</Box>
-			{specFields.map((specField) => (
+			{/* A Reference's values are its Fields' record (ADR-0032): a Field
+			    hidden, or whose Condition does not hold against them, is not
+			    shown, as the values drawer does not render it. */}
+			{shownInRecord(specFields, row.reference.values).map((specField) => (
 				<Box
 					key={specField.config.api_accessor}
 					as="span"

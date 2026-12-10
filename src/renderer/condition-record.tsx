@@ -30,6 +30,8 @@ export type ConditionApplies = (field: Field) => boolean;
  * `null` outside any record: nothing is hidden by its Condition. That is the
  * spec editor's canvas, which renders each top-level Field on its own so the
  * Author can select it — a conditional Field must stay there to be edited.
+ * A container's preview on the canvas (a Fieldset's record, a Block) opens a
+ * record of its own, so inside it Conditions hold as they do in the form.
  */
 const ConditionRecordContext = createContext<ConditionApplies | null>(null);
 
@@ -136,10 +138,13 @@ ReadConditionRecord.displayName = "ReadConditionRecord";
  */
 export function useFieldShown(): (field: Field) => boolean {
 	const applies = useConditionApplies();
-	return useCallback(
-		(field: Field) => !field.config.hidden && (applies?.(field) ?? true),
-		[applies],
-	);
+	return useCallback((field: Field) => fieldShown(field, applies), [applies]);
+}
+
+/** The one rule of what is shown: not `hidden`, and the Condition holds —
+ * without a record to ask, `hidden` alone decides. */
+function fieldShown(field: Field, applies: ConditionApplies | null): boolean {
+	return !field.config.hidden && (applies?.(field) ?? true);
 }
 
 /** One record's Fields read in read mode, from that record's values — a
@@ -153,5 +158,5 @@ export function shownInRecord(
 			? (values as Record<string, unknown>)
 			: {};
 	const applies = appliesOver(record, fields);
-	return fields.filter((field) => !field.config.hidden && applies(field));
+	return fields.filter((field) => fieldShown(field, applies));
 }
