@@ -20,6 +20,12 @@ Use **Group** when you need a repeating set of structured fields (e.g., links wi
 
 ## Children
 
+A row is a record (ADR-0032): a child whose `config.condition` names a sibling
+reads that sibling in the same row, never a root Field of the same Accessor,
+so two rows of one Group can show different Fields. A child whose Condition
+does not hold is not rendered in that row, nor shown there in read mode; its
+value stays in the row.
+
 The `children: Field[]` property on the field definition defines the child fields rendered within each group item. Each child field uses the standard `Field` interface.
 
 ## Validation

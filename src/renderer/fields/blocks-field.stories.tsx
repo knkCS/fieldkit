@@ -213,3 +213,37 @@ export const ReadOnly: Story = {
 		/>
 	),
 };
+
+// At most one Block, and at least one (ADR-0032): "exactly one of these
+// shapes". Holding its one Block, the Field offers neither Add block nor a
+// remove button.
+export const Capped: Story = {
+	render: () => (
+		<FieldStoryWrapper
+			fields={[
+				{
+					...withBlockTypesField,
+					config: {
+						...withBlockTypesField.config,
+						instructions: "Exactly one block",
+					},
+					settings: {
+						...withBlockTypesField.settings,
+						min_items: 1,
+						max_items: 1,
+					},
+				},
+			]}
+			defaultValues={{
+				page_content: [
+					{
+						_id: "b1",
+						_type: "text_block",
+						heading: "The one block",
+						body: "",
+					},
+				],
+			}}
+		/>
+	),
+};

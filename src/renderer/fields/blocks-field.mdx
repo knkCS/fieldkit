@@ -16,6 +16,15 @@ Use **Blocks** when content is heterogeneous — different items have different 
 | Setting          | Type                | Default | Description                        |
 |------------------|---------------------|---------|------------------------------------|
 | `allowed_blocks` | `BlockDefinition[]` | `[]`    | The block types available for use   |
+| `min_items`      | `number`            | —       | Minimum number of Blocks (enforced in Zod and UI) |
+| `max_items`      | `number`            | —       | Maximum number of Blocks (enforced in Zod and UI) |
+
+`min_items` and `max_items` mean what they mean on a Group (ADR-0032): too few
+Blocks is `too_small`, too many `too_many_items`. The form honours them as a
+Group's does — once the Field holds `max_items` Blocks there is no **Add
+block** (and the type picker closes), and while it holds `min_items` there is
+no remove button. `min_items: 1, max_items: 1` says "exactly one of these
+shapes". The editor's Type settings offer both, from the settings schema.
 
 ### BlockDefinition
 
@@ -80,6 +89,13 @@ of `title` and `pinned` starts
 `_type` is written last, so a field declaring that accessor cannot overwrite the
 discriminator that decides which fields render.
 
+## Conditions
+
+A Block is a record (ADR-0032): a Field of a Block Type whose
+`config.condition` names a sibling reads that sibling in the same Block, so
+two Blocks of one type can show different Fields. A Field whose Condition does
+not hold is not rendered, and keeps its value.
+
 ## Table Cell
 
 Renders the block count via `BlocksCell`.
@@ -95,7 +111,6 @@ Renders the block count via `BlocksCell`.
   report at `/content/settings/allowed_blocks/0/fields/title`. Two block types
   sharing a `type` are `duplicate_block_type`.
 - No drag-to-reorder — uses arrow buttons for moving blocks up/down
-- No min/max block limits
 - No per-block-type limits (e.g., max 1 hero block)
 
 ## Examples
@@ -115,3 +130,10 @@ Three block types available: Text Block, Image Block, and Call to Action. Click 
 ### Read Only
 
 <Canvas of={Stories.ReadOnly} />
+
+### Capped
+
+`min_items: 1, max_items: 1`: holding its one Block, the Field offers neither
+**Add block** nor a remove button.
+
+<Canvas of={Stories.Capped} />

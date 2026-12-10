@@ -2,6 +2,7 @@
 import { Box, Stack } from "@chakra-ui/react";
 import type { GroupSettings } from "../../schema/field-types/group";
 import type { ReadProps } from "../../schema/plugin";
+import { shownInRecord } from "../condition-record";
 import { FieldStack } from "../field-stack";
 import { ReadField } from "../spec-form/read-fields";
 import { EmptyReadValue } from "./empty-value";
@@ -29,11 +30,7 @@ export function GroupReadValue({
 }: ReadProps<GroupSettings>) {
 	if (!Array.isArray(value)) return <EmptyReadValue />;
 
-	// The children someone filling in the form was actually shown: a hidden
-	// child has no row here for the same reason it has no control there.
-	const children = (field.children ?? []).filter(
-		(child) => !child.config.hidden,
-	);
+	const children = field.children ?? [];
 
 	return (
 		<Stack gap="2">
@@ -49,7 +46,11 @@ export function GroupReadValue({
 					data-testid="group-read-row"
 				>
 					<FieldStack>
-						{children.map((child) => (
+						{/* The children someone filling in the form was shown in
+						    this row: a hidden child, or one whose Condition does not
+						    hold against this row (ADR-0032), has no row here for the
+						    same reason it has no control there. */}
+						{shownInRecord(children, item).map((child) => (
 							<ReadField key={child.config.api_accessor} field={child}>
 								{renderChild(
 									child,

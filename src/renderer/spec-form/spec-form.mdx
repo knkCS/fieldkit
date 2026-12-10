@@ -109,6 +109,31 @@ and stored values are byte-identical with or without markers.
 
 <Canvas of={Stories.CardedReadMode} />
 
+## Conditions
+
+A Field whose `config.condition` does not hold is treated exactly as a
+`hidden` Field is (ADR-0032): the form does not render it, read mode does not
+show it, and the field search does not offer it. A Condition is read in the
+Field's own record — the whole Spec at the root (a Tab or a Card is no
+boundary, so a Condition may read a sibling on another Tab), a Group or
+Virtual Table row, a Block, a Fieldset's record or a Reference's values — and
+the form evaluates it live against the values the controlling Field holds:
+choosing another Option of a `select` shows or hides its Fields at once.
+Conditions chain: a Field whose controlling Field is hidden, by `hidden` or by
+its own Condition, is hidden too.
+
+The evaluator is `/schema`'s `conditionHolds()`, the one the form's Zod schema
+asks: a `required` conditional Field blocks submit only while it is shown.
+
+A hidden conditional Field is **not unregistered**. What was typed into it
+stays in the form and in the submitted value, and shows again when the
+Condition holds again — a mis-click on the switch costs nothing (ADR-0032,
+left-behind values).
+
+`SpecDataTable`'s columns and cells do not evaluate Conditions.
+
+<Canvas of={Stories.ConditionalFields} />
+
 ## Mounted-Hidden Panels
 
 All tab panels stay mounted in the DOM at all times (`Tabs.Root` is never
@@ -391,6 +416,11 @@ Each field's value is resolved in this order:
    `cellComponent`, or a `readComponent` when reading wants more than a cell
    can give. Anything else (strings, numbers) passes through `String(value)`
    unchanged.
+
+A Field hidden by `hidden`, or by a Condition that does not hold against
+`values` (in its own record: a Group row's against that row), has no row in
+read mode — see [Conditions](#conditions). A Fieldset's and a Blocks
+Field's values read through their table cells, which evaluate no Condition.
 
 Because read mode has no form state, there are no dirty dots or error
 badges on its tabs, and no submit-jump behavior.

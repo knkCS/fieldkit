@@ -328,3 +328,46 @@ export const Carded: Story = {
 export const CardedReadMode: Story = {
 	render: () => <ReadWrapper spec={cardedSpec} values={cardedReadValues} />,
 };
+
+// A `select` as the switch and a Condition on the Fields only some of its
+// alternatives have (ADR-0032). Choose "Article" and the abstract appears,
+// required; choose another and it goes, its text kept for when it comes back.
+// The note is chained: it shows only while the abstract does.
+function withCondition(
+	field: Field,
+	condition: NonNullable<Field["config"]["condition"]>,
+): Field {
+	return { ...field, config: { ...field.config, condition } };
+}
+
+const conditionalSpec = defineSpec(
+	[
+		select("genre", {
+			name: "Genre",
+			options: [
+				{ key: "article", label: "Article" },
+				{ key: "review", label: "Review" },
+				{ key: "letter", label: "Letter" },
+			],
+		}),
+		withCondition(text("abstract", { name: "Abstract", required: true }), {
+			field: "genre",
+			operator: "eq",
+			value: "article",
+		}),
+		withCondition(text("reviewed_work", { name: "Reviewed work" }), {
+			field: "genre",
+			operator: "in",
+			value: ["review"],
+		}),
+		withCondition(text("abstract_note", { name: "Note on the abstract" }), {
+			field: "abstract",
+			operator: "exists",
+		}),
+	],
+	{ plugins: builtInFieldTypes },
+);
+
+export const ConditionalFields: Story = {
+	render: () => <EditWrapper spec={conditionalSpec} />,
+};

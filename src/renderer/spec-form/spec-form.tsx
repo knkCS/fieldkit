@@ -9,6 +9,7 @@ import type { SpecPartition, SpecTab } from "../../schema/partition";
 import { partitionSchemaBySections } from "../../schema/partition";
 import { partitionTabByCards } from "../../schema/partition-cards";
 import type { Schema } from "../../schema/types";
+import { FormConditionRecord, ReadConditionRecord } from "../condition-record";
 import { formatCount, mergeLabels } from "../merge-labels";
 import { DEFAULT_READ_VALUE_LABELS } from "../read-value";
 import { CardedFields, CardedReadTab } from "./carded-fields";
@@ -519,24 +520,30 @@ export function SpecForm({
 	// path that calls useFormContext/useFormState.
 	if (mode === "read") {
 		const readValues = values ?? {};
+		// The root record reads its Conditions from the Content's values
+		// (ADR-0032), so read mode shows what the form would.
 		if (!partition.hasSections) {
 			return (
-				<CardedReadTab
-					tab={partition.tabs[0]}
-					values={readValues}
-					labels={{
-						booleanYes: resolvedLabels.booleanYes,
-						booleanNo: resolvedLabels.booleanNo,
-					}}
-				/>
+				<ReadConditionRecord values={readValues} fields={schema}>
+					<CardedReadTab
+						tab={partition.tabs[0]}
+						values={readValues}
+						labels={{
+							booleanYes: resolvedLabels.booleanYes,
+							booleanNo: resolvedLabels.booleanNo,
+						}}
+					/>
+				</ReadConditionRecord>
 			);
 		}
 		return (
-			<SpecFormReadTabs
-				partition={partition}
-				values={readValues}
-				labels={resolvedLabels}
-			/>
+			<ReadConditionRecord values={readValues} fields={schema}>
+				<SpecFormReadTabs
+					partition={partition}
+					values={readValues}
+					labels={resolvedLabels}
+				/>
+			</ReadConditionRecord>
 		);
 	}
 
@@ -544,7 +551,9 @@ export function SpecForm({
 		return (
 			<FormMarkersProvider value={markers}>
 				<MintRowIds schema={schema} />
-				<CardedFields fields={partition.tabs[0].fields} readOnly={readOnly} />
+				<FormConditionRecord fields={schema}>
+					<CardedFields fields={partition.tabs[0].fields} readOnly={readOnly} />
+				</FormConditionRecord>
 			</FormMarkersProvider>
 		);
 	}
@@ -552,15 +561,19 @@ export function SpecForm({
 	return (
 		<FormMarkersProvider value={markers}>
 			<MintRowIds schema={schema} />
-			<SpecFormTabs
-				// Another record while mounted starts afresh too: the tabs'
-				// own state is the open section, so they mount anew.
-				key={recordKey}
-				partition={partition}
-				readOnly={readOnly}
-				labels={resolvedLabels}
-				recordKey={recordKey}
-			/>
+			{/* The whole Spec is the root record (ADR-0032): a Tab is no
+			    boundary, so a Condition reads a sibling on another Tab. */}
+			<FormConditionRecord fields={schema}>
+				<SpecFormTabs
+					// Another record while mounted starts afresh too: the tabs'
+					// own state is the open section, so they mount anew.
+					key={recordKey}
+					partition={partition}
+					readOnly={readOnly}
+					labels={resolvedLabels}
+					recordKey={recordKey}
+				/>
+			</FormConditionRecord>
 		</FormMarkersProvider>
 	);
 }

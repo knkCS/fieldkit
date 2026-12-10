@@ -2,6 +2,7 @@
 import { Alert } from "@knkcs/anker/primitives";
 import { memo } from "react";
 import type { Field } from "../schema/types";
+import { useConditionApplies } from "./condition-record";
 import { FieldErrorBoundary } from "./field-error-boundary";
 import { useFieldKit } from "./provider";
 
@@ -12,8 +13,12 @@ export interface FieldComponentProps {
 
 function FieldComponentInner({ field, readOnly }: FieldComponentProps) {
 	const { getPlugin, onError } = useFieldKit();
+	const applies = useConditionApplies();
 
-	if (field.config.hidden) return null;
+	// A Field whose Condition does not hold in its record is hidden exactly
+	// as a `hidden` one is (ADR-0032): not rendered, and not unregistered —
+	// its value stays in the form and in what it submits.
+	if (field.config.hidden || (applies && !applies(field))) return null;
 
 	const plugin = getPlugin(field.field_type);
 

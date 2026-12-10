@@ -9,6 +9,7 @@ import type { Field } from "../../schema/types";
 import { getDefaultValues } from "../../schema/zod-builder";
 import { SpecDataTable } from "../../table/spec-data-table";
 import type { ReferenceItem } from "../adapters";
+import { FormConditionRecord } from "../condition-record";
 import { FieldRenderer } from "../field-renderer";
 import { useAdapterErrorReporter } from "../hooks/use-adapter-error-reporter";
 import { usePinTargets } from "../hooks/use-pin-targets";
@@ -450,7 +451,11 @@ export function ReferencePickerDrawer({
 						{filterSpec.length > 0 && (
 							<Box data-testid="reference-picker-filters">
 								<FormProvider {...filterForm}>
-									<FieldRenderer schema={filterSpec} />
+									{/* The filter form is its own record: the form around
+									    the Reference Field is not it (ADR-0032). */}
+									<FormConditionRecord fields={filterSpec}>
+										<FieldRenderer schema={filterSpec} />
+									</FormConditionRecord>
 								</FormProvider>
 							</Box>
 						)}

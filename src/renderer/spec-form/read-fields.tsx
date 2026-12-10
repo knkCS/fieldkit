@@ -3,6 +3,7 @@ import { Box, useSlotRecipe } from "@chakra-ui/react";
 import { type ReactNode, useId } from "react";
 import type { SpecTab } from "../../schema/partition";
 import type { Field } from "../../schema/types";
+import { useFieldShown } from "../condition-record";
 import {
 	FieldLabelRowProvider,
 	labelWithSuffix,
@@ -99,23 +100,20 @@ export function ReadFields({
 	values: Record<string, unknown>;
 	labels: ReadValueLabels;
 }) {
+	// Hidden, or hidden by a Condition that does not hold against the
+	// Content's values (ADR-0032): the Fields the form would not show.
+	const shown = useFieldShown();
 	return (
 		<FieldStack data-testid="read-fields">
-			{tab.fields
-				.filter((field) => !field.config.hidden)
-				.map((field) => (
-					<ReadField
-						key={field.config.api_accessor}
+			{tab.fields.filter(shown).map((field) => (
+				<ReadField key={field.config.api_accessor} field={field} isSearchTarget>
+					<ReadValue
 						field={field}
-						isSearchTarget
-					>
-						<ReadValue
-							field={field}
-							value={values[field.config.api_accessor]}
-							labels={labels}
-						/>
-					</ReadField>
-				))}
+						value={values[field.config.api_accessor]}
+						labels={labels}
+					/>
+				</ReadField>
+			))}
 		</FieldStack>
 	);
 }

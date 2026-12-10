@@ -1,5 +1,6 @@
 import { memo, useMemo } from "react";
 import type { Field } from "../../schema/types";
+import { FormConditionRecord } from "../condition-record";
 import { FieldRenderer } from "../field-renderer";
 
 interface NestedItemFieldsProps {
@@ -28,9 +29,9 @@ function NestedItemFieldsInner({
 	index,
 	readOnly,
 }: NestedItemFieldsProps) {
+	const prefix =
+		index === undefined ? parentAccessor : `${parentAccessor}.${index}`;
 	const schema = useMemo(() => {
-		const prefix =
-			index === undefined ? parentAccessor : `${parentAccessor}.${index}`;
 		return childFields.map((child) => ({
 			...child,
 			config: {
@@ -38,9 +39,16 @@ function NestedItemFieldsInner({
 				api_accessor: `${prefix}.${child.config.api_accessor}`,
 			},
 		}));
-	}, [childFields, parentAccessor, index]);
+	}, [childFields, prefix]);
 
-	return <FieldRenderer schema={schema} readOnly={readOnly} />;
+	// The row, Block or record is its Fields' record (ADR-0032): a Condition
+	// here reads its sibling under `prefix`, never a root Field of the same
+	// Accessor, so two rows of one Group can show different Fields.
+	return (
+		<FormConditionRecord name={prefix} fields={childFields}>
+			<FieldRenderer schema={schema} readOnly={readOnly} />
+		</FormConditionRecord>
+	);
 }
 
 export const NestedItemFields = memo(NestedItemFieldsInner);

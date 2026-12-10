@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import type { Field } from "../../schema/types";
 import { getDefaultValues, specToZodSchema } from "../../schema/zod-builder";
+import { FormConditionRecord } from "../condition-record";
 import { FieldRenderer } from "../field-renderer";
 import { useFieldKit } from "../provider";
 
@@ -110,7 +111,11 @@ export function VirtualTableRowDrawer({
 					</Text>
 				) : (
 					<FormProvider {...methods}>
-						<FieldRenderer schema={rowSpec} />
+						{/* The row is its own record (ADR-0032), in a form of its
+						    own: the record around the Virtual Table is not it. */}
+						<FormConditionRecord fields={rowSpec}>
+							<FieldRenderer schema={rowSpec} />
+						</FormConditionRecord>
 					</FormProvider>
 				)}
 			</Stack>
