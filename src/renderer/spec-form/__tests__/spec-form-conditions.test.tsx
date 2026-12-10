@@ -518,6 +518,8 @@ describe("read mode (ADR-0032)", () => {
 					{ _id: "b2", _type: "entry", kind: "review", note: "Block two" },
 				],
 			});
+			// Each Block under its Block Type's name, as the form heads it.
+			expect(screen.getAllByText("Entry")).toHaveLength(2);
 			expect(screen.getAllByText("Label note")).toHaveLength(1);
 			expect(screen.getByText("Block one")).toBeInTheDocument();
 			expect(screen.queryByText("Block two")).not.toBeInTheDocument();

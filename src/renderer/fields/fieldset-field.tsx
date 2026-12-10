@@ -1,4 +1,4 @@
-import { Box, Flex, IconButton, Text } from "@chakra-ui/react";
+import { Box, type BoxProps, Flex, IconButton, Text } from "@chakra-ui/react";
 import { FormField } from "@knkcs/anker/forms";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { type ReactNode, useEffect, useId, useState } from "react";
@@ -162,10 +162,17 @@ FieldsetField.displayName = "FieldsetField";
 /** The embedded record's bounding box — the same treatment a group row gets,
  * because both mark "these fields belong to one nested value". Named for the
  * record, not the shape: `Frame` alone would read as lucide's icon of that
- * name, which is this plugin's own icon. */
-function RecordFrame({ children }: { children: ReactNode }) {
+ * name, which is this plugin's own icon. Read mode's FieldsetReadValue draws
+ * the same frame, so the record ends where it ends in both modes. */
+export function RecordFrame({ children, ...rest }: BoxProps) {
 	return (
-		<Box borderWidth="1px" borderColor="border" borderRadius="md" p={4}>
+		<Box
+			borderWidth="1px"
+			borderColor="border"
+			borderRadius="md"
+			p={4}
+			{...rest}
+		>
 			{children}
 		</Box>
 	);
