@@ -150,6 +150,41 @@ describe("conditionHolds", () => {
 		});
 	});
 
+	// Go's conditionHolds is held to these same answers
+	// (TestConditionHoldsReadsTheControllingValueCanonically): the value is
+	// read as canonicalValue makes it, whether or not the caller stripped it.
+	// A list keeps its Unset items (ADR-0021: `[""]` holds one element, and is
+	// not `[]`); an object whose keys are all Unset is Unset itself.
+	describe("an unstripped controlling value", () => {
+		const cases: [
+			string,
+			unknown,
+			FieldCondition["operator"],
+			unknown,
+			boolean,
+		][] = [
+			['[""]', [""], "exists", undefined, true],
+			['[""]', [""], "in", ["a"], false],
+			['[""]', [""], "not_in", ["a"], true],
+			['["a", ""]', ["a", ""], "exists", undefined, true],
+			['["a", ""]', ["a", ""], "in", ["a"], true],
+			['["a", ""]', ["a", ""], "not_in", ["a"], false],
+			['["b", ""]', ["b", ""], "in", ["a"], false],
+			['["b", ""]', ["b", ""], "not_in", ["a"], true],
+			['{"k": ""}', { k: "" }, "exists", undefined, false],
+			['{"k": ""}', { k: "" }, "neq", "a", true],
+			['{"k": [null]}', { k: [null] }, "exists", undefined, true],
+			['{"k": {"j": null}}', { k: { j: null } }, "exists", undefined, false],
+		];
+		for (const [label, value, operator, expected, want] of cases) {
+			it(`${label} ${operator} ${JSON.stringify(expected) ?? ""}`, () => {
+				const condition: Record<string, unknown> = { field: "kind", operator };
+				if (expected !== undefined) condition.value = expected;
+				expect(holds(condition, { kind: value })).toBe(want);
+			});
+		}
+	});
+
 	describe("chaining", () => {
 		it("does not hold when the controlling Field is hidden", () => {
 			const hiddenKind = field("select", "kind", { hidden: true });
