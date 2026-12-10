@@ -23,6 +23,9 @@ import (
 //     config.unique true only on a type whose Catalogue entry lists them
 //     (CodeInapplicableValidation, at the key);
 //   - the card-marker rule at the top level (CodeLooseFieldInCardedTab);
+//   - every config.condition names a sibling holding a value, not itself,
+//     with one of the five operators and a value that fits it, and no chain
+//     of Conditions closes a cycle (CodeInvalidCondition, ADR-0032);
 //   - the rules across settings a type has beside its schema (rules.go):
 //     a Virtual Table's Row Spec (ADR-0017), a Blocks Field's Block Types,
 //     and a Reference Field's blueprints (CodeDuplicateBlueprint);
@@ -105,6 +108,8 @@ var searchWeights = map[string]bool{"off": true, "A": true, "B": true, "C": true
 // itself — "" for the root, ".../children" for a Field's children — sitting in
 // position.
 func (c *Catalogue) validateFields(fields []Field, list, position string, o *options, errs *[]Error) {
+	// Each list is one record, whose Conditions read their siblings in it.
+	*errs = append(*errs, conditionErrors(fields, list)...)
 	for _, f := range fields {
 		path := joinPath(list, f.Config.APIAccessor)
 		t, known := c.Type(f.FieldType)

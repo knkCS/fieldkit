@@ -63,6 +63,13 @@ const (
 	// with no source. ValidateResolvedSpec only — a draft may lack them, so
 	// ValidateSpec accepts both. At the setting: "/size/settings/options".
 	CodeMissingSetting = "missing_setting"
+	// CodeInvalidCondition is a malformed config.condition (ADR-0032), at
+	// the Field's config/condition, its params.reason naming the fault:
+	// "unknown_field" (no sibling has that Accessor), "not_a_value" (a Marker
+	// or a container), "self", "unknown_operator", "invalid_value" (a value
+	// that does not fit the operator: eq and neq take a scalar, in and not_in
+	// a non-empty list of scalars, exists none) or "cycle".
+	CodeInvalidCondition = "invalid_condition"
 
 	// The codes Resolve fails with (a *ResolveError), shared with TS's
 	// resolveSpec (ResolveSpecError). Prefixed, because a value's depth cap is
@@ -97,13 +104,14 @@ const (
 	// address, a URL, a slug, or the Field's validation pattern.
 	CodeInvalidFormat = "invalid_format"
 	// CodeTooSmall is a value below a minimum the Spec states: a string
-	// shorter than validation.min_length, a number below settings.min — and a
-	// blank entry in a required List.
+	// shorter than validation.min_length, a number below settings.min, fewer
+	// rows or Blocks than min_items — and a blank entry in a required List.
 	CodeTooSmall = "too_small"
 	// CodeTooBig is a value above a maximum the Spec states: a string longer
 	// than validation.max_length, a number above settings.max.
 	CodeTooBig = "too_big"
-	// CodeTooManyItems is an array, or an object's keys, beyond MaxItems.
+	// CodeTooManyItems is an array, or an object's keys, beyond MaxItems —
+	// or rows beyond a Field's max_items.
 	CodeTooManyItems = "too_many_items"
 	// CodeTooManyBytes is a string beyond MaxStringBytes. It was "too_large"
 	// until the naming review before the freeze (#223, D7).

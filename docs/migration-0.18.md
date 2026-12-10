@@ -42,7 +42,8 @@ Settings are strict (ADR-0018): a key a type does not declare is
   sibling, a Marker or a container, or its own Field, with an operator outside
   `eq`, `neq`, `in`, `not_in` and `exists`, a `value` that does not fit the
   operator, or closing a cycle is `invalid_condition`, its `reason` param
-  saying which. A stored Spec carrying one fails `validateSpec`.
+  saying which. A stored Spec carrying one fails `validateSpec`, and Go's
+  `ValidateSpec` (#464).
 - **`blocks`** gains `min_items` and `max_items`, Group's caps (ADR-0032,
   #463): optional, nothing to migrate.
 - **Validations per type** (#313): a Catalogue entry lists the validations
@@ -95,7 +96,8 @@ Settings are strict (ADR-0018): a key a type does not declare is
   not hold is treated as a hidden one — never `required`, nor anything inside
   it, its value still type-checked and kept — and yields no search text unless
   its own `search` is set. A `required` conditional Field used to be required
-  whatever its Condition said, so this only accepts more.
+  whatever its Condition said, so this only accepts more. Go's `ValidateValue`
+  and `Texts` answer alike (#464).
 
 - **Forms submit canonical values:** Unset keys are stripped, and EditDrawer
   keeps a cleared field cleared (#210, ADR-0021).
@@ -526,6 +528,13 @@ dependencies unless you use it yourself. fieldkit's own API is unchanged.
   on `customSymbol` and `imageCaption`. Every value 0.1.0 accepted is still
   accepted; Texts read the new nodes' text as knkeditor does.
 - **`CodeMissingSetting`** (#366), reported by `ValidateResolvedSpec` only.
+- **`CodeInvalidCondition`** (ADR-0032, #464): `ValidateSpec` and
+  `ValidateResolvedSpec` check every `config.condition` as TS's
+  `validateSpec` does, `Params["reason"]` naming the fault. `ValidateValue`,
+  `ValidateResolvedValue` and `Texts` evaluate Conditions: a Field whose
+  Condition does not hold is a hidden one there, and `Edges` is unchanged. A
+  `blocks` value is held to `min_items`/`max_items` (`CodeTooSmall`,
+  `CodeTooManyItems`), as a Group's rows are.
 - **`CodeDuplicateOptionKey`** (#363). The Catalogue's settings schemas may
   use JSON Schema's `pattern`, read as RE2; `Schema.Pattern` holds it, and a
   Catalogue whose pattern RE2 cannot compile fails to decode.

@@ -107,7 +107,8 @@ func mediaEdges(_ Field, _ map[string]any, value any) []Edge {
 // It reads data ValidateValue accepted, and checks nothing: a value of the
 // wrong shape yields no edge rather than an error, and markers yield none. A
 // hidden Field yields its edges like any other, so the Content Graph stays
-// complete (#223 D4). A lookup yields none. Data that is not a JSON object is
+// complete (#223 D4) — and so does one whose config.condition does not hold
+// (ADR-0032). A lookup yields none. Data that is not a JSON object is
 // an error; empty data is {}.
 func Edges(resolved *ResolvedSpec, data json.RawMessage, opts ...ValueOption) ([]Edge, error) {
 	return DefaultCatalogue().Edges(resolved, data, opts...)

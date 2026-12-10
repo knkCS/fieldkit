@@ -87,12 +87,7 @@ func rowArrayValue(f Field, settings map[string]any, value any, path string, err
 		errs.add(path, CodeInvalidType, nil)
 		return
 	}
-	if lo, ok := settings["min_items"].(float64); ok && float64(len(rows)) < lo {
-		errs.add(path, CodeTooSmall, map[string]any{"minimum": lo})
-	}
-	if hi, ok := settings["max_items"].(float64); ok && float64(len(rows)) > hi {
-		errs.add(path, CodeTooManyItems, map[string]any{"maximum": hi})
-	}
+	rowCaps(rows, settings, path, errs)
 	duplicateIDs(rows, path, errs)
 	segments := itemSegments(rows)
 	for i, row := range rows {
@@ -106,6 +101,17 @@ func rowArrayValue(f Field, settings map[string]any, value any, path string, err
 		if f.Children != nil {
 			validateFields(f.Children, obj, at, errs)
 		}
+	}
+}
+
+// rowCaps is cappedRows: settings.min_items and max_items bound how many rows
+// — or Blocks (ADR-0032) — a Field holds.
+func rowCaps(rows []any, settings map[string]any, path string, errs *valueErrors) {
+	if lo, ok := settings["min_items"].(float64); ok && float64(len(rows)) < lo {
+		errs.add(path, CodeTooSmall, map[string]any{"minimum": lo})
+	}
+	if hi, ok := settings["max_items"].(float64); ok && float64(len(rows)) > hi {
+		errs.add(path, CodeTooManyItems, map[string]any{"maximum": hi})
 	}
 }
 
@@ -197,6 +203,8 @@ func blockTypes(settings map[string]any) []blockType {
 //     check it against; one that names a type is checked against its Fields.
 //
 // A _type missing is CodeRequired, as any missing key a Block needs is.
+// settings.min_items and max_items bound how many Blocks it holds, as a
+// Group's rows (ADR-0032).
 func blocksValue(f Field, settings map[string]any, value any, path string, errs *valueErrors) {
 	blocks, ok := value.([]any)
 	if !ok {
@@ -204,6 +212,7 @@ func blocksValue(f Field, settings map[string]any, value any, path string, errs 
 		return
 	}
 	types := blockTypes(settings)
+	rowCaps(blocks, settings, path, errs)
 	duplicateIDs(blocks, path, errs)
 	segments := itemSegments(blocks)
 	for i, block := range blocks {
