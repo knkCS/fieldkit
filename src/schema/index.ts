@@ -43,6 +43,9 @@ export {
 	OPTION_KEY_PATTERN,
 	optionKeyFromLabel,
 } from "./choice-options";
+// Whether a Field applies by its Condition (ADR-0032): the one evaluator the
+// form, read mode and validation share
+export { conditionHolds } from "./condition";
 // Edges and Texts over a whole Content: the same answers as the Go module's
 // Edges and Texts (contenthub ADRs 0009, 0019)
 export {

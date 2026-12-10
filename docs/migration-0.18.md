@@ -38,6 +38,13 @@ Settings are strict (ADR-0018): a key a type does not declare is
   `invalid_setting`.
 - **Positions:** `positions` gains `block_type` on every Catalogue type
   (#209).
+- **Conditions are checked** (ADR-0032, #463): a `config.condition` naming no
+  sibling, a Marker or a container, or its own Field, with an operator outside
+  `eq`, `neq`, `in`, `not_in` and `exists`, a `value` that does not fit the
+  operator, or closing a cycle is `invalid_condition`, its `reason` param
+  saying which. A stored Spec carrying one fails `validateSpec`.
+- **`blocks`** gains `min_items` and `max_items`, Group's caps (ADR-0032,
+  #463): optional, nothing to migrate.
 - **Validations per type** (#313): a Catalogue entry lists the validations
   its type honours (`validations`), and any other is
   `inapplicable_validation`, at the key. `validation.min_length` and
@@ -83,6 +90,12 @@ Settings are strict (ADR-0018): a key a type does not declare is
   - `template_text`: `context_blueprints` is its only setting.
 
 ## Value changes
+
+- **A Condition is evaluated** (ADR-0032, #463): a Field whose Condition does
+  not hold is treated as a hidden one — never `required`, nor anything inside
+  it, its value still type-checked and kept — and yields no search text unless
+  its own `search` is set. A `required` conditional Field used to be required
+  whatever its Condition said, so this only accepts more.
 
 - **Forms submit canonical values:** Unset keys are stripped, and EditDrawer
   keeps a cleared field cleared (#210, ADR-0021).
@@ -535,6 +548,7 @@ Codes only ever grow (ADR-0019); these are new in 0.18.
 | Spec | `duplicate_blueprint` | #215 |
 | Spec | `inapplicable_validation` | #313 |
 | Spec | `duplicate_option_key` | #363 |
+| Spec | `invalid_condition` — `reason` in `params` | #463 |
 | Resolved Spec | `missing_setting` — a choice Field's `options`, a `lookup`'s `source` | #366 |
 | Resolve | `resolve_*` — cycle, fetch cap, depth cap, fetch failure, invalid Release | #212 |
 | Value | `required`, `not_canonical`, `invalid_type`, `invalid_format`, `too_small`, `too_big`, `too_many_items`, `too_many_bytes`, `invalid_value` | #210, #284 |

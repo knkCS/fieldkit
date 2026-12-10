@@ -66,7 +66,6 @@ export function rowArrayZodType(
 	field: Field<RowArrayCaps>,
 	composeChildren?: ComposeChildrenSchema,
 ): ZodTypeAny {
-	const { min_items, max_items } = field.settings ?? {};
 	const children = field.children;
 
 	const row = (
@@ -77,10 +76,24 @@ export function rowArrayZodType(
 		.extend({ _id: rowIdSchema })
 		.passthrough();
 
-	let schema = z.array(row);
+	return RowZodArray.of(cappedRows(z.array(row), field.settings));
+}
+
+/**
+ * An array of rows with {@link RowArrayCaps} applied: fewer than `min_items`
+ * is Zod's `too_small`, more than `max_items` its `too_big` — `too_small` and
+ * `too_many_items` in stored data. Shared by every type offering the caps, a
+ * Blocks Field's included (ADR-0032), so none can read them differently.
+ */
+export function cappedRows<T extends ZodTypeAny>(
+	rows: z.ZodArray<T>,
+	caps: RowArrayCaps | null | undefined,
+): z.ZodArray<T> {
+	const { min_items, max_items } = caps ?? {};
+	let schema = rows;
 	if (min_items !== undefined) schema = schema.min(min_items);
 	if (max_items !== undefined) schema = schema.max(max_items);
-	return RowZodArray.of(schema);
+	return schema;
 }
 
 /** The `mintIds` every row-array type shares: each row gets its `_id`, and
