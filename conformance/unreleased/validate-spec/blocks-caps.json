@@ -1,0 +1,80 @@
+{
+	"description": "A Blocks Field takes min_items and max_items, integers of at least 0, as a Group does (ADR-0032): a negative or fractional one is invalid_setting",
+	"spec": [
+		{
+			"field_type": "blocks",
+			"config": {
+				"name": "content",
+				"api_accessor": "content",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"min_items": 0,
+				"max_items": 1,
+				"allowed_blocks": [
+					{
+						"type": "quote",
+						"name": "Quote",
+						"fields": [
+							{
+								"field_type": "text",
+								"config": {
+									"name": "text",
+									"api_accessor": "text",
+									"required": false,
+									"instructions": ""
+								},
+								"system": false
+							}
+						]
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "blocks",
+			"config": {
+				"name": "negative",
+				"api_accessor": "negative",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"min_items": -1,
+				"max_items": -2
+			},
+			"system": false
+		},
+		{
+			"field_type": "blocks",
+			"config": {
+				"name": "fractional",
+				"api_accessor": "fractional",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"max_items": 1.5
+			},
+			"system": false
+		}
+	],
+	"expect": {
+		"validateSpec": [
+			{
+				"path": "/negative/settings/min_items",
+				"code": "invalid_setting"
+			},
+			{
+				"path": "/negative/settings/max_items",
+				"code": "invalid_setting"
+			},
+			{
+				"path": "/fractional/settings/max_items",
+				"code": "invalid_setting"
+			}
+		]
+	}
+}

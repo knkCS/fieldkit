@@ -1,0 +1,171 @@
+{
+	"description": "A Blocks Field's min_items and max_items bound how many Blocks it holds, as a Group's rows (ADR-0032): fewer is too_small, more too_many_items, at the Field; within them, or Unset, is valid",
+	"spec": [
+		{
+			"field_type": "blocks",
+			"config": {
+				"name": "few",
+				"api_accessor": "few",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"min_items": 2,
+				"allowed_blocks": [
+					{
+						"type": "quote",
+						"name": "Quote",
+						"fields": [
+							{
+								"field_type": "text",
+								"config": {
+									"name": "text",
+									"api_accessor": "text",
+									"required": false,
+									"instructions": ""
+								},
+								"system": false
+							}
+						]
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "blocks",
+			"config": {
+				"name": "many",
+				"api_accessor": "many",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"max_items": 1,
+				"allowed_blocks": [
+					{
+						"type": "quote",
+						"name": "Quote",
+						"fields": [
+							{
+								"field_type": "text",
+								"config": {
+									"name": "text",
+									"api_accessor": "text",
+									"required": false,
+									"instructions": ""
+								},
+								"system": false
+							}
+						]
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "blocks",
+			"config": {
+				"name": "within",
+				"api_accessor": "within",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"min_items": 1,
+				"max_items": 1,
+				"allowed_blocks": [
+					{
+						"type": "quote",
+						"name": "Quote",
+						"fields": [
+							{
+								"field_type": "text",
+								"config": {
+									"name": "text",
+									"api_accessor": "text",
+									"required": false,
+									"instructions": ""
+								},
+								"system": false
+							}
+						]
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "blocks",
+			"config": {
+				"name": "unset",
+				"api_accessor": "unset",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"min_items": 1,
+				"allowed_blocks": [
+					{
+						"type": "quote",
+						"name": "Quote",
+						"fields": [
+							{
+								"field_type": "text",
+								"config": {
+									"name": "text",
+									"api_accessor": "text",
+									"required": false,
+									"instructions": ""
+								},
+								"system": false
+							}
+						]
+					}
+				]
+			},
+			"system": false
+		}
+	],
+	"data": {
+		"few": [
+			{
+				"_id": "a",
+				"_type": "quote",
+				"text": "a"
+			}
+		],
+		"many": [
+			{
+				"_id": "b",
+				"_type": "quote",
+				"text": "b"
+			},
+			{
+				"_id": "c",
+				"_type": "quote",
+				"text": "c"
+			}
+		],
+		"within": [
+			{
+				"_id": "d",
+				"_type": "quote",
+				"text": "d"
+			}
+		]
+	},
+	"expect": {
+		"validateSpec": [],
+		"validateValue": [
+			{
+				"path": "/few",
+				"code": "too_small"
+			},
+			{
+				"path": "/many",
+				"code": "too_many_items"
+			}
+		]
+	}
+}

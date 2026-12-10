@@ -1,0 +1,176 @@
+{
+	"description": "A list-valued controlling Field (checkboxes) against each operator (ADR-0032): in holds when one of its items is listed, not_in when none is, eq never — a list is no scalar — so neq always, and exists when it holds any",
+	"spec": [
+		{
+			"field_type": "checkboxes",
+			"config": {
+				"name": "topics",
+				"api_accessor": "topics",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"options": [
+					{
+						"key": "a",
+						"label": "A"
+					},
+					{
+						"key": "b",
+						"label": "B"
+					},
+					{
+						"key": "c",
+						"label": "C"
+					},
+					{
+						"key": "d",
+						"label": "D"
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "in_cd",
+				"api_accessor": "in_cd",
+				"required": true,
+				"instructions": "",
+				"condition": {
+					"field": "topics",
+					"operator": "in",
+					"value": [
+						"c",
+						"d"
+					]
+				}
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "in_b",
+				"api_accessor": "in_b",
+				"required": true,
+				"instructions": "",
+				"condition": {
+					"field": "topics",
+					"operator": "in",
+					"value": [
+						"b"
+					]
+				}
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "not_in_bd",
+				"api_accessor": "not_in_bd",
+				"required": true,
+				"instructions": "",
+				"condition": {
+					"field": "topics",
+					"operator": "not_in",
+					"value": [
+						"b",
+						"d"
+					]
+				}
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "not_in_c",
+				"api_accessor": "not_in_c",
+				"required": true,
+				"instructions": "",
+				"condition": {
+					"field": "topics",
+					"operator": "not_in",
+					"value": [
+						"c"
+					]
+				}
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "eq_a",
+				"api_accessor": "eq_a",
+				"required": true,
+				"instructions": "",
+				"condition": {
+					"field": "topics",
+					"operator": "eq",
+					"value": "a"
+				}
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "neq_a",
+				"api_accessor": "neq_a",
+				"required": true,
+				"instructions": "",
+				"condition": {
+					"field": "topics",
+					"operator": "neq",
+					"value": "a"
+				}
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "exists",
+				"api_accessor": "exists",
+				"required": true,
+				"instructions": "",
+				"condition": {
+					"field": "topics",
+					"operator": "exists"
+				}
+			},
+			"system": false
+		}
+	],
+	"data": {
+		"topics": [
+			"a",
+			"c"
+		]
+	},
+	"expect": {
+		"validateSpec": [],
+		"validateValue": [
+			{
+				"path": "/in_cd",
+				"code": "required"
+			},
+			{
+				"path": "/not_in_bd",
+				"code": "required"
+			},
+			{
+				"path": "/neq_a",
+				"code": "required"
+			},
+			{
+				"path": "/exists",
+				"code": "required"
+			}
+		]
+	}
+}

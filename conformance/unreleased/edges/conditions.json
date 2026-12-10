@@ -1,0 +1,136 @@
+{
+	"description": "Edges ignore Conditions (ADR-0032), as they ignore hidden: a media and a Reference Field whose Condition does not hold yield their edges, and so does a Field inside one",
+	"spec": [
+		{
+			"field_type": "select",
+			"config": {
+				"name": "kind",
+				"api_accessor": "kind",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"options": [
+					{
+						"key": "a",
+						"label": "A"
+					},
+					{
+						"key": "b",
+						"label": "B"
+					},
+					{
+						"key": "c",
+						"label": "C"
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "media",
+			"config": {
+				"name": "cover",
+				"api_accessor": "cover",
+				"required": false,
+				"instructions": "",
+				"condition": {
+					"field": "kind",
+					"operator": "eq",
+					"value": "b"
+				}
+			},
+			"system": false
+		},
+		{
+			"field_type": "single_reference",
+			"config": {
+				"name": "primary",
+				"api_accessor": "primary",
+				"required": false,
+				"instructions": "",
+				"condition": {
+					"field": "kind",
+					"operator": "in",
+					"value": [
+						"b",
+						"c"
+					]
+				}
+			},
+			"system": false
+		},
+		{
+			"field_type": "group",
+			"config": {
+				"name": "extra",
+				"api_accessor": "extra",
+				"required": false,
+				"instructions": "",
+				"condition": {
+					"field": "kind",
+					"operator": "eq",
+					"value": "b"
+				}
+			},
+			"children": [
+				{
+					"field_type": "media",
+					"config": {
+						"name": "image",
+						"api_accessor": "image",
+						"required": false,
+						"instructions": ""
+					},
+					"system": false
+				}
+			],
+			"system": false
+		}
+	],
+	"data": {
+		"kind": "a",
+		"cover": [
+			"asset-1"
+		],
+		"primary": {
+			"_id": "n1",
+			"id": "c1"
+		},
+		"extra": [
+			{
+				"_id": "e1",
+				"image": [
+					"asset-2"
+				]
+			}
+		]
+	},
+	"expect": {
+		"validateSpec": [],
+		"validateValue": [],
+		"edges": [
+			{
+				"path": "/cover",
+				"kind": "media",
+				"target": {
+					"asset": "asset-1"
+				}
+			},
+			{
+				"path": "/primary",
+				"kind": "reference",
+				"target": {
+					"content": "c1"
+				}
+			},
+			{
+				"path": "/extra/e1/image",
+				"kind": "media",
+				"target": {
+					"asset": "asset-2"
+				}
+			}
+		]
+	}
+}

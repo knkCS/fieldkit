@@ -1,0 +1,123 @@
+{
+	"description": "An Unset controlling value — absent here — makes eq, in and exists false and neq and not_in true (ADR-0032)",
+	"spec": [
+		{
+			"field_type": "select",
+			"config": {
+				"name": "kind",
+				"api_accessor": "kind",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"options": [
+					{
+						"key": "a",
+						"label": "A"
+					},
+					{
+						"key": "b",
+						"label": "B"
+					},
+					{
+						"key": "c",
+						"label": "C"
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "eq_a",
+				"api_accessor": "eq_a",
+				"required": true,
+				"instructions": "",
+				"condition": {
+					"field": "kind",
+					"operator": "eq",
+					"value": "a"
+				}
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "neq_a",
+				"api_accessor": "neq_a",
+				"required": true,
+				"instructions": "",
+				"condition": {
+					"field": "kind",
+					"operator": "neq",
+					"value": "a"
+				}
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "in_a",
+				"api_accessor": "in_a",
+				"required": true,
+				"instructions": "",
+				"condition": {
+					"field": "kind",
+					"operator": "in",
+					"value": [
+						"a"
+					]
+				}
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "not_in_a",
+				"api_accessor": "not_in_a",
+				"required": true,
+				"instructions": "",
+				"condition": {
+					"field": "kind",
+					"operator": "not_in",
+					"value": [
+						"a"
+					]
+				}
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "exists",
+				"api_accessor": "exists",
+				"required": true,
+				"instructions": "",
+				"condition": {
+					"field": "kind",
+					"operator": "exists"
+				}
+			},
+			"system": false
+		}
+	],
+	"data": {},
+	"expect": {
+		"validateSpec": [],
+		"validateValue": [
+			{
+				"path": "/neq_a",
+				"code": "required"
+			},
+			{
+				"path": "/not_in_a",
+				"code": "required"
+			}
+		]
+	}
+}

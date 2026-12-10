@@ -1,0 +1,132 @@
+{
+	"description": "A value left behind on a Field whose Condition does not hold is no error when it fits its type (ADR-0032): it is kept, not refused for being there, in a row too",
+	"spec": [
+		{
+			"field_type": "select",
+			"config": {
+				"name": "kind",
+				"api_accessor": "kind",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"options": [
+					{
+						"key": "a",
+						"label": "A"
+					},
+					{
+						"key": "b",
+						"label": "B"
+					},
+					{
+						"key": "c",
+						"label": "C"
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "isbn",
+				"api_accessor": "isbn",
+				"required": true,
+				"instructions": "",
+				"condition": {
+					"field": "kind",
+					"operator": "eq",
+					"value": "a"
+				}
+			},
+			"system": false
+		},
+		{
+			"field_type": "number",
+			"config": {
+				"name": "pages",
+				"api_accessor": "pages",
+				"required": false,
+				"instructions": "",
+				"condition": {
+					"field": "kind",
+					"operator": "in",
+					"value": [
+						"a"
+					]
+				}
+			},
+			"system": false
+		},
+		{
+			"field_type": "group",
+			"config": {
+				"name": "rows",
+				"api_accessor": "rows",
+				"required": false,
+				"instructions": ""
+			},
+			"children": [
+				{
+					"field_type": "select",
+					"config": {
+						"name": "kind",
+						"api_accessor": "kind",
+						"required": false,
+						"instructions": ""
+					},
+					"settings": {
+						"options": [
+							{
+								"key": "a",
+								"label": "A"
+							},
+							{
+								"key": "b",
+								"label": "B"
+							},
+							{
+								"key": "c",
+								"label": "C"
+							}
+						]
+					},
+					"system": false
+				},
+				{
+					"field_type": "text",
+					"config": {
+						"name": "isbn",
+						"api_accessor": "isbn",
+						"required": true,
+						"instructions": "",
+						"condition": {
+							"field": "kind",
+							"operator": "eq",
+							"value": "a"
+						}
+					},
+					"system": false
+				}
+			],
+			"system": false
+		}
+	],
+	"data": {
+		"kind": "b",
+		"isbn": "978-3-16-148410-0",
+		"pages": 12,
+		"rows": [
+			{
+				"_id": "r1",
+				"kind": "b",
+				"isbn": "x"
+			}
+		]
+	},
+	"expect": {
+		"validateSpec": [],
+		"validateValue": []
+	}
+}
