@@ -29,6 +29,14 @@ export function BlocksField({ field, readOnly }: FieldProps<BlocksSettings>) {
 
 	const [showTypePicker, setShowTypePicker] = useState(false);
 
+	// A Group's caps, with its meaning (ADR-0032): at `max_items` no Block can
+	// be added, at `min_items` none removed. The picker is shown only while a
+	// Block can still be added, so adding the last allowed one closes it.
+	const canAdd =
+		settings?.max_items === undefined || items.length < settings.max_items;
+	const canRemove =
+		settings?.min_items === undefined || items.length > settings.min_items;
+
 	const getBlockDef = (type: string) =>
 		allowedBlocks.find((b) => b.type === type);
 
@@ -58,7 +66,7 @@ export function BlocksField({ field, readOnly }: FieldProps<BlocksSettings>) {
 		>
 			{() => (
 				<Box>
-					{!readOnly && (
+					{!readOnly && canAdd && (
 						<Flex justify="flex-end" mb={2}>
 							<Button
 								size="sm"
@@ -71,7 +79,7 @@ export function BlocksField({ field, readOnly }: FieldProps<BlocksSettings>) {
 						</Flex>
 					)}
 
-					{showTypePicker && (
+					{showTypePicker && !readOnly && canAdd && (
 						<Flex
 							borderWidth="1px"
 							borderColor="border"
@@ -141,14 +149,16 @@ export function BlocksField({ field, readOnly }: FieldProps<BlocksSettings>) {
 													<ArrowDown size={14} />
 												</IconButton>
 											)}
-											<IconButton
-												aria-label={`Remove block ${index + 1}`}
-												size="xs"
-												variant="ghost"
-												onClick={() => remove(index)}
-											>
-												<Trash2 size={14} />
-											</IconButton>
+											{canRemove && (
+												<IconButton
+													aria-label={`Remove block ${index + 1}`}
+													size="xs"
+													variant="ghost"
+													onClick={() => remove(index)}
+												>
+													<Trash2 size={14} />
+												</IconButton>
+											)}
 										</Flex>
 									)}
 								</Flex>

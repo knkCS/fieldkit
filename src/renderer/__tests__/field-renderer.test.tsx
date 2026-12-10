@@ -119,3 +119,62 @@ describe("FieldRenderer", () => {
 		expect(screen.getByTestId("field-name")).toBeInTheDocument();
 	});
 });
+
+describe("FieldRenderer over a Consumer's own form (ADR-0032)", () => {
+	function textField(accessor: string, extra: Partial<Field["config"]> = {}) {
+		return {
+			field_type: "text",
+			config: {
+				name: accessor,
+				api_accessor: accessor,
+				required: false,
+				instructions: "",
+				...extra,
+			},
+			settings: null,
+			children: null,
+			system: false,
+		} satisfies Field;
+	}
+
+	function Form({
+		values,
+		children,
+	}: {
+		values: Record<string, unknown>;
+		children: React.ReactNode;
+	}) {
+		const methods = useForm({ defaultValues: values });
+		return (
+			<ChakraProvider value={defaultSystem}>
+				<FormProvider {...methods}>
+					<FieldKitProvider plugins={plugins}>{children}</FieldKitProvider>
+				</FormProvider>
+			</ChakraProvider>
+		);
+	}
+
+	const schema: Field[] = [
+		textField("kind"),
+		textField("detail", {
+			condition: { field: "kind", operator: "eq", value: "long" },
+		}),
+	];
+
+	it("treats its Spec as the form's root record", () => {
+		const { unmount } = render(
+			<Form values={{ kind: "short" }}>
+				<FieldRenderer schema={schema} />
+			</Form>,
+		);
+		expect(screen.queryByTestId("field-detail")).not.toBeInTheDocument();
+		unmount();
+
+		render(
+			<Form values={{ kind: "long" }}>
+				<FieldRenderer schema={schema} />
+			</Form>,
+		);
+		expect(screen.getByTestId("field-detail")).toBeInTheDocument();
+	});
+});

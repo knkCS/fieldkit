@@ -10,6 +10,7 @@ import {
 	useState,
 } from "react";
 import type { SpecPartition } from "../../schema/partition";
+import { useConditionApplies } from "../condition-record";
 import { buildSearchIndex } from "./search-index";
 import { useContainerOrientation } from "./use-container-orientation";
 
@@ -31,9 +32,13 @@ export function useTabShell(
 		partition.orientation,
 	);
 	const rootRef = useRef<HTMLDivElement>(null);
+	// The record's Conditions (ADR-0032), from context rather than a form
+	// hook: read mode answers them from the Content's values, the form from
+	// its watched ones. A switch flipped rebuilds the index.
+	const applies = useConditionApplies() ?? undefined;
 	const searchIndex = useMemo(
-		() => buildSearchIndex(partition.tabs, defaultTabLabel),
-		[partition, defaultTabLabel],
+		() => buildSearchIndex(partition.tabs, defaultTabLabel, { applies }),
+		[partition, defaultTabLabel, applies],
 	);
 
 	// Reset to the first tab when the partition identity changes — but not

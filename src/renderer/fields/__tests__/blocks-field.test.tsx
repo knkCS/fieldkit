@@ -268,6 +268,85 @@ describe("BlocksField", () => {
 		expect(screen.getByText("Add content blocks")).toBeInTheDocument();
 	});
 
+	describe("capped by min_items and max_items (ADR-0032)", () => {
+		function capped(caps: { min_items?: number; max_items?: number }): Field {
+			return {
+				...field,
+				settings: { allowed_blocks: allowedBlocks, ...caps },
+			};
+		}
+		const twoBlocks = {
+			blocks: [
+				{ _id: "b1", _type: "heading", title: "Hello" },
+				{ _id: "b2", _type: "paragraph", body: "World" },
+			],
+		};
+
+		it("offers no add control once it holds max_items Blocks", () => {
+			render(
+				<Wrapper defaultValues={twoBlocks}>
+					<BlocksField field={capped({ max_items: 2 })} />
+				</Wrapper>,
+			);
+			expect(
+				screen.queryByRole("button", { name: /Add block/ }),
+			).not.toBeInTheDocument();
+			// Removing stays possible: only the minimum stops it.
+			expect(
+				screen.getByRole("button", { name: "Remove block 1" }),
+			).toBeInTheDocument();
+		});
+
+		it("offers the add control again below max_items", async () => {
+			const user = userEvent.setup();
+			render(
+				<Wrapper defaultValues={twoBlocks}>
+					<BlocksField field={capped({ max_items: 2 })} />
+				</Wrapper>,
+			);
+			await user.click(screen.getByRole("button", { name: "Remove block 2" }));
+			expect(
+				screen.getByRole("button", { name: /Add block/ }),
+			).toBeInTheDocument();
+		});
+
+		it("offers no remove control while it holds min_items Blocks", () => {
+			render(
+				<Wrapper defaultValues={twoBlocks}>
+					<BlocksField field={capped({ min_items: 2 })} />
+				</Wrapper>,
+			);
+			expect(
+				screen.queryByRole("button", { name: /Remove block/ }),
+			).not.toBeInTheDocument();
+			expect(
+				screen.getByRole("button", { name: /Add block/ }),
+			).toBeInTheDocument();
+		});
+
+		it("closes an open type picker once the last allowed Block is added", async () => {
+			const user = userEvent.setup();
+			render(
+				<Wrapper defaultValues={{ blocks: [] }}>
+					<BlocksField field={capped({ min_items: 1, max_items: 1 })} />
+				</Wrapper>,
+			);
+			await user.click(screen.getByRole("button", { name: /Add block/ }));
+			await user.click(screen.getByRole("button", { name: "Heading" }));
+
+			// Exactly one: neither another nor none.
+			expect(
+				screen.queryByRole("button", { name: /Add block/ }),
+			).not.toBeInTheDocument();
+			expect(
+				screen.queryByRole("button", { name: "Paragraph" }),
+			).not.toBeInTheDocument();
+			expect(
+				screen.queryByRole("button", { name: /Remove block/ }),
+			).not.toBeInTheDocument();
+		});
+	});
+
 	it("has displayName", () => {
 		expect(BlocksField.displayName).toBe("BlocksField");
 	});
