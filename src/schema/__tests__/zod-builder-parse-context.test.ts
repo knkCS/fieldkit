@@ -97,10 +97,9 @@ describe("ConditionalZodType inside z.object(...).extend(...).passthrough()", ()
 	const isbn = field("text", "isbn", { required: true, condition: isBook });
 
 	// The conditional key, lifted out of the shape specToZodSchema builds and
-	// composed as a container composes a row: a record of other keys,
-	// `.extend()`ed and `.passthrough()`ed. Were `input.parent.data` not the
-	// record any more, the Condition would never hold, and `required` would
-	// never be reported.
+	// wrapped by `.extend()` and `.passthrough()`, as a container's row is
+	// (row-array.ts). Were `input.parent.data` not the record any more, the
+	// Condition would never hold, and `required` would never be reported.
 	const { shape } = specToZodSchema([kind, isbn], builtInFieldTypes);
 	const row = z
 		.object({ kind: shape.kind })
@@ -115,7 +114,7 @@ describe("ConditionalZodType inside z.object(...).extend(...).passthrough()", ()
 	};
 
 	it("reports required at the Field's path while its Condition holds", () => {
-		expect(issues({ kind: "book", _id: "r1" })).toEqual([
+		expect(issues({ kind: "book" })).toEqual([
 			{ path: ["isbn"], code: "invalid_type" },
 		]);
 		expect(issues({ kind: "book", isbn: "" })).toEqual([
@@ -124,7 +123,7 @@ describe("ConditionalZodType inside z.object(...).extend(...).passthrough()", ()
 	});
 
 	it("reports nothing while its Condition does not hold", () => {
-		expect(issues({ kind: "journal", _id: "r1" })).toEqual([]);
+		expect(issues({ kind: "journal" })).toEqual([]);
 		expect(issues({ kind: "journal", isbn: "" })).toEqual([]);
 	});
 });
