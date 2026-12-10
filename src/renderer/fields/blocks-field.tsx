@@ -1,4 +1,11 @@
-import { Box, Button, Flex, IconButton, Text } from "@chakra-ui/react";
+import {
+	Box,
+	type BoxProps,
+	Button,
+	Flex,
+	IconButton,
+	Text,
+} from "@chakra-ui/react";
 import { FormField } from "@knkcs/anker/forms";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -115,18 +122,9 @@ export function BlocksField({ field, readOnly }: FieldProps<BlocksSettings>) {
 						const blockFields = blockDef?.fields ?? [];
 
 						return (
-							<Box
-								key={item.id}
-								borderWidth="1px"
-								borderColor="border"
-								borderRadius="md"
-								p={4}
-								mb={2}
-							>
+							<BlockFrame key={item.id} mb={2}>
 								<Flex justify="space-between" align="center" mb={2}>
-									<Text fontSize="sm" fontWeight="medium">
-										{blockDef?.name ?? blockType ?? "Unknown block"}
-									</Text>
+									<BlockTitle name={blockDef?.name} type={blockType} />
 									{!readOnly && (
 										<Flex gap={1}>
 											{index > 0 && (
@@ -170,7 +168,7 @@ export function BlocksField({ field, readOnly }: FieldProps<BlocksSettings>) {
 										readOnly={readOnly}
 									/>
 								)}
-							</Box>
+							</BlockFrame>
 						);
 					})}
 
@@ -185,3 +183,36 @@ export function BlocksField({ field, readOnly }: FieldProps<BlocksSettings>) {
 	);
 }
 BlocksField.displayName = "BlocksField";
+
+/** One Block's frame — shared with read mode's BlocksReadValue, so a Block
+ * ends where it ends in both modes. */
+export function BlockFrame({ children, ...rest }: BoxProps) {
+	return (
+		<Box
+			borderWidth="1px"
+			borderColor="border"
+			borderRadius="md"
+			p={4}
+			{...rest}
+		>
+			{children}
+		</Box>
+	);
+}
+BlockFrame.displayName = "BlockFrame";
+
+/** A Block's heading: its Block Type's name, else the `_type` it names. */
+export function BlockTitle({
+	name,
+	type,
+}: {
+	name: string | undefined;
+	type: string | undefined;
+}) {
+	return (
+		<Text fontSize="sm" fontWeight="medium">
+			{name ?? type ?? "Unknown block"}
+		</Text>
+	);
+}
+BlockTitle.displayName = "BlockTitle";

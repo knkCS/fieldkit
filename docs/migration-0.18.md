@@ -345,6 +345,17 @@ What a value yields to contenthub's Content Graph and to search changes too:
   Fields carry `data-field-row`, so the field search never lands on a Group's
   child. No API change, but a Consumer test that queried a Group's
   `dl`/`dt`/`dd` rows in read mode now finds none.
+- **A Fieldset's record and each Block read like a Group's rows** (ADR-0032,
+  #472): read mode lays out a resolved Fieldset's record
+  (`data-testid="fieldset-read-record"`) and every Block, headed by its Block
+  Type's name (`data-testid="blocks-read-block"`), Field by Field through the
+  same read field, so a child whose Condition does not hold against its own
+  record is not shown. They read through the plugins' new `readComponent`s
+  (`FieldsetReadValue`, `BlocksReadValue`), where they read through their
+  table cells: a resolved Fieldset no longer reads as a one-line summary of
+  its values, nor a Blocks Field as "2 blocks (…)". An unresolved Fieldset
+  still reads as that summary, and `SpecDataTable`'s cells are unchanged. No
+  API change.
 - **A Field's label row carries its actions; a Reference tree's controls
   move there** (knkCS/contenthub#641): in the form and in read mode, a Field's
   own actions sit at the right end of its label row. The Reference Field is

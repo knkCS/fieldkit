@@ -468,4 +468,61 @@ describe("read mode (ADR-0032)", () => {
 		expect(screen.getByText("Row one")).toBeInTheDocument();
 		expect(screen.queryByText("Row two")).not.toBeInTheDocument();
 	});
+
+	describe("inside a Fieldset and a Block", () => {
+		const recordKind = field("select", "kind", { settings: KIND_OPTIONS });
+		const recordNote = field("text", "note", {
+			condition: { field: "kind", operator: "eq", value: "letter" },
+		});
+		const containers = [
+			field("fieldset", "meta", {
+				settings: { blueprint: "bp" },
+				children: [recordKind, recordNote],
+			}),
+			field("blocks", "content", {
+				settings: {
+					allowed_blocks: [
+						{ type: "entry", name: "Entry", fields: [recordKind, recordNote] },
+					],
+				},
+			}),
+		];
+
+		function renderContainers(values: Record<string, unknown>) {
+			return render(
+				<Provider>
+					<FieldKitProvider plugins={builtInFieldTypes}>
+						<SpecForm schema={containers} mode="read" values={values} />
+					</FieldKitProvider>
+				</Provider>,
+			);
+		}
+
+		it("reads a Fieldset's Condition against its record", () => {
+			const { unmount } = renderContainers({
+				meta: { kind: "review", note: "Left behind" },
+			});
+			expect(screen.queryByText("Label note")).not.toBeInTheDocument();
+			expect(screen.queryByText("Left behind")).not.toBeInTheDocument();
+			unmount();
+
+			renderContainers({ meta: { kind: "letter", note: "Shown" } });
+			expect(screen.getByText("Label note")).toBeInTheDocument();
+			expect(screen.getByText("Shown")).toBeInTheDocument();
+		});
+
+		it("reads each Block's Condition against that Block", () => {
+			renderContainers({
+				content: [
+					{ _id: "b1", _type: "entry", kind: "letter", note: "Block one" },
+					{ _id: "b2", _type: "entry", kind: "review", note: "Block two" },
+				],
+			});
+			// Each Block under its Block Type's name, as the form heads it.
+			expect(screen.getAllByText("Entry")).toHaveLength(2);
+			expect(screen.getAllByText("Label note")).toHaveLength(1);
+			expect(screen.getByText("Block one")).toBeInTheDocument();
+			expect(screen.queryByText("Block two")).not.toBeInTheDocument();
+		});
+	});
 });

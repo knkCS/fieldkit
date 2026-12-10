@@ -2,8 +2,9 @@
 import { Box, useSlotRecipe } from "@chakra-ui/react";
 import { type ReactNode, useId } from "react";
 import type { SpecTab } from "../../schema/partition";
+import type { RenderReadValue } from "../../schema/plugin";
 import type { Field } from "../../schema/types";
-import { useFieldShown } from "../condition-record";
+import { shownInRecord, useFieldShown } from "../condition-record";
 import {
 	FieldLabelRowProvider,
 	labelWithSuffix,
@@ -118,3 +119,40 @@ export function ReadFields({
 	);
 }
 ReadFields.displayName = "ReadFields";
+
+/**
+ * One record's Fields in read mode — a Group row's, a Fieldset's record, a
+ * Block's values — laid out as read mode lays out a top-level Field, through
+ * the same `ReadField` and the form's rhythm.
+ *
+ * Only the children someone filling in the form was shown in this record: a
+ * hidden child, or one whose Condition does not hold against this record
+ * (ADR-0032), has no row here for the same reason it has no control there.
+ * The record is the container's own, never the root's, so two rows or two
+ * Blocks of one Field can show different Fields.
+ */
+export function ReadRecordFields({
+	fields,
+	record,
+	renderChild,
+}: {
+	fields: readonly Field[];
+	record: unknown;
+	renderChild: RenderReadValue;
+}) {
+	return (
+		<FieldStack>
+			{shownInRecord(fields, record).map((child) => (
+				<ReadField key={child.config.api_accessor} field={child}>
+					{renderChild(
+						child,
+						(record as Record<string, unknown> | null)?.[
+							child.config.api_accessor
+						],
+					)}
+				</ReadField>
+			))}
+		</FieldStack>
+	);
+}
+ReadRecordFields.displayName = "ReadRecordFields";
