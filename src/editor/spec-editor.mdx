@@ -962,9 +962,12 @@ every edit) is replaced by the draft session described above:
   those via `defineSpec()` / hand-authored `Field[]` up front. A Virtual
   Table's embedded Row Spec is the exception: its row fields are added and
   removed in the Type settings tab, which is where its Row Spec is chosen.
-- **No condition-editing UI.** `FieldCondition` exists on the schema type,
-  but the renderer doesn't evaluate conditions yet, so an authoring UI for
-  them is deferred until that lands.
+- **No condition-editing UI.** `SpecForm` evaluates a Field's
+  `config.condition` in the form, in read mode and in its field search
+  (ADR-0032), and `validateSpec()` reports a malformed one; only the authoring
+  UI is missing. Author Conditions via `defineSpec()` / hand-authored
+  `Field[]`. The canvas shows a conditional Field always, so it can be
+  selected and edited; Preview evaluates its Condition, as the form does.
 - **Toasts.** SpecEditor mounts anker's `<Toaster />` for its own toasts
   (save errors, delete-undo, Preview submit). Hosts that mount a global
   `<Toaster />` are fine on anker ≥ 3.1.1, which dedupes mounted regions
