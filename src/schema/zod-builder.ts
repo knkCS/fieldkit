@@ -309,9 +309,7 @@ interface ConditionalDef extends ZodTypeDef {
 class ConditionalZodType extends ZodType<unknown, ConditionalDef> {
 	override _parse(input: ParseInput): ParseReturnType<unknown> {
 		const { field, fields, applies, hidden } = this._def;
-		// The parent's `data` is the record when this is a key of an object,
-		// and the value itself when this was parsed on its own (Zod's root
-		// context, see the docblock): only the first is a record to read.
+		// Parsed on its own, the parent is Zod's root context: no record.
 		const parentData: unknown = input.parent?.data;
 		const record = parentData === input.data ? undefined : parentData;
 		const holds =
