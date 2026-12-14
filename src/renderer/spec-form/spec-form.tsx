@@ -10,6 +10,10 @@ import { partitionSchemaBySections } from "../../schema/partition";
 import { partitionTabByCards } from "../../schema/partition-cards";
 import type { Schema } from "../../schema/types";
 import { FormConditionRecord, ReadConditionRecord } from "../condition-record";
+import {
+	type FieldTypeLabels,
+	FieldTypeLabelsProvider,
+} from "../field-type-labels";
 import { formatCount, mergeLabels } from "../merge-labels";
 import { DEFAULT_READ_VALUE_LABELS } from "../read-value";
 import { CardedFields, CardedReadTab } from "./carded-fields";
@@ -105,6 +109,13 @@ export interface SpecFormLabels {
 	booleanYes?: string;
 	/** Read-mode fallback rendering of boolean false (cell-less plugins). */
 	booleanNo?: string;
+	/**
+	 * A field type's own strings, keyed by its id —
+	 * `{ manipulation_tree: { gap: "Lücke" } }` — handed to the Fields in both
+	 * modes unread; each type names its keys and defaults
+	 * (`useFieldTypeLabels`).
+	 */
+	fieldTypes?: FieldTypeLabels;
 }
 
 export interface SpecFormProps {
@@ -135,6 +146,7 @@ export const DEFAULT_LABELS: Required<SpecFormLabels> = {
 	unsavedChanges: "Unsaved changes",
 	searchLabel: "Find field",
 	...DEFAULT_READ_VALUE_LABELS,
+	fieldTypes: {},
 };
 
 interface SpecFormTabsProps {
@@ -524,57 +536,68 @@ export function SpecForm({
 		// (ADR-0032), so read mode shows what the form would.
 		if (!partition.hasSections) {
 			return (
-				<ReadConditionRecord values={readValues} fields={schema}>
-					<CardedReadTab
-						tab={partition.tabs[0]}
-						values={readValues}
-						labels={{
-							booleanYes: resolvedLabels.booleanYes,
-							booleanNo: resolvedLabels.booleanNo,
-						}}
-					/>
-				</ReadConditionRecord>
+				<FieldTypeLabelsProvider labels={resolvedLabels.fieldTypes}>
+					<ReadConditionRecord values={readValues} fields={schema}>
+						<CardedReadTab
+							tab={partition.tabs[0]}
+							values={readValues}
+							labels={{
+								booleanYes: resolvedLabels.booleanYes,
+								booleanNo: resolvedLabels.booleanNo,
+							}}
+						/>
+					</ReadConditionRecord>
+				</FieldTypeLabelsProvider>
 			);
 		}
 		return (
-			<ReadConditionRecord values={readValues} fields={schema}>
-				<SpecFormReadTabs
-					partition={partition}
-					values={readValues}
-					labels={resolvedLabels}
-				/>
-			</ReadConditionRecord>
+			<FieldTypeLabelsProvider labels={resolvedLabels.fieldTypes}>
+				<ReadConditionRecord values={readValues} fields={schema}>
+					<SpecFormReadTabs
+						partition={partition}
+						values={readValues}
+						labels={resolvedLabels}
+					/>
+				</ReadConditionRecord>
+			</FieldTypeLabelsProvider>
 		);
 	}
 
 	if (!partition.hasSections) {
 		return (
-			<FormMarkersProvider value={markers}>
-				<MintRowIds schema={schema} />
-				<FormConditionRecord fields={schema}>
-					<CardedFields fields={partition.tabs[0].fields} readOnly={readOnly} />
-				</FormConditionRecord>
-			</FormMarkersProvider>
+			<FieldTypeLabelsProvider labels={resolvedLabels.fieldTypes}>
+				<FormMarkersProvider value={markers}>
+					<MintRowIds schema={schema} />
+					<FormConditionRecord fields={schema}>
+						<CardedFields
+							fields={partition.tabs[0].fields}
+							readOnly={readOnly}
+						/>
+					</FormConditionRecord>
+				</FormMarkersProvider>
+			</FieldTypeLabelsProvider>
 		);
 	}
 
 	return (
-		<FormMarkersProvider value={markers}>
-			<MintRowIds schema={schema} />
-			{/* The whole Spec is the root record (ADR-0032): a Tab is no
+		<FieldTypeLabelsProvider labels={resolvedLabels.fieldTypes}>
+			<FormMarkersProvider value={markers}>
+				<MintRowIds schema={schema} />
+				{/* The whole Spec is the root record (ADR-0032): a Tab is no
 			    boundary, so a Condition reads a sibling on another Tab. */}
-			<FormConditionRecord fields={schema}>
-				<SpecFormTabs
-					// Another record while mounted starts afresh too: the tabs'
-					// own state is the open section, so they mount anew.
-					key={recordKey}
-					partition={partition}
-					readOnly={readOnly}
-					labels={resolvedLabels}
-					recordKey={recordKey}
-				/>
-			</FormConditionRecord>
-		</FormMarkersProvider>
+				<FormConditionRecord fields={schema}>
+					<SpecFormTabs
+						// Another record while mounted starts afresh too: the tabs'
+						// own state is the open section, so they mount anew.
+						key={recordKey}
+						partition={partition}
+						readOnly={readOnly}
+						labels={resolvedLabels}
+						recordKey={recordKey}
+					/>
+				</FormConditionRecord>
+			</FormMarkersProvider>
+		</FieldTypeLabelsProvider>
 	);
 }
 SpecForm.displayName = "SpecForm";
