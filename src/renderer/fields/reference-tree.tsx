@@ -664,6 +664,15 @@ export interface ReferenceTreeProps {
 	 */
 	hrefFor?: ReferenceHrefFor;
 	readOnly?: boolean;
+	/**
+	 * Whether rows offer their grip — reordering by pointer and keyboard. On
+	 * unless set to `false`; a read-only tree offers none either way.
+	 *
+	 * Off for a control built on this one whose moves carry rules the tree
+	 * does not know yet: the Manipulation Tree marks a moved `toc` node
+	 * `moved` (ADR-0033), so until its editor does, it offers no drag.
+	 */
+	reorderable?: boolean;
 	/** Hands the whole value back; the caller writes it to the form. */
 	onChange: (next: unknown[]) => void;
 	/**
@@ -776,6 +785,7 @@ export function ReferenceTree({
 	names,
 	hrefFor,
 	readOnly,
+	reorderable = true,
 	onChange,
 	depthCeiling,
 	referenceSpec,
@@ -1326,6 +1336,7 @@ export function ReferenceTree({
 									adopted={pending?.adopted.has(row.key) ?? false}
 									collapsed={collapsed.has(row.key)}
 									readOnly={readOnly ?? false}
+									reorderable={reorderable}
 									valuesAsked={askedFor(row.reference).length}
 									valuesFilled={countFilledValues(
 										askedFor(row.reference),
@@ -1401,6 +1412,8 @@ interface ReferenceTreeRowItemProps {
 	revealed: boolean;
 	collapsed: boolean;
 	readOnly: boolean;
+	/** Whether the row offers its grip — see `ReferenceTreeProps`. */
+	reorderable: boolean;
 	/** How many Fields this Reference's Reference Spec asks for. Zero puts no
 	 * affordance on the row at all. */
 	valuesAsked: number;
@@ -1423,6 +1436,7 @@ function ReferenceTreeRowItem({
 	revealed,
 	collapsed,
 	readOnly,
+	reorderable,
 	valuesAsked,
 	valuesFilled,
 	onToggle,
@@ -1620,7 +1634,7 @@ function ReferenceTreeRowItem({
 			aria-current={revealed ? "true" : undefined}
 		>
 			<Flex align="center" gap="1" minWidth="0">
-				{!readOnly && (
+				{!readOnly && reorderable && (
 					<IconButton
 						aria-label={`Reorder ${name}`}
 						size="xs"

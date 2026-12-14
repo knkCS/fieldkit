@@ -47,7 +47,7 @@ import {
 } from "./manipulation-tree-labels";
 import {
 	addedNode,
-	hasManipulationsBelow,
+	hasAuthoredIntentsBelow,
 	isDeletable,
 	leftOut,
 	manipulationMarks,
@@ -84,9 +84,11 @@ interface PendingDelete {
  *   without a Pin ({@link manipulationMarks}).
  * - **Pins**: each node shows its Pin's label from `listPinTargets`, and
  *   changes it from the same list.
+ * - **No drag yet**: moving carries rules of its own (`moved`, ADR-0033) and
+ *   arrives with them in a later slice.
  * - **Delete** is offered on a top-level and an `origin: manual` node only —
  *   a `toc` node is left out, never deleted — and asks first when nodes below
- *   carry a manipulation.
+ *   carry an Intent an Author set (`exclude`, `replace`, `annotate`).
  */
 export function ManipulationTreeField({
 	field,
@@ -204,7 +206,7 @@ export function ManipulationTreeField({
 					name: string,
 					remove: () => void,
 				) {
-					if (hasManipulationsBelow(rows, rows.indexOf(row))) {
+					if (hasAuthoredIntentsBelow(rows, rows.indexOf(row))) {
 						setPendingDelete({ name, remove });
 					} else {
 						remove();
@@ -243,6 +245,11 @@ export function ManipulationTreeField({
 								names={names}
 								hrefFor={adapter.hrefFor}
 								readOnly={readOnly}
+								// No drag in this slice: a `toc` node moved by hand must
+								// carry `moved` (ADR-0033), and a document root dragged
+								// below another would read as `toc`. The move slice
+								// turns it on with those rules.
+								reorderable={false}
 								onChange={formField.onChange}
 								depthCeiling={depthCeiling}
 								onInsert={setInsertRequest}
@@ -338,7 +345,7 @@ export function ManipulationTreeField({
 }
 ManipulationTreeField.displayName = "ManipulationTreeField";
 
-/** Asks before a delete would lose manipulations below the node. */
+/** Asks before a delete would lose the Intents an Author set below the node. */
 function DeleteConfirmation({
 	pending,
 	labels,

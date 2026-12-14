@@ -433,8 +433,9 @@ node without a Pin a Gap. Without it a Content is added as one node.
 `SpecForm`'s `labels.fieldTypes` (#486): a field type's own strings, keyed by
 its id (`{ manipulation_tree: { gap: "Lücke" } }`), read by a plugin's
 component with `useFieldTypeLabels` from `/renderer`. `ReferenceTree`'s
-`ReferenceRowContext` gains `remove()`, and an insert request's `commit`
-keeps a Reference's `children` as its branch.
+`ReferenceRowContext` gains `remove()`, `ReferenceTree` a `reorderable`
+prop (default `true`; `false` hides the grips), and an insert request's
+`commit` keeps a Reference's `children` as its branch.
 
 ### `@knkcs/fieldkit/publishing`: the Manipulation Tree is editable (#486)
 
@@ -446,7 +447,7 @@ an insertion strip at that place and depth) offers Contents of the Field's
 the Adapter's `toc` where it has one. Each node shows its Intent and mode,
 *Moved* and *Gap* marks, and its Pin's label from `listPinTargets` (asked for
 `"release"`), which it changes. A top-level or `origin: manual` node can be
-deleted — confirmed when manipulations hang below — and a `toc` node cannot.
+deleted — confirmed when nodes below are left out, replaced or annotated — and a `toc` node cannot.
 A Consumer that attached its own `fieldComponent` keeps it; `UnportedField`
 stays exported for the types still without a UI. Strings come through
 `labels.fieldTypes.manipulation_tree` (`DEFAULT_MANIPULATION_TREE_LABELS`).

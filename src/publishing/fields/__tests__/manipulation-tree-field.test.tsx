@@ -153,6 +153,14 @@ describe("ManipulationTreeField", () => {
 		]);
 	});
 
+	it("offers no drag until moves carry their rules", async () => {
+		renderTree(law());
+		await screen.findByText("Cats of the world");
+		expect(screen.queryAllByRole("button", { name: /^Reorder / })).toHaveLength(
+			0,
+		);
+	});
+
 	it("offers only the Field's Blueprints and none of the top-level Contents", async () => {
 		const user = userEvent.setup();
 		const adapter = createFakeReferenceAdapter();

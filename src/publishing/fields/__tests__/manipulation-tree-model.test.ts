@@ -5,7 +5,7 @@ import type { ManipulationNode } from "../../field-types/manipulation-tree";
 import { DEFAULT_MANIPULATION_TREE_LABELS as labels } from "../manipulation-tree-labels";
 import {
 	addedNode,
-	hasManipulationsBelow,
+	hasAuthoredIntentsBelow,
 	isDeletable,
 	leftOut,
 	manipulationMarks,
@@ -135,14 +135,9 @@ describe("delete rules", () => {
 	});
 
 	it("asks first only where a manipulation hangs below", () => {
-		expect(rows.map((_, index) => hasManipulationsBelow(rows, index))).toEqual([
-			true,
-			false,
-			true,
-			false,
-			false,
-			false,
-		]);
+		expect(
+			rows.map((_, index) => hasAuthoredIntentsBelow(rows, index)),
+		).toEqual([true, false, true, false, false, false]);
 	});
 });
 

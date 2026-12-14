@@ -16,7 +16,7 @@ is the plugin's (`ManipulationNode`); this page is its editor.
 ## What the editor does (first slice, #486)
 
 Built on the Reference Tree's control (`ReferenceTree`): its rows, folds,
-drag, insertion strips, Find and window — a tree of 10,000 nodes mounts only
+insertion strips, Find and window — a tree of 10,000 nodes mounts only
 the rows in view — are the Reference Tree's.
 
 - **Add.** The *Add content* control appends a top-level node; an insertion
@@ -39,7 +39,9 @@ the rows in view — are the Reference Tree's.
 - **Marks.** The node's Intent with its mode, *Moved*, and *Gap*. A node the
   Title leaves out is drawn muted.
 
-Later slices add to the row menu and the marks: leave out, replace, annotate,
+Rows offer no drag yet: a `toc` node moved by hand must carry `moved`
+(ADR-0033), which the move slice brings with reordering. Later slices add to
+the row menu and the marks: leave out, replace, annotate,
 move back, re-expand, outdated Pins, counters.
 
 ## Read mode

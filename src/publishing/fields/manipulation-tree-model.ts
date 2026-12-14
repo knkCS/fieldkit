@@ -95,7 +95,7 @@ export interface ManipulationRowLike {
 	reference: object;
 }
 
-function field(node: object, key: string): unknown {
+function nodeKey(node: object, key: string): unknown {
 	return (node as Record<string, unknown>)[key];
 }
 
@@ -107,18 +107,19 @@ function field(node: object, key: string): unknown {
  * below the top level without an `origin` reads as `toc`.
  */
 export function isDeletable(row: ManipulationRowLike): boolean {
-	return row.depth === 0 || field(row.reference, "origin") === "manual";
+	return row.depth === 0 || nodeKey(row.reference, "origin") === "manual";
 }
 
-/** The Intents that record an Author's manipulation. */
-const MANIPULATIONS = new Set(["exclude", "replace", "annotate"]);
+/** The Intents an Author sets on a node, beyond the `include` it arrives
+ * with: what deleting the node above them would lose. */
+const AUTHORED_INTENTS = new Set(["exclude", "replace", "annotate"]);
 
 /**
- * Whether any node in the branch below `rows[index]` carries a manipulation
- * — `exclude`, `replace` or `annotate` — so deleting the node would lose an
+ * Whether any node in the branch below `rows[index]` carries an Intent an
+ * Author set — `exclude`, `replace` or `annotate` — so deleting the node would lose an
  * Author's work and asks first. `rows` is the depth-first flat list.
  */
-export function hasManipulationsBelow(
+export function hasAuthoredIntentsBelow(
 	rows: readonly ManipulationRowLike[],
 	index: number,
 ): boolean {
@@ -126,7 +127,7 @@ export function hasManipulationsBelow(
 	if (!own) return false;
 	for (let at = index + 1; at < rows.length; at++) {
 		if (rows[at].depth <= own.depth) break;
-		if (MANIPULATIONS.has(field(rows[at].reference, "intent") as string)) {
+		if (AUTHORED_INTENTS.has(nodeKey(rows[at].reference, "intent") as string)) {
 			return true;
 		}
 	}
@@ -151,8 +152,8 @@ export function manipulationMarks(
 	labels: Required<ManipulationTreeLabels>,
 ): ManipulationMark[] {
 	const marks: ManipulationMark[] = [];
-	const intent = field(node, "intent");
-	const mode = field(node, "mode");
+	const intent = nodeKey(node, "intent");
+	const mode = nodeKey(node, "mode");
 	const withMode = (label: string) =>
 		mode === "itemOnly"
 			? `${label} · ${labels.modeItemOnly}`
@@ -166,10 +167,10 @@ export function manipulationMarks(
 	} else if (intent === "annotate") {
 		marks.push({ kind: "annotate", label: labels.annotated });
 	}
-	if (field(node, "moved") === true) {
+	if (nodeKey(node, "moved") === true) {
 		marks.push({ kind: "moved", label: labels.moved });
 	}
-	const pin = field(node, "pin");
+	const pin = nodeKey(node, "pin");
 	if (typeof pin !== "string" || pin === "") {
 		marks.push({ kind: "gap", label: labels.gap });
 	}

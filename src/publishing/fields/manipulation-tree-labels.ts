@@ -72,7 +72,7 @@ export const DEFAULT_MANIPULATION_TREE_LABELS: Required<ManipulationTreeLabels> 
 		delete: "Delete",
 		deleteConfirmTitle: "Delete {name}?",
 		deleteConfirmMessage:
-			"Nodes below {name} are left out, replaced or annotated. Deleting it loses these manipulations.",
+			"Nodes below {name} are left out, replaced or annotated. Deleting it loses them.",
 		deleteConfirm: "Delete",
 		cancel: "Cancel",
 		pinOf: "Release of {name}: {label}",
