@@ -133,12 +133,20 @@ The Fields a Reference Field declares for every Reference it holds, whose values
 _Avoid_: attributes, attribute spec, reference attributes, title data, edge data
 
 **Manipulation Tree**:
-The publishing package's field type holding a Title's composition: a Reference Tree whose every node carries an Intent. It shares the Reference Tree's rules — `_id`s, caps, Compare and Merge per node — and none of what the Intents do, which is contenthub's manipulation engine.
+The publishing package's field type holding a Title's composition: the expanded tree of every Content the Title holds, each node pinned and carrying an Intent (ADR-0033). It shares the Reference Tree's rules — `_id`s, caps, Compare and Merge per node — and none of what the Intents do to an export, which is contenthub's and the template service's. A node expanded from a Content's table of contents is excluded, never deleted.
 _Avoid_: configurator, manipulation spec
 
 **Intent**:
-What a Manipulation Tree node does with the Content it names: `include` it (its values following the Field's Reference Spec), `exclude` it, `replace` it `with` another, or `annotate` it (its values following the node-level Reference Spec, `annotation_spec`). Each is also the kind of the Content Graph edge the node yields.
+What a Manipulation Tree node does with the Content it names: `include` it (its values following the Field's Reference Spec), `exclude` it, `replace` it `with` another, or `annotate` it (its values following the node-level Reference Spec, `annotation_spec`). An `exclude` or a `replace` takes a mode — `itemWithChildren`, `itemOnly` or `childrenOnly` — and a `replace` may cover a run of nodes (`covers`). Each Intent is also the kind of the Content Graph edge the node yields.
 _Avoid_: op, operation, node type, manipulation
+
+**Re-Expansion**:
+Reading a document root's table of contents again, at the Pins the host chooses now, into a Manipulation Tree that already holds it: matched nodes keep their Intents, new ones arrive included, a node the Author moved stays where it is, and the Author confirms the difference before it applies (ADR-0033).
+_Avoid_: refresh, re-import, sync
+
+**Gap**:
+A Manipulation Tree node without a Pin, because nothing of its Content was In Force on the date the host expanded at. Not to be confused with the run of left-out nodes an NA-Vermerk stands in for.
+_Avoid_: missing node, hole
 
 **Adoption**:
 What happens to the References that follow one that arrives shallower than they are: they become its children, and their branches travel with them. A Reference gains children this way whether it was inserted between rows or dragged there, and both say so before they do it — an insert names the rows that will move, a drag highlights them (ADR-0012). Adoption never changes what a Reference *is*, only whose child it is.
