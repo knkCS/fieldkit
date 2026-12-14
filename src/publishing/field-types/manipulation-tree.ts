@@ -2,6 +2,7 @@ import { ListTree } from "lucide-react";
 import {
 	addIssueToContext,
 	type ParseInput,
+	type ZodArray,
 	ZodObject,
 	type ZodRawShape,
 	type ZodTypeAny,
@@ -30,6 +31,7 @@ import {
 import {
 	eachTreeNode,
 	REFERENCE_SPEC_PIN,
+	type ReferenceTreeCaps,
 	ReferenceTreeZodArray,
 	referenceHeldSpecs,
 	referenceSettingsRules,
@@ -67,6 +69,38 @@ export const MANIPULATION_INTENTS = [
 
 export type ManipulationIntent = (typeof MANIPULATION_INTENTS)[number];
 
+/**
+ * How much of its branch an `exclude` or a `replace` node takes (ADR-0033) —
+ * core's and knkboor/general's names, so migrating maps one to one:
+ *
+ * - `itemWithChildren` — the node and its branch; the default when `mode` is
+ *   absent, so a node stored before modes reads as it always did;
+ * - `itemOnly` — the node alone: an `exclude`'s children move up into its
+ *   place, a `replace` keeps them;
+ * - `childrenOnly` — the node stays and counts as included — it holds
+ *   Reference Spec `values` and yields an `include` edge — while its children
+ *   are left out, or replaced by `with` as one.
+ *
+ * An `include` or `annotate` holds none: a `mode` there is `invalid_value`.
+ */
+export const MANIPULATION_MODES = [
+	"itemWithChildren",
+	"itemOnly",
+	"childrenOnly",
+] as const;
+
+export type ManipulationMode = (typeof MANIPULATION_MODES)[number];
+
+/**
+ * Where a node came from (ADR-0033): `toc` — expanded from a Content's table
+ * of contents, excluded rather than deleted, so that a re-expansion does not
+ * bring it back as new — or `manual`, placed by an Author. Absent says
+ * nothing; under a document root it is read as `toc`.
+ */
+export const MANIPULATION_ORIGINS = ["toc", "manual"] as const;
+
+export type ManipulationOrigin = (typeof MANIPULATION_ORIGINS)[number];
+
 /** The Content a `replace` node puts in its target's place: a Content id and
  * its Pin, as a Reference names one. */
 export interface ManipulationReplacement {
@@ -95,6 +129,20 @@ export interface ManipulationNode {
 	values?: Record<string, unknown>;
 	/** What a `replace` node puts in `id`'s place. */
 	with?: ManipulationReplacement;
+	/** How much of its branch an `exclude` or `replace` takes; absent is
+	 * `itemWithChildren`. */
+	mode?: ManipulationMode;
+	/** A `replace` standing for a run of nodes: the `_id`s of the run's other
+	 * nodes in reading order (depth-first), each an `exclude` with
+	 * `itemWithChildren` after it with no
+	 * visible node between — the run may cross a parent's end — and none
+	 * covered by two `replace`s. */
+	covers?: string[];
+	/** Where the node came from. */
+	origin?: ManipulationOrigin;
+	/** A `toc` node an Author moved by hand: re-expansion keeps it where it
+	 * is. `true` only; absent when not moved. */
+	moved?: true;
 	children?: ManipulationNode[];
 }
 
@@ -125,6 +173,30 @@ function isIntent(value: unknown): value is ManipulationIntent {
 	return (MANIPULATION_INTENTS as readonly unknown[]).includes(value);
 }
 
+function isMode(value: unknown): value is ManipulationMode {
+	return (MANIPULATION_MODES as readonly unknown[]).includes(value);
+}
+
+/** Whether a node takes something out of the Title: an `exclude` or a
+ * `replace`, whatever its mode. */
+function removes(node: Record<string, unknown>): boolean {
+	return node.intent === "exclude" || node.intent === "replace";
+}
+
+/** Whether a node counts as included though it is an `exclude` or a
+ * `replace`: a `childrenOnly` one (ADR-0033). It holds an `include`'s values
+ * and yields an `include` edge. */
+function keepsItself(node: Record<string, unknown>): boolean {
+	return removes(node) && node.mode === "childrenOnly";
+}
+
+/** The intent a node acts as: a `childrenOnly` `exclude` or `replace` an
+ * `include` — for its values and its own edge — any other node its own. Go's
+ * `valuesIntent`. */
+function actsAs(node: Record<string, unknown>): unknown {
+	return keepsItself(node) ? "include" : node.intent;
+}
+
 function isFieldShaped(value: unknown): boolean {
 	return isPlainObject(value) && isPlainObject(value.config);
 }
@@ -150,8 +222,14 @@ function named(value: unknown): value is string {
  * - a `replace` node without `with` is `required` there; any other node with
  *   one is `invalid_value` there;
  * - an `include` node's `values` follow the Reference Spec its target
- *   chooses, an `annotate` node's the node-level Reference Spec, and an
- *   `exclude` or `replace` node holding any is `invalid_value` there.
+ *   chooses — and so do a `childrenOnly` `exclude`'s or `replace`'s, which
+ *   count as included — an `annotate` node's the node-level Reference Spec,
+ *   and any other `exclude` or `replace` node holding some is
+ *   `invalid_value` there;
+ * - a `mode` (one of {@link MANIPULATION_MODES}) on an `include` or an
+ *   `annotate` is `invalid_value` there, as is `covers` on anything but a
+ *   `replace`. A `mode` outside the three is the shape's `invalid_value`
+ *   already, and not reported twice.
  *
  * A node whose `intent` is not one of {@link MANIPULATION_INTENTS} is refused
  * at `intent`, and checked no further by intent — there is no branch to check
@@ -187,6 +265,12 @@ class IntentZodObject<T extends ZodRawShape> extends ZodObject<T> {
 				params: { code },
 			});
 		};
+		if (!removes(node) && isMode(node.mode)) {
+			issue(["mode"], "invalid_value", `An ${node.intent} takes no mode`);
+		}
+		if (node.intent !== "replace" && Array.isArray(node.covers)) {
+			issue(["covers"], "invalid_value", "Only a replace covers nodes");
+		}
 		if (node.intent === "replace" && node.with === undefined) {
 			issue(["with"], "required", "A replace names what replaces it");
 		} else if (node.intent !== "replace" && node.with !== undefined) {
@@ -218,7 +302,7 @@ class IntentZodObject<T extends ZodRawShape> extends ZodObject<T> {
 	private valuesOf(
 		node: Record<string, unknown>,
 	): ZodTypeAny | "none" | undefined {
-		switch (node.intent) {
+		switch (actsAs(node)) {
 			case "include": {
 				if (typeof this.include !== "function") return this.include;
 				return typeof node.id === "string" && node.id
@@ -250,6 +334,10 @@ function manipulationNodeSchema(
 					with: z
 						.object({ id: z.string().min(1), pin: z.string().optional() })
 						.optional(),
+					mode: z.enum(MANIPULATION_MODES).optional(),
+					covers: z.array(z.string()).optional(),
+					origin: z.enum(MANIPULATION_ORIGINS).optional(),
+					moved: z.literal(true).optional(),
 					children: z.array(node).optional(),
 				}),
 				include,
@@ -257,6 +345,138 @@ function manipulationNodeSchema(
 			) as unknown as z.ZodType<ManipulationNode>,
 	);
 	return node;
+}
+
+/** A node in reading order — depth-first, a node before its branch — with its
+ * index path and whether it is visible: not left out by itself (an `exclude`
+ * or `replace` that is not `childrenOnly`) nor by an ancestor (one whose
+ * branch goes with it: any mode but `itemOnly`). */
+interface ReadNode {
+	node: Record<string, unknown>;
+	path: (string | number)[];
+	visible: boolean;
+}
+
+/**
+ * The runs `covers` states (ADR-0033), checked across the whole tree: on each
+ * `replace` whose `covers` is a list of strings, every entry must name — by
+ * the first node holding that `_id` — an `exclude` with `itemWithChildren`
+ * ({@link coverable}) after the previous member
+ * of the run (the `replace` itself first) in reading order, with no visible
+ * node between the two, and not one a `replace` earlier in reading order
+ * already covers. A run may cross a parent's end: reading order runs on past
+ * it. A failing run is one `invalid_value` at its `covers`, and covers
+ * nothing. Answers the paths of the failing `covers`, by index. Go's
+ * `coversErrors`.
+ */
+function coversFailures(nodes: unknown[]): (string | number)[][] {
+	const order: ReadNode[] = [];
+	const at = new Map<string, number>();
+	const read = (
+		list: unknown[],
+		prefix: (string | number)[],
+		hidden: boolean,
+	) => {
+		list.forEach((node, index) => {
+			if (!isPlainObject(node)) return;
+			const path = [...prefix, index];
+			if (typeof node._id === "string" && !at.has(node._id)) {
+				at.set(node._id, order.length);
+			}
+			order.push({
+				node,
+				path,
+				visible: !hidden && !(removes(node) && !keepsItself(node)),
+			});
+			if (Array.isArray(node.children)) {
+				read(
+					node.children,
+					[...path, "children"],
+					hidden || (removes(node) && node.mode !== "itemOnly"),
+				);
+			}
+		});
+	};
+	read(nodes, [], false);
+
+	// visibleBefore[k] — how many of order[0..k) are visible, so a stretch
+	// between two members is checked in constant time.
+	const visibleBefore = [0];
+	for (const entry of order) {
+		visibleBefore.push(
+			visibleBefore[visibleBefore.length - 1] + (entry.visible ? 1 : 0),
+		);
+	}
+	const covered = new Set<string>();
+	const failures: (string | number)[][] = [];
+	order.forEach(({ node, path }, index) => {
+		const covers = node.covers;
+		if (node.intent !== "replace" || !Array.isArray(covers)) return;
+		if (!covers.every((id) => typeof id === "string")) return;
+		let previous = index;
+		const holds = covers.every((id: string) => {
+			const next = at.get(id);
+			if (
+				next === undefined ||
+				next <= previous ||
+				!coverable(order[next].node) ||
+				covered.has(id) ||
+				visibleBefore[next] - visibleBefore[previous + 1] > 0
+			) {
+				return false;
+			}
+			previous = next;
+			return true;
+		});
+		if (holds) for (const id of covers) covered.add(id);
+		else failures.push([...path, "covers"]);
+	});
+	return failures;
+}
+
+/** Whether a node may be a run's covered member: an `exclude` with
+ * `itemWithChildren` (ADR-0033), `mode` absent or stated, so that a reader
+ * ignoring `covers` leaves it out with its branch all the same. */
+function coverable(node: Record<string, unknown>): boolean {
+	return (
+		node.intent === "exclude" &&
+		(node.mode === undefined || node.mode === "itemWithChildren")
+	);
+}
+
+/** A Manipulation Tree's array: a Reference Tree's rules, and the runs its
+ * `covers` state ({@link coversFailures}) — checked on the raw value whatever
+ * else it gets wrong, as Go checks them. */
+class ManipulationTreeZodArray<
+	T extends ZodTypeAny,
+> extends ReferenceTreeZodArray<T> {
+	static of<T extends ZodTypeAny>(
+		array: ZodArray<T>,
+		caps: ReferenceTreeCaps,
+	): ManipulationTreeZodArray<T> {
+		const tree = new ManipulationTreeZodArray(array._def);
+		tree.caps = caps;
+		return tree;
+	}
+
+	override _parse(input: ParseInput) {
+		const result = super._parse(input);
+		const { ctx } = this._processInputParams(input);
+		if (!Array.isArray(ctx.data)) return result;
+		const failures = coversFailures(ctx.data);
+		if (failures.length === 0) return result;
+		for (const path of failures) {
+			addIssueToContext(ctx, {
+				code: z.ZodIssueCode.custom,
+				path,
+				message: "A replace covers a run of excluded nodes after it",
+				params: { code: "invalid_value" },
+			});
+		}
+		const dirty = <R extends { status: string }>(r: R): R =>
+			r.status === "valid" ? { ...r, status: "dirty" } : r;
+		return result instanceof Promise ? result.then(dirty) : dirty(result);
+	}
 }
 
 /** The edge a Content and its Pin make, of a kind. */
@@ -277,14 +497,17 @@ function edgeTo(
  * intent's kind — `include`, `exclude`, `replace`, `annotate` — at the node's
  * path, carrying its target and Pin; and a `replace` node's `with`, the Content
  * the Title then holds in its target's place, as an `include` edge at the
- * node's path plus `with`. A node whose intent is none of the four yields
- * none. Go's `manipulationTreeEdges`.
+ * node's path plus `with`. A `childrenOnly` `exclude` or `replace` keeps its
+ * own Content, so its own edge is an `include` (ADR-0033); its children yield
+ * what their own intents say, and a run's covered nodes, being `exclude`s,
+ * `exclude` edges. A node whose intent is none of the four yields none. Go's
+ * `manipulationTreeEdges`.
  */
 export function manipulationTreeEdges(value: unknown): ValueEdge[] {
 	const edges: ValueEdge[] = [];
 	eachTreeNode(value, (node, segments) => {
 		if (!isIntent(node.intent)) return;
-		const own = edgeTo(node.intent, node.id, node.pin, segments);
+		const own = edgeTo(actsAs(node) as string, node.id, node.pin, segments);
 		if (own) edges.push(own);
 		if (node.intent === "replace" && isPlainObject(node.with)) {
 			const replacement = edgeTo("include", node.with.id, node.with.pin, [
@@ -304,7 +527,7 @@ function nodeValuesSpec(
 	context?: ValueContext,
 ): Field[] | undefined {
 	if (node.intent === "annotate") return annotationFields(settings);
-	if (node.intent !== "include") return undefined;
+	if (node.intent !== "include" && !keepsItself(node)) return undefined;
 	const blueprint =
 		typeof node.id === "string"
 			? context?.targetBlueprint?.(node.id)
@@ -312,8 +535,8 @@ function nodeValuesSpec(
 	return referenceSpecFor(settings, blueprint);
 }
 
-/** A Manipulation Tree's records: each `include` node's values against its
- * Reference Spec, each `annotate` node's against the node-level one — for
+/** A Manipulation Tree's records: each `include` node's values — and a
+ * `childrenOnly` `exclude`'s or `replace`'s — against its Reference Spec, each `annotate` node's against the node-level one — for
  * `texts()` and `edges()`. Go's `manipulationTreeRecords`. */
 export function manipulationTreeRecords(
 	field: Field<ManipulationTreeSettings>,
@@ -410,11 +633,15 @@ export function manipulationTreeSettingsRules(
 /**
  * `manipulation_tree` — a Title's composition (contenthub ADRs 0007, 0009): a
  * Reference Tree whose every node says what it does with the Content it names
- * — include, exclude, replace or annotate ({@link MANIPULATION_INTENTS}).
+ * — include, exclude, replace or annotate ({@link MANIPULATION_INTENTS}) — and,
+ * for an exclude or a replace, how much of its branch ({@link
+ * MANIPULATION_MODES}); a replace may stand for a run of nodes (`covers`), and
+ * a node records its `origin` and whether it was `moved` (ADR-0033).
  * It shares the Reference Tree's rules: every node carries an `_id` unique
  * across the tree, `max_items` counts every node, `max_depth` the levels, and
  * Compare and Merge go per node by `_id`, a node's parent and position counting
- * as its fields (ADR-0023).
+ * as its fields (ADR-0023) — `mode`, `covers`, `origin` and `moved` among
+ * them.
  *
  * Its data contract only. Contenthub's manipulation engine — expanding an
  * included Content's TOC, applying the intents — stays in contenthub. The
@@ -453,7 +680,7 @@ export const manipulationTreePlugin: FieldTypePlugin<ManipulationTreeSettings> =
 			const array = field.config.required
 				? z.array(node).min(1, `${label} is required`)
 				: z.array(node);
-			return ReferenceTreeZodArray.with(array, {
+			return ManipulationTreeZodArray.of(array, {
 				label,
 				maxItems: referenceItemCap(field.settings),
 				depthCeiling: referenceDepthCeiling(field.settings),

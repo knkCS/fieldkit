@@ -1,0 +1,375 @@
+{
+	"description": "With the publishing package (ADR-0033), a manipulation_tree merges mode, covers, origin and moved per node as fields: a mode on one side and an origin on the other are clean, as are values and moved beside them, and covers set on one side is taken; a childrenOnly node made itemOnly on one side while the other gives it values conflicts at intent, as an intent change against values does, and a merged covers naming a node the other side brought back conflicts at covers",
+	"packages": [
+		"publishing"
+	],
+	"spec": [
+		{
+			"field_type": "manipulation_tree",
+			"config": {
+				"name": "Title",
+				"api_accessor": "title",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"spec": [
+					{
+						"field_type": "number",
+						"config": {
+							"name": "Page",
+							"api_accessor": "page",
+							"required": false,
+							"instructions": ""
+						},
+						"system": false
+					},
+					{
+						"field_type": "text",
+						"config": {
+							"name": "Note",
+							"api_accessor": "note",
+							"required": false,
+							"instructions": "",
+							"search": "B"
+						},
+						"system": false
+					}
+				],
+				"annotation_spec": [
+					{
+						"field_type": "text",
+						"config": {
+							"name": "Redtitel",
+							"api_accessor": "redtitel",
+							"required": true,
+							"instructions": ""
+						},
+						"system": false
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "manipulation_tree",
+			"config": {
+				"name": "Conflicting",
+				"api_accessor": "conflicting",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"spec": [
+					{
+						"field_type": "number",
+						"config": {
+							"name": "Page",
+							"api_accessor": "page",
+							"required": false,
+							"instructions": ""
+						},
+						"system": false
+					},
+					{
+						"field_type": "text",
+						"config": {
+							"name": "Note",
+							"api_accessor": "note",
+							"required": false,
+							"instructions": "",
+							"search": "B"
+						},
+						"system": false
+					}
+				],
+				"annotation_spec": [
+					{
+						"field_type": "text",
+						"config": {
+							"name": "Redtitel",
+							"api_accessor": "redtitel",
+							"required": true,
+							"instructions": ""
+						},
+						"system": false
+					}
+				]
+			},
+			"system": false
+		}
+	],
+	"revisions": {
+		"base": {
+			"title": [
+				{
+					"_id": "law",
+					"id": "law1",
+					"intent": "include",
+					"children": [
+						{
+							"_id": "x1",
+							"id": "p1",
+							"intent": "exclude",
+							"origin": "toc"
+						},
+						{
+							"_id": "x2",
+							"id": "p2",
+							"intent": "exclude",
+							"mode": "childrenOnly",
+							"values": {
+								"page": 1
+							}
+						},
+						{
+							"_id": "m1",
+							"id": "p3",
+							"intent": "include",
+							"origin": "toc"
+						},
+						{
+							"_id": "r1",
+							"id": "p4",
+							"intent": "replace",
+							"with": {
+								"id": "na1"
+							}
+						},
+						{
+							"_id": "e1",
+							"id": "p5",
+							"intent": "exclude"
+						}
+					]
+				}
+			],
+			"conflicting": [
+				{
+					"_id": "x1",
+					"id": "p4",
+					"intent": "exclude",
+					"mode": "childrenOnly"
+				},
+				{
+					"_id": "r2",
+					"id": "p5",
+					"intent": "replace",
+					"with": {
+						"id": "na2"
+					}
+				},
+				{
+					"_id": "e3",
+					"id": "p6",
+					"intent": "exclude"
+				}
+			]
+		},
+		"ours": {
+			"title": [
+				{
+					"_id": "law",
+					"id": "law1",
+					"intent": "include",
+					"children": [
+						{
+							"_id": "x1",
+							"id": "p1",
+							"intent": "exclude",
+							"mode": "itemOnly",
+							"origin": "toc"
+						},
+						{
+							"_id": "x2",
+							"id": "p2",
+							"intent": "exclude",
+							"mode": "childrenOnly",
+							"values": {
+								"page": 2
+							}
+						},
+						{
+							"_id": "m1",
+							"id": "p3",
+							"intent": "include",
+							"origin": "toc"
+						},
+						{
+							"_id": "r1",
+							"id": "p4",
+							"intent": "replace",
+							"covers": [
+								"e1"
+							],
+							"with": {
+								"id": "na1"
+							}
+						},
+						{
+							"_id": "e1",
+							"id": "p5",
+							"intent": "exclude"
+						}
+					]
+				}
+			],
+			"conflicting": [
+				{
+					"_id": "x1",
+					"id": "p4",
+					"intent": "exclude",
+					"mode": "itemOnly"
+				},
+				{
+					"_id": "r2",
+					"id": "p5",
+					"intent": "replace",
+					"covers": [
+						"e3"
+					],
+					"with": {
+						"id": "na2"
+					}
+				},
+				{
+					"_id": "e3",
+					"id": "p6",
+					"intent": "exclude"
+				}
+			]
+		},
+		"theirs": {
+			"title": [
+				{
+					"_id": "law",
+					"id": "law1",
+					"intent": "include",
+					"children": [
+						{
+							"_id": "x1",
+							"id": "p1",
+							"intent": "exclude",
+							"origin": "manual"
+						},
+						{
+							"_id": "x2",
+							"id": "p2",
+							"intent": "exclude",
+							"mode": "childrenOnly",
+							"values": {
+								"page": 1,
+								"note": "neu"
+							}
+						},
+						{
+							"_id": "m1",
+							"id": "p3",
+							"intent": "include",
+							"origin": "toc",
+							"moved": true
+						},
+						{
+							"_id": "r1",
+							"id": "p4",
+							"intent": "replace",
+							"with": {
+								"id": "na2"
+							}
+						},
+						{
+							"_id": "e1",
+							"id": "p5",
+							"intent": "exclude"
+						}
+					]
+				}
+			],
+			"conflicting": [
+				{
+					"_id": "x1",
+					"id": "p4",
+					"intent": "exclude",
+					"mode": "childrenOnly",
+					"values": {
+						"page": 2
+					}
+				},
+				{
+					"_id": "r2",
+					"id": "p5",
+					"intent": "replace",
+					"with": {
+						"id": "na2"
+					}
+				},
+				{
+					"_id": "e3",
+					"id": "p6",
+					"intent": "include"
+				}
+			]
+		}
+	},
+	"expect": {
+		"merge": {
+			"title": {
+				"merged": [
+					{
+						"_id": "law",
+						"id": "law1",
+						"intent": "include",
+						"children": [
+							{
+								"_id": "x1",
+								"id": "p1",
+								"intent": "exclude",
+								"mode": "itemOnly",
+								"origin": "manual"
+							},
+							{
+								"_id": "x2",
+								"id": "p2",
+								"intent": "exclude",
+								"mode": "childrenOnly",
+								"values": {
+									"page": 2,
+									"note": "neu"
+								}
+							},
+							{
+								"_id": "m1",
+								"id": "p3",
+								"intent": "include",
+								"origin": "toc",
+								"moved": true
+							},
+							{
+								"_id": "r1",
+								"id": "p4",
+								"intent": "replace",
+								"covers": [
+									"e1"
+								],
+								"with": {
+									"id": "na2"
+								}
+							},
+							{
+								"_id": "e1",
+								"id": "p5",
+								"intent": "exclude"
+							}
+						]
+					}
+				]
+			},
+			"conflicting": {
+				"conflicts": [
+					"x1/intent",
+					"r2/covers"
+				]
+			}
+		}
+	}
+}

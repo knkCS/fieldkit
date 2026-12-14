@@ -1,0 +1,261 @@
+{
+	"description": "With the publishing package (ADR-0033), a mode on an include or an annotate, or outside itemWithChildren, itemOnly and childrenOnly, is invalid_value at mode (a mode that is no string invalid_type); values on an exclude or replace that is not childrenOnly are invalid_value at values, and a childrenOnly one's follow its target's Reference Spec; origin other than toc or manual is invalid_value (no string, invalid_type) and moved other than true invalid_value",
+	"packages": [
+		"publishing"
+	],
+	"spec": [
+		{
+			"field_type": "manipulation_tree",
+			"config": {
+				"name": "Title",
+				"api_accessor": "title",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"spec": [
+					{
+						"field_type": "number",
+						"config": {
+							"name": "Page",
+							"api_accessor": "page",
+							"required": false,
+							"instructions": ""
+						},
+						"system": false
+					},
+					{
+						"field_type": "text",
+						"config": {
+							"name": "Note",
+							"api_accessor": "note",
+							"required": false,
+							"instructions": "",
+							"search": "B"
+						},
+						"system": false
+					}
+				],
+				"annotation_spec": [
+					{
+						"field_type": "text",
+						"config": {
+							"name": "Redtitel",
+							"api_accessor": "redtitel",
+							"required": true,
+							"instructions": ""
+						},
+						"system": false
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "manipulation_tree",
+			"config": {
+				"name": "Linked",
+				"api_accessor": "linked",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"blueprints": [
+					{
+						"blueprint": "law",
+						"spec_blueprint": "R1",
+						"spec": [
+							{
+								"field_type": "text",
+								"config": {
+									"name": "Kolumnentitel",
+									"api_accessor": "kolumnentitel",
+									"required": true,
+									"instructions": ""
+								},
+								"system": false
+							}
+						]
+					}
+				]
+			},
+			"system": false
+		}
+	],
+	"targets": {
+		"law1": "law"
+	},
+	"data": {
+		"title": [
+			{
+				"_id": "m1",
+				"id": "c1",
+				"intent": "include",
+				"mode": "itemOnly"
+			},
+			{
+				"_id": "m2",
+				"id": "c2",
+				"intent": "annotate",
+				"mode": "childrenOnly",
+				"values": {
+					"redtitel": "x"
+				}
+			},
+			{
+				"_id": "m3",
+				"id": "c3",
+				"intent": "exclude",
+				"mode": "partial"
+			},
+			{
+				"_id": "m4",
+				"id": "c4",
+				"intent": "exclude",
+				"mode": 3
+			},
+			{
+				"_id": "m5",
+				"id": "c5",
+				"intent": "include",
+				"mode": "sideways"
+			},
+			{
+				"_id": "v1",
+				"id": "c6",
+				"intent": "exclude",
+				"mode": "itemOnly",
+				"values": {
+					"page": 1
+				}
+			},
+			{
+				"_id": "v2",
+				"id": "c7",
+				"intent": "replace",
+				"values": {
+					"page": 1
+				},
+				"with": {
+					"id": "na1"
+				}
+			},
+			{
+				"_id": "v3",
+				"id": "c8",
+				"intent": "exclude",
+				"mode": "childrenOnly",
+				"values": {
+					"page": "x"
+				}
+			},
+			{
+				"_id": "v4",
+				"id": "c9",
+				"intent": "exclude",
+				"mode": "itemWithChildren",
+				"values": {
+					"page": 1
+				}
+			},
+			{
+				"_id": "o1",
+				"id": "c10",
+				"intent": "include",
+				"origin": "added"
+			},
+			{
+				"_id": "o2",
+				"id": "c11",
+				"intent": "include",
+				"origin": 1
+			},
+			{
+				"_id": "o3",
+				"id": "c12",
+				"intent": "include",
+				"moved": false
+			},
+			{
+				"_id": "o4",
+				"id": "c13",
+				"intent": "include",
+				"moved": "true"
+			}
+		],
+		"linked": [
+			{
+				"_id": "l1",
+				"id": "law1",
+				"intent": "replace",
+				"mode": "childrenOnly",
+				"values": {
+					"other": "x"
+				},
+				"with": {
+					"id": "na1"
+				}
+			}
+		]
+	},
+	"expect": {
+		"validateValue": [
+			{
+				"path": "/title/m1/mode",
+				"code": "invalid_value"
+			},
+			{
+				"path": "/title/m2/mode",
+				"code": "invalid_value"
+			},
+			{
+				"path": "/title/m3/mode",
+				"code": "invalid_value"
+			},
+			{
+				"path": "/title/m4/mode",
+				"code": "invalid_type"
+			},
+			{
+				"path": "/title/m5/mode",
+				"code": "invalid_value"
+			},
+			{
+				"path": "/title/v1/values",
+				"code": "invalid_value"
+			},
+			{
+				"path": "/title/v2/values",
+				"code": "invalid_value"
+			},
+			{
+				"path": "/title/v3/values/page",
+				"code": "invalid_type"
+			},
+			{
+				"path": "/title/v4/values",
+				"code": "invalid_value"
+			},
+			{
+				"path": "/title/o1/origin",
+				"code": "invalid_value"
+			},
+			{
+				"path": "/title/o2/origin",
+				"code": "invalid_type"
+			},
+			{
+				"path": "/title/o3/moved",
+				"code": "invalid_value"
+			},
+			{
+				"path": "/title/o4/moved",
+				"code": "invalid_value"
+			},
+			{
+				"path": "/linked/l1/values/kolumnentitel",
+				"code": "required"
+			}
+		]
+	}
+}
