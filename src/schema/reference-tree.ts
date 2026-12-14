@@ -1041,3 +1041,152 @@ export function foldsToReveal(
 ): string[] {
 	return referenceAncestorKeys(rows, index).filter((key) => folded.has(key));
 }
+
+// ---------------------------------------------------------------------------
+// Windowing: which rows on screen are actually in the DOM.
+//
+// A tree of ten thousand References, all unfolded, is ten thousand rows on
+// screen — and ten thousand rows of anker buttons is what made such a tree slow
+// to open and slow to scroll, long before anything in the tree model was. Both
+// renderers therefore *window* the list once it is long: only the rows the
+// viewport touches, plus an overscan either side, are mounted, and two spacers
+// stand in for the rest at the height they would have had.
+//
+// The arithmetic lives here, beside the fold rules, for the reason they do: two
+// renderers draw this tree, and a window that each worked out for itself would
+// be two answers free to disagree about which row is on screen. Nothing here
+// knows about a DOM; heights arrive as numbers and indices go back.
+// ---------------------------------------------------------------------------
+
+/**
+ * Past this many rows on screen a tree is windowed; at or below it, every row
+ * is mounted, exactly as before windowing existed.
+ *
+ * PROVISIONAL — chosen rather than measured, like
+ * {@link REFERENCE_TREE_COLLAPSE_THRESHOLD}. A couple of hundred rows mount in
+ * well under a frame's budget, and below that a window buys nothing but a
+ * scroll box of its own an Author did not ask for. It is also what keeps the
+ * small trees every form actually holds free of a second scroll container.
+ */
+export const REFERENCE_TREE_WINDOW_THRESHOLD = 200;
+
+/** Whether a list of rows on screen is long enough to window — the one reading
+ * of {@link REFERENCE_TREE_WINDOW_THRESHOLD}. */
+export function referenceTreeIsWindowed(shown: readonly unknown[]): boolean {
+	return shown.length > REFERENCE_TREE_WINDOW_THRESHOLD;
+}
+
+/**
+ * Where each row starts, top to bottom, from the rows' heights — one entry per
+ * row and a last one holding the whole list's height, so row `i` spans
+ * `[offsets[i], offsets[i + 1])`.
+ */
+export function referenceRowOffsets(heights: readonly number[]): number[] {
+	const offsets = new Array<number>(heights.length + 1);
+	offsets[0] = 0;
+	for (let index = 0; index < heights.length; index++) {
+		offsets[index + 1] = offsets[index] + heights[index];
+	}
+	return offsets;
+}
+
+/** A half-open run of rows on screen, `[start, end)`. */
+export interface ReferenceRowRange {
+	start: number;
+	end: number;
+}
+
+/** The first row whose span ends after `y` — binary search over `offsets`. */
+function firstRowEndingAfter(offsets: readonly number[], y: number): number {
+	let low = 0;
+	let high = offsets.length - 1;
+	while (low < high) {
+		const mid = (low + high) >> 1;
+		if (offsets[mid + 1] > y) high = mid;
+		else low = mid + 1;
+	}
+	return low;
+}
+
+/**
+ * The rows to mount for a viewport scrolled to `scrollTop`: every row the
+ * viewport touches, a row its edge cuts included, and `overscan` more either
+ * side, so a fast scroll or a keyboard step meets a row that is already there.
+ *
+ * A scroll past the end reads as the last screenful. That is not a case a
+ * browser produces on its own, but a list that just shrank under a scrolled
+ * viewport — Collapse all, a fold — reports its old position for a frame, and
+ * an empty window for that frame is a flash of nothing.
+ */
+export function referenceRowWindow({
+	offsets,
+	scrollTop,
+	viewportHeight,
+	overscan,
+}: {
+	offsets: readonly number[];
+	scrollTop: number;
+	viewportHeight: number;
+	overscan: number;
+}): ReferenceRowRange {
+	const count = offsets.length - 1;
+	if (count <= 0) return { start: 0, end: 0 };
+	const total = offsets[count];
+	const top = Math.max(0, Math.min(scrollTop, total - viewportHeight));
+	const bottom = top + viewportHeight;
+	const first = firstRowEndingAfter(offsets, top);
+	let last = first;
+	while (last < count && offsets[last] < bottom) last++;
+	return {
+		start: Math.max(0, first - overscan),
+		end: Math.min(count, Math.max(last, first + 1) + overscan),
+	};
+}
+
+/**
+ * The rows to mount: the window, and any row outside it that must stay —
+ * the row a drag is carrying, above all, whose node dnd-kit is holding on to
+ * for as long as the drag lasts, however far the list scrolls away from it.
+ *
+ * In reading order, so a caller drawing spacers between the runs meets them
+ * top to bottom. A pin naming no row (a key that left the list answers -1) is
+ * dropped rather than mounted as nothing.
+ */
+export function windowedReferenceIndices(
+	range: ReferenceRowRange,
+	pinned: readonly number[],
+): number[] {
+	const indices: number[] = [];
+	for (let index = range.start; index < range.end; index++) indices.push(index);
+	const outside = pinned.filter(
+		(index) =>
+			Number.isInteger(index) &&
+			index >= 0 &&
+			(index < range.start || index >= range.end),
+	);
+	if (outside.length === 0) return indices;
+	return [...new Set([...indices, ...outside])].sort((a, b) => a - b);
+}
+
+/**
+ * Where to scroll a viewport so the row at `index` sits in its middle — what a
+ * Reveal of a row outside the window scrolls to before it can land, since a
+ * row that is not mounted has no node to scroll into view. Clamped to the
+ * list, so a row near either end lands as near the middle as the list allows.
+ */
+export function referenceRowScrollTarget({
+	offsets,
+	index,
+	viewportHeight,
+}: {
+	offsets: readonly number[];
+	index: number;
+	viewportHeight: number;
+}): number {
+	const count = offsets.length - 1;
+	if (count <= 0 || index < 0 || index >= count) return 0;
+	const height = offsets[index + 1] - offsets[index];
+	const centred = offsets[index] - (viewportHeight - height) / 2;
+	const end = Math.max(0, offsets[count] - viewportHeight);
+	return Math.max(0, Math.min(centred, end));
+}
