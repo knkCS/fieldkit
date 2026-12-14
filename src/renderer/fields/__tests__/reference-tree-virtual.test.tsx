@@ -274,11 +274,14 @@ afterEach(() => {
 });
 
 /**
- * Per test, as the gate allows (`test:gate`): resolving ten thousand names in
- * batches re-renders the Field once per batch, which jsdom takes seconds over
- * on a loaded machine — none of it rows, which is what this file is about.
+ * Per test, and twice what the gate allows the rest of the suite
+ * (`test:gate`'s 30s). Every test here mounts a whole Field and resolves its
+ * names in batches, re-rendering it once per batch, before it does anything a
+ * window decides; on a machine running several lanes' suites at once that
+ * alone has taken 10–25s, which left the gate's 30s no headroom (#485,
+ * review round 2). A test's own timeout wins over the command line's.
  */
-const TEST_TIMEOUT_MS = 30_000;
+const TEST_TIMEOUT_MS = 60_000;
 
 /**
  * How long a Reveal may take to land: Find's debounce and a re-render of a
@@ -342,9 +345,10 @@ describe("a windowed Reference Tree", { timeout: TEST_TIMEOUT_MS }, () => {
 	});
 
 	it("opens at the top again when Expand all windows a tree that Collapse all had unwindowed", async () => {
-		// A hundred roots of ten children each: 1,100 rows open, 100 folded —
-		// either side of the threshold.
-		const tree: Reference[] = Array.from({ length: 100 }, (_, root) => ({
+		// Twenty-one roots of ten children each: 231 rows open, 21 folded —
+		// either side of the threshold, and few enough unwindowed rows that
+		// Collapse all stays cheap.
+		const tree: Reference[] = Array.from({ length: 21 }, (_, root) => ({
 			id: catalogue[root * 11].id,
 			children: Array.from({ length: 10 }, (_, child) => ({
 				id: catalogue[root * 11 + child + 1].id,
@@ -355,7 +359,7 @@ describe("a windowed Reference Tree", { timeout: TEST_TIMEOUT_MS }, () => {
 		await act(async () => {
 			fireEvent.click(screen.getByRole("button", { name: "Expand all" }));
 		});
-		await scrollTo(ROW_PX * 500);
+		await scrollTo(ROW_PX * 150);
 		expect(screen.queryByText("Content 1")).toBeNull();
 
 		await act(async () => {
