@@ -1,5 +1,5 @@
 {
-	"description": "With the publishing package (ADR-0033), a replace's covers lists the _ids of the run's other nodes in reading order (depth-first): each an exclude after it, nothing visible between — a replace's own branch, an excluded branch and the nodes inside a covered one are left out — and a run may cross a parent's end",
+	"description": "With the publishing package (ADR-0033), a replace's covers lists the _ids of the run's other nodes in reading order (depth-first): each an exclude with itemWithChildren (stated or absent) after it, nothing visible between — a replace's own branch, an excluded branch and the nodes inside a covered one are left out — and a run may cross a parent's end",
 	"packages": [
 		"publishing"
 	],
@@ -157,30 +157,6 @@
 							{
 								"_id": "h5",
 								"id": "p8a",
-								"intent": "include"
-							}
-						]
-					},
-					{
-						"_id": "r4",
-						"id": "p9",
-						"intent": "replace",
-						"covers": [
-							"x2"
-						],
-						"with": {
-							"id": "na4"
-						}
-					},
-					{
-						"_id": "x2",
-						"id": "p10",
-						"intent": "exclude",
-						"mode": "itemOnly",
-						"children": [
-							{
-								"_id": "v1",
-								"id": "p10a",
 								"intent": "include"
 							}
 						]

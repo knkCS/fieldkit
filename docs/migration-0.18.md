@@ -140,7 +140,7 @@ Settings are strict (ADR-0018): a key a type does not declare is
   `childrenOnly`) on an `exclude` or `replace` only — a `childrenOnly` one
   counts as included, may hold its target's Reference Spec `values` and
   yields an `include` edge; `covers` on a `replace` only, the `_id`s of the
-  run of `exclude`s it stands for, in reading order with no visible node
+  run of `exclude`s (`itemWithChildren`) it stands for, in reading order with no visible node
   between and none covered twice; `origin` (`toc` or `manual`); and `moved`
   (`true` only — write it only when true). Each is `invalid_value` at its key
   where it breaks a rule (a `mode` or `origin` that is no string

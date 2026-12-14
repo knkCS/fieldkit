@@ -162,47 +162,46 @@ type readNode struct {
 }
 
 // readingOrder is a tree's nodes in reading order, and the place of the first
-// node holding each _id.
+// node holding each _id. Whether a node is hidden is read from the structure
+// itself, a parent's answer handed down to its branch as TS hands it down —
+// never keyed by path, which repeated _ids can make two nodes share. The
+// paths are EachTreeNode's, which visits the same nodes in the same order.
 func readingOrder(value any) ([]readNode, map[string]int) {
+	var paths []string
+	fieldkit.EachTreeNode(value, func(_ map[string]any, path string) {
+		paths = append(paths, path)
+	})
 	var order []readNode
 	at := map[string]int{}
-	// hidden is EachTreeNode's walk told whether each node's ancestors leave
-	// their branch out: a parent's answer is known before its children's.
-	hides := map[string]bool{}
-	fieldkit.EachTreeNode(value, func(node map[string]any, path string) {
-		hidden := false
-		for parent := parentPath(path); parent != ""; parent = parentPath(parent) {
-			if hides[parent] {
-				hidden = true
-				break
+	var read func(list []any, hidden bool)
+	read = func(list []any, hidden bool) {
+		for _, item := range list {
+			node, ok := item.(map[string]any)
+			if !ok {
+				continue
+			}
+			if id, ok := node["_id"].(string); ok {
+				if _, seen := at[id]; !seen {
+					at[id] = len(order)
+				}
+			}
+			order = append(order, readNode{node: node, path: paths[len(order)], visible: !hidden && (!removes(node) || keepsItself(node))})
+			if children, ok := node["children"].([]any); ok {
+				mode, _ := node["mode"].(string)
+				read(children, hidden || removes(node) && mode != ModeItemOnly)
 			}
 		}
-		mode, _ := node["mode"].(string)
-		hides[path] = removes(node) && mode != ModeItemOnly
-		if id, ok := node["_id"].(string); ok {
-			if _, seen := at[id]; !seen {
-				at[id] = len(order)
-			}
-		}
-		order = append(order, readNode{node: node, path: path, visible: !hidden && (!removes(node) || keepsItself(node))})
-	})
-	return order, at
-}
-
-// parentPath is the path of the node holding the node at path — its path
-// before "/children/<segment>" — or "" for a root.
-func parentPath(path string) string {
-	i := strings.LastIndex(path, "/children/")
-	if i < 0 {
-		return ""
 	}
-	return path[:i]
+	if list, ok := value.([]any); ok {
+		read(list, false)
+	}
+	return order, at
 }
 
 // coversErrors are the runs covers states (ADR-0033), checked across the
 // whole tree: on each replace whose covers is a list of strings, every entry
-// must name — by the first node holding that _id — an exclude left out
-// itself (not childrenOnly, which stays visible) after the
+// must name — by the first node holding that _id — an exclude with
+// itemWithChildren (coverable) after the
 // previous member of the run (the replace itself first) in reading order,
 // with no visible node between the two, and not one a replace earlier in
 // reading order already covers. A run may cross a parent's end: reading order
@@ -229,7 +228,7 @@ func coversErrors(value any) []fieldkit.Error {
 		previous, holds := index, true
 		for _, id := range ids {
 			next, found := at[id]
-			if !found || next <= previous || order[next].node["intent"] != IntentExclude || keepsItself(order[next].node) ||
+			if !found || next <= previous || !coverable(order[next].node) ||
 				covered[id] || visibleBefore[next]-visibleBefore[previous+1] > 0 {
 				holds = false
 				break
@@ -245,6 +244,14 @@ func coversErrors(value any) []fieldkit.Error {
 		}
 	}
 	return errs
+}
+
+// coverable reports whether a node may be a run's covered member: an
+// exclude with itemWithChildren (ADR-0033), mode absent or stated, so that a
+// reader ignoring covers leaves it out with its branch all the same.
+func coverable(node map[string]any) bool {
+	mode, hasMode := node["mode"]
+	return node["intent"] == IntentExclude && (!hasMode || mode == ModeItemWithChildren)
 }
 
 // coverIDs are a node's covers when it is a list of strings.

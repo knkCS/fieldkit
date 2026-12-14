@@ -1,5 +1,5 @@
 {
-	"description": "With the publishing package (ADR-0033), covers is invalid_value at covers on anything but a replace, when an entry names no exclude after the previous member in reading order — none at all, an include, an annotate, a childrenOnly exclude (which stays visible), the replace itself, one before it, a repeat — when a visible node lies between two members — an include, a replace's or an itemOnly exclude's kept child, a parent — and on the second replace covering a node; a covers that is no list of strings is invalid_type",
+	"description": "With the publishing package (ADR-0033), covers is invalid_value at covers on anything but a replace, when an entry names no exclude after the previous member in reading order — none at all, an include, an annotate, an exclude that is not itemWithChildren — childrenOnly (which stays visible), or itemOnly even as the run's last —, the replace itself, one before it, a repeat — when a visible node lies between two members — an include, a replace's or an itemOnly exclude's kept child, a parent — and on the second replace covering a node; a covers that is no list of strings is invalid_type; an entry names the first node holding its _id, and a node whose intent is none of the four is checked no further by intent",
 	"packages": [
 		"publishing"
 	],
@@ -210,6 +210,39 @@
 			"config": {
 				"name": "Types",
 				"api_accessor": "types",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {},
+			"system": false
+		},
+		{
+			"field_type": "manipulation_tree",
+			"config": {
+				"name": "Itemonly",
+				"api_accessor": "itemonly",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {},
+			"system": false
+		},
+		{
+			"field_type": "manipulation_tree",
+			"config": {
+				"name": "Duplicate",
+				"api_accessor": "duplicate",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {},
+			"system": false
+		},
+		{
+			"field_type": "manipulation_tree",
+			"config": {
+				"name": "Nointent",
+				"api_accessor": "nointent",
 				"required": false,
 				"instructions": ""
 			},
@@ -567,6 +600,64 @@
 					"id": "nb"
 				}
 			}
+		],
+		"itemonly": [
+			{
+				"_id": "r",
+				"id": "c0",
+				"intent": "replace",
+				"covers": [
+					"x1"
+				],
+				"with": {
+					"id": "na"
+				}
+			},
+			{
+				"_id": "x1",
+				"id": "c1",
+				"intent": "exclude",
+				"mode": "itemOnly"
+			}
+		],
+		"duplicate": [
+			{
+				"_id": "r",
+				"id": "c0",
+				"intent": "replace",
+				"covers": [
+					"e1"
+				],
+				"with": {
+					"id": "na"
+				}
+			},
+			{
+				"_id": "e1",
+				"id": "c1",
+				"intent": "exclude"
+			},
+			{
+				"_id": "e1",
+				"id": "c2",
+				"intent": "include"
+			}
+		],
+		"nointent": [
+			{
+				"_id": "m",
+				"id": "c0",
+				"intent": "move",
+				"covers": [
+					"e1"
+				],
+				"mode": "itemOnly"
+			},
+			{
+				"_id": "e1",
+				"id": "c1",
+				"intent": "exclude"
+			}
 		]
 	},
 	"expect": {
@@ -638,6 +729,18 @@
 			{
 				"path": "/types/r2/covers/0",
 				"code": "invalid_type"
+			},
+			{
+				"path": "/itemonly/r/covers",
+				"code": "invalid_value"
+			},
+			{
+				"path": "/duplicate/2",
+				"code": "duplicate_id"
+			},
+			{
+				"path": "/nointent/m/intent",
+				"code": "invalid_value"
 			}
 		]
 	}

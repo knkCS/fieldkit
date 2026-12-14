@@ -133,8 +133,8 @@ export interface ManipulationNode {
 	 * `itemWithChildren`. */
 	mode?: ManipulationMode;
 	/** A `replace` standing for a run of nodes: the `_id`s of the run's other
-	 * nodes in reading order (depth-first), each an `exclude` (not
-	 * `childrenOnly`) after it with no
+	 * nodes in reading order (depth-first), each an `exclude` with
+	 * `itemWithChildren` after it with no
 	 * visible node between — the run may cross a parent's end — and none
 	 * covered by two `replace`s. */
 	covers?: string[];
@@ -188,6 +188,13 @@ function removes(node: Record<string, unknown>): boolean {
  * and yields an `include` edge. */
 function keepsItself(node: Record<string, unknown>): boolean {
 	return removes(node) && node.mode === "childrenOnly";
+}
+
+/** The intent a node acts as: a `childrenOnly` `exclude` or `replace` an
+ * `include` — for its values and its own edge — any other node its own. Go's
+ * `valuesIntent`. */
+function actsAs(node: Record<string, unknown>): unknown {
+	return keepsItself(node) ? "include" : node.intent;
 }
 
 function isFieldShaped(value: unknown): boolean {
@@ -295,7 +302,7 @@ class IntentZodObject<T extends ZodRawShape> extends ZodObject<T> {
 	private valuesOf(
 		node: Record<string, unknown>,
 	): ZodTypeAny | "none" | undefined {
-		switch (keepsItself(node) ? "include" : node.intent) {
+		switch (actsAs(node)) {
 			case "include": {
 				if (typeof this.include !== "function") return this.include;
 				return typeof node.id === "string" && node.id
@@ -353,8 +360,8 @@ interface ReadNode {
 /**
  * The runs `covers` states (ADR-0033), checked across the whole tree: on each
  * `replace` whose `covers` is a list of strings, every entry must name — by
- * the first node holding that `_id` — an `exclude` left out itself (not
- * `childrenOnly`, which stays visible) after the previous member
+ * the first node holding that `_id` — an `exclude` with `itemWithChildren`
+ * ({@link coverable}) after the previous member
  * of the run (the `replace` itself first) in reading order, with no visible
  * node between the two, and not one a `replace` earlier in reading order
  * already covers. A run may cross a parent's end: reading order runs on past
@@ -412,8 +419,7 @@ function coversFailures(nodes: unknown[]): (string | number)[][] {
 			if (
 				next === undefined ||
 				next <= previous ||
-				order[next].node.intent !== "exclude" ||
-				keepsItself(order[next].node) ||
+				!coverable(order[next].node) ||
 				covered.has(id) ||
 				visibleBefore[next] - visibleBefore[previous + 1] > 0
 			) {
@@ -426,6 +432,16 @@ function coversFailures(nodes: unknown[]): (string | number)[][] {
 		else failures.push([...path, "covers"]);
 	});
 	return failures;
+}
+
+/** Whether a node may be a run's covered member: an `exclude` with
+ * `itemWithChildren` (ADR-0033), `mode` absent or stated, so that a reader
+ * ignoring `covers` leaves it out with its branch all the same. */
+function coverable(node: Record<string, unknown>): boolean {
+	return (
+		node.intent === "exclude" &&
+		(node.mode === undefined || node.mode === "itemWithChildren")
+	);
 }
 
 /** A Manipulation Tree's array: a Reference Tree's rules, and the runs its
@@ -491,8 +507,7 @@ export function manipulationTreeEdges(value: unknown): ValueEdge[] {
 	const edges: ValueEdge[] = [];
 	eachTreeNode(value, (node, segments) => {
 		if (!isIntent(node.intent)) return;
-		const kind = keepsItself(node) ? "include" : node.intent;
-		const own = edgeTo(kind, node.id, node.pin, segments);
+		const own = edgeTo(actsAs(node) as string, node.id, node.pin, segments);
 		if (own) edges.push(own);
 		if (node.intent === "replace" && isPlainObject(node.with)) {
 			const replacement = edgeTo("include", node.with.id, node.with.pin, [
