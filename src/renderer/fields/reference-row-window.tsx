@@ -272,10 +272,17 @@ export function useReferenceRowWindow({
 export function ReferenceWindowViewport({
 	rowWindow,
 	as,
+	label,
 	children,
 }: {
 	rowWindow: ReferenceRowWindow;
 	as?: "div" | "span";
+	/**
+	 * The scroll box's accessible name — the Field's label where the caller has
+	 * one, so a screen reader tells two trees on one form apart, and a
+	 * Consumer's own wording reaches it. "References" where none is given.
+	 */
+	label?: string;
 	children: ReactNode;
 }) {
 	if (!rowWindow.windowed) return <>{children}</>;
@@ -293,7 +300,7 @@ export function ReferenceWindowViewport({
 			// would otherwise be one a keyboard cannot move.
 			tabIndex={0}
 			role="region"
-			aria-label="References"
+			aria-label={label || "References"}
 			// Room for a lifted row's shadow and a marked row's outline, which
 			// the box would otherwise clip at its edges.
 			px="1"

@@ -305,6 +305,14 @@ describe("a windowed Reference Tree", { timeout: TEST_TIMEOUT_MS }, () => {
 		expect(firstRender).toBeLessThan(FIRST_RENDER_BUDGET_MS);
 	});
 
+	it("names its scroll box after the Field, so two trees on a form are told apart", async () => {
+		renderTree(flatTree());
+		await screen.findByText("Content 1");
+		expect(
+			screen.getByRole("region", { name: "Related articles" }),
+		).toHaveAttribute("data-testid", "reference-tree-viewport");
+	});
+
 	it("leaves a tree below the threshold unwindowed, with every row mounted", async () => {
 		renderTree(flatTree().slice(0, 30));
 		await screen.findByText("Content 30");
@@ -468,6 +476,9 @@ describe("a windowed Reference Tree in read mode", {
 		const mounted = rowNames("reference-read-row");
 		expect(mounted.length).toBeGreaterThan(5);
 		expect(mounted.length).toBeLessThanOrEqual(MAX_MOUNTED_ROWS);
+		expect(
+			screen.getByRole("region", { name: "Related articles" }),
+		).toHaveAttribute("data-testid", "reference-tree-viewport");
 	});
 
 	it("reveals a Reference far below: scrolls it into view and marks it", async () => {

@@ -350,7 +350,11 @@ export function ReferenceReadValue({
 				}
 			/>
 
-			<ReferenceWindowViewport rowWindow={rowWindow} as="span">
+			<ReferenceWindowViewport
+				rowWindow={rowWindow}
+				as="span"
+				label={field.config.name}
+			>
 				{rowWindow.items.map((item) => {
 					if (item.kind === "spacer") {
 						return (
