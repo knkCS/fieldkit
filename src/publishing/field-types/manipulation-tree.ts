@@ -43,7 +43,8 @@ import { rowIdSchema } from "../../schema/row-ids";
 import type { Field } from "../../schema/types";
 import { isPlainObject } from "../../schema/unset";
 import { ReferenceCell } from "../../table/cells/reference-cell";
-import { UnportedField } from "../fields/unported-field";
+import { ManipulationTreeField } from "../fields/manipulation-tree-field";
+import { ManipulationTreeRead } from "../fields/manipulation-tree-read";
 
 /**
  * What a node of a Manipulation Tree does with the Content it names — the
@@ -643,10 +644,12 @@ export function manipulationTreeSettingsRules(
  * as its fields (ADR-0023) — `mode`, `covers`, `origin` and `moved` among
  * them.
  *
- * Its data contract only. Contenthub's manipulation engine — expanding an
- * included Content's TOC, applying the intents — stays in contenthub. The
- * editing UI is not ported: {@link UnportedField} shows the value read-only,
- * and a Consumer attaches its own `fieldComponent` by spreading the plugin
+ * Its editor is {@link ManipulationTreeField}, built on the Reference Tree's
+ * control (#486): adding a Content — with its table of contents where the
+ * reference Adapter offers `toc` — inserting it at a place and depth, its
+ * marks, Pins and delete; {@link ManipulationTreeRead} draws the same tree in
+ * read mode. Applying the intents for a Title's output stays contenthub's. A
+ * Consumer still attaches its own `fieldComponent` by spreading the plugin
  * (`{ ...manipulationTreePlugin, fieldComponent: Mine }`).
  */
 export const manipulationTreePlugin: FieldTypePlugin<ManipulationTreeSettings> =
@@ -657,8 +660,8 @@ export const manipulationTreePlugin: FieldTypePlugin<ManipulationTreeSettings> =
 		icon: ListTree,
 		category: "reference",
 
-		fieldComponent:
-			UnportedField as FieldTypePlugin<ManipulationTreeSettings>["fieldComponent"],
+		fieldComponent: ManipulationTreeField,
+		readComponent: ManipulationTreeRead,
 		// A count of nodes at every level, as a Reference Tree's cell counts
 		// References.
 		cellComponent:

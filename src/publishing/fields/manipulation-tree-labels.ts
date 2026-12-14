@@ -1,0 +1,104 @@
+// src/publishing/fields/manipulation-tree-labels.ts
+import { useFieldTypeLabels } from "../../renderer/field-type-labels";
+
+/**
+ * Every string the Manipulation Tree's editor and read view show, so a
+ * Consumer supplies its own — German, say — through SpecForm's labels:
+ * `labels={{ fieldTypes: { manipulation_tree: { gap: "Lücke" } } }}`.
+ *
+ * `{name}` is the row's Content name, `{label}` a Pin's label. Later slices
+ * (leave out, replace, annotate, re-expand, outdated, counters) add their
+ * strings here, beside the marks and actions they belong to.
+ */
+export interface ManipulationTreeLabels {
+	/** The Add control, which opens the picker and appends a top-level node. */
+	addContent?: string;
+	/** What an empty tree says. */
+	empty?: string;
+	/** The picker drawer's title. */
+	pickerTitle?: string;
+	/** The mark of a node without a Pin: nothing In Force to pin to. */
+	gap?: string;
+	/** The mark's explanation, for a screen reader and a tooltip. */
+	gapDescription?: string;
+	/** The mark of an `exclude` node. */
+	excluded?: string;
+	/** The mark of a `replace` node. */
+	replaced?: string;
+	/** The mark of an `annotate` node. */
+	annotated?: string;
+	/** Appended to an `exclude`'s or `replace`'s mark for `itemOnly`. */
+	modeItemOnly?: string;
+	/** Appended to an `exclude`'s or `replace`'s mark for `childrenOnly`. */
+	modeChildrenOnly?: string;
+	/** The mark of a `toc` node moved by hand. */
+	moved?: string;
+	/** The accessible name of a row's action menu; `{name}`. */
+	rowActions?: string;
+	/** The row action deleting a top-level or `manual` node. */
+	delete?: string;
+	/** The delete confirmation's title; `{name}`. */
+	deleteConfirmTitle?: string;
+	/** Why the delete asks; `{name}`. */
+	deleteConfirmMessage?: string;
+	/** The delete confirmation's confirming button. */
+	deleteConfirm?: string;
+	/** The confirmation's cancelling button. */
+	cancel?: string;
+	/** The accessible name of a node's Pin control; `{name}`, `{label}`. */
+	pinOf?: string;
+	/** A node's Pin control while it has no Pin; `{name}`. */
+	choosePin?: string;
+	/** What the Pin menu says while its targets are on their way. */
+	pinTargetsLoading?: string;
+	/** What the Pin menu says when the Content offers nothing to pin to. */
+	noPinTargets?: string;
+}
+
+export const DEFAULT_MANIPULATION_TREE_LABELS: Required<ManipulationTreeLabels> =
+	{
+		addContent: "Add content",
+		empty: "No contents yet.",
+		pickerTitle: "Add content",
+		gap: "Gap",
+		gapDescription: "Nothing to pin to: no Release was In Force",
+		excluded: "Left out",
+		replaced: "Replaced",
+		annotated: "Annotated",
+		modeItemOnly: "this node only",
+		modeChildrenOnly: "its children",
+		moved: "Moved",
+		rowActions: "Actions for {name}",
+		delete: "Delete",
+		deleteConfirmTitle: "Delete {name}?",
+		deleteConfirmMessage:
+			"Nodes below {name} are left out, replaced or annotated. Deleting it loses these manipulations.",
+		deleteConfirm: "Delete",
+		cancel: "Cancel",
+		pinOf: "Release of {name}: {label}",
+		choosePin: "Choose a release for {name}",
+		pinTargetsLoading: "Loading releases…",
+		noPinTargets: "No releases on offer",
+	};
+
+/** The type id the labels are keyed by in `labels.fieldTypes`. */
+export const MANIPULATION_TREE_TYPE = "manipulation_tree";
+
+/** The Manipulation Tree's strings, as the surrounding SpecForm was given
+ * them. */
+export function useManipulationTreeLabels(): Required<ManipulationTreeLabels> {
+	return useFieldTypeLabels<ManipulationTreeLabels>(
+		MANIPULATION_TREE_TYPE,
+		DEFAULT_MANIPULATION_TREE_LABELS,
+	);
+}
+
+/** Fills a label's `{key}` placeholders. */
+export function fillLabel(
+	template: string,
+	values: Record<string, string>,
+): string {
+	return template.replace(/\{(\w+)\}/g, (whole, key: string) =>
+		key in values ? values[key] : whole,
+	);
+}

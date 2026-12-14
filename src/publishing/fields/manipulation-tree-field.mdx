@@ -1,0 +1,82 @@
+import { Meta, Canvas } from "@storybook/blocks";
+import * as Stories from "./manipulation-tree-field.stories";
+
+<Meta of={Stories} />
+
+# Manipulation Tree
+
+A Title's composition, from the opt-in publishing package
+(`@knkcs/fieldkit/publishing`, ADR-0002 amended): one expanded tree whose
+every node names a Content, pinned, and says what the Title does with it —
+`include`, `exclude`, `replace` or `annotate` (ADR-0033). The value's contract
+is the plugin's (`ManipulationNode`); this page is its editor.
+
+<Canvas of={Stories.Edit} />
+
+## What the editor does (first slice, #486)
+
+Built on the Reference Tree's control (`ReferenceTree`): its rows, folds,
+drag, insertion strips, Find and window — a tree of 10,000 nodes mounts only
+the rows in view — are the Reference Tree's.
+
+- **Add.** The *Add content* control appends a top-level node; an insertion
+  strip puts one at exactly that place and depth. Both open the picker
+  drawer, which offers Contents of the Field's `blueprints` and none already
+  at the top level (a paragraph of one law may still be placed under another).
+- **Expansion.** Where the reference Adapter offers `toc(contentId)`, the
+  added Content arrives with its whole table of contents: every node
+  `intent: include`, `origin: toc`, Pinned as the host returned. Without
+  `toc`, it arrives as one node, pinned as the picker chose. The added node's
+  own `origin` is `manual` below the top level and absent at it.
+- **Gap.** A node without a Pin shows a *Gap* mark: nothing was In Force on
+  the date the host expanded at.
+- **Pins.** Each node shows its Pin's label from `listPinTargets` (asked for
+  `"release"`, once per Content) and changes it from the same list.
+- **Delete.** Offered on a top-level node and an `origin: manual` node only —
+  a `toc` node is left out rather than deleted, so a re-expansion does not
+  bring it back as new — and confirmed when nodes below carry an `exclude`,
+  `replace` or `annotate`.
+- **Marks.** The node's Intent with its mode, *Moved*, and *Gap*. A node the
+  Title leaves out is drawn muted.
+
+Later slices add to the row menu and the marks: leave out, replace, annotate,
+move back, re-expand, outdated Pins, counters.
+
+## Read mode
+
+<Canvas of={Stories.Read} />
+
+The same tree with every mark and every Pin label, and no editing action.
+
+## The `toc` Adapter method
+
+```ts
+interface TocNode {
+  id: string;          // the Content
+  pin?: string;        // the Release the host pinned it to; absent: a Gap
+  children?: TocNode[];
+}
+
+reference: {
+  // …
+  toc?: (contentId: string) => Promise<TocNode>;
+}
+```
+
+The root is the Content itself. Optional (ADR-0009): absent, a Content is
+added as one node, and nothing is reported. A rejected call is reported
+through `onError`, and the Content is added as one node all the same.
+
+## Labels
+
+Every string goes through SpecForm's labels, keyed by the type's id:
+
+```tsx
+<SpecForm
+  schema={schema}
+  labels={{ fieldTypes: { manipulation_tree: { gap: "Lücke", addContent: "Inhalt hinzufügen" } } }}
+/>
+```
+
+The keys and their English defaults are `DEFAULT_MANIPULATION_TREE_LABELS`
+(`ManipulationTreeLabels`).
