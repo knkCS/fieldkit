@@ -49,8 +49,12 @@ export { EmptyReadValue } from "./fields/empty-value";
 // own Adapter can produce a Reference. The request also carries `destination` —
 // the sentence the strip announced, including any rows it will adopt — to be
 // shown by whatever opens next, rather than phrased a second time.
+// `renderRowContent` and `renderRowActions` draw a row of the Consumer's own,
+// handed the row's default content and actions in a `ReferenceRowContext`
+// (#485).
 export {
 	type ReferenceInsertRequest,
+	type ReferenceRowContext,
 	ReferenceTree,
 	type ReferenceTreeProps,
 } from "./fields/reference-tree";

@@ -178,7 +178,7 @@ export function ReferenceReadValue({
 		estimate: READ_ROW_HEIGHT_ESTIMATE,
 		pinned: NO_PINS,
 	});
-	const { scrollToIndex } = rowWindow;
+	const { scrollToKey } = rowWindow;
 
 	const toggle = useCallback((key: string) => {
 		setFolded((current) => {
@@ -275,10 +275,9 @@ export function ReferenceReadValue({
 			// A row on screen but outside a windowed tree's window: asking for it
 			// again changes no state above, so nothing would commit and the
 			// landing below would never run. Scrolling to it is the commit.
-			const shownIndex = shown.findIndex((row) => row.key === key);
-			if (shownIndex !== -1) scrollToIndex(shownIndex);
+			scrollToKey(key);
 		},
-		[rows, shown, landOn, scrollToIndex],
+		[rows, landOn, scrollToKey],
 	);
 
 	/**
@@ -299,8 +298,7 @@ export function ReferenceReadValue({
 		}
 		// On screen but outside a windowed tree's window: scrolling it to the
 		// middle is what mounts it, and the next commit lands on it (#485).
-		const index = shown.findIndex((row) => row.key === pending.key);
-		if (index !== -1) scrollToIndex(index);
+		scrollToKey(pending.key);
 	});
 
 	if (rows.length === 0) return <EmptyReadValue />;

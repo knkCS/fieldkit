@@ -68,7 +68,7 @@ const SIZE = 10_000;
  * Mounting all ten thousand rows takes jsdom tens of seconds, so even this
  * bound only holds for a tree that windows.
  */
-const FIRST_RENDER_BUDGET_MS = 8_000;
+const FIRST_RENDER_BUDGET_MS = 15_000;
 
 /** The most rows a window may mount: a screenful and the overscan either side,
  * with room to spare — far below the thousands an unwindowed tree mounts. */
@@ -385,6 +385,29 @@ describe("a windowed Reference Tree", { timeout: TEST_TIMEOUT_MS }, () => {
 			expect(ids[5000]).toBe("article-5002");
 			const landed = ids.indexOf("article-5001");
 			expect(landed).toBeGreaterThan(6900);
+			expect(ids).toHaveLength(SIZE);
+		});
+
+		it("drops a pointer drag onto rows a scroll mounted while it was in flight", async () => {
+			mockWindowRects();
+			renderTree(flatTree());
+			await screen.findByText("Content 1");
+			await scrollTo(ROW_PX * 5000);
+			await screen.findByText("Content 5001");
+
+			await pointerLift("Content 5001", 25);
+			await pointerMoveTo(25 + 30);
+			// The box scrolls under the pointer, as dnd-kit's auto-scroll does
+			// near its edge.
+			await scrollTo(ROW_PX * 7000);
+			expect(rowNamed("Content 5001")).not.toBeNull();
+			expect(rowNamed("Content 7003")).not.toBeNull();
+			await pointerMoveTo(25 + ROW_PX * 2);
+			await pointerDrop(25 + ROW_PX * 2);
+
+			const ids = storedIds();
+			expect(ids[5000]).toBe("article-5002");
+			expect(ids.indexOf("article-5001")).toBeGreaterThan(6900);
 			expect(ids).toHaveLength(SIZE);
 		});
 

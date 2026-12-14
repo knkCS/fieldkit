@@ -933,8 +933,7 @@ export function ReferenceTree({
 			// or the row is on screen but outside a windowed tree's window, and
 			// scrolling it to the middle is what mounts it — a row that is not in
 			// the DOM has no node to scroll into view (#485).
-			const index = shown.findIndex((row) => row.key === pending.key);
-			if (index !== -1) rowWindow.scrollToIndex(index);
+			rowWindow.scrollToKey(pending.key);
 			return;
 		}
 		pendingRevealRef.current = null;

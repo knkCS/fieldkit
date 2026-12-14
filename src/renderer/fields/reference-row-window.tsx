@@ -65,8 +65,8 @@ export interface ReferenceRowWindow {
 	/** What to draw: every row when not windowed; otherwise the mounted rows
 	 * with spacers standing in for the runs between them. */
 	items: ReferenceWindowItem[];
-	/** Whether the row at `index` is the last one, so the trailing gap after it
-	 * belongs in the DOM. */
+	/** Whether the mounted rows reach the end of the list, so the trailing gap
+	 * after the last row belongs in the DOM rather than in a spacer. */
 	includesEnd: boolean;
 	/** The scroll box's ref and scroll listener. */
 	viewportRef: (node: HTMLElement | null) => void;
@@ -77,6 +77,9 @@ export interface ReferenceRowWindow {
 	 * the list is not windowed: there every row is mounted and can scroll
 	 * itself into view. */
 	scrollToIndex: (index: number) => void;
+	/** {@link scrollToIndex} by row key. A key naming no row on screen — one
+	 * still behind a fold that is opening — scrolls nothing. */
+	scrollToKey: (key: string) => void;
 }
 
 /**
@@ -126,9 +129,14 @@ export function useReferenceRowWindow({
 	const keyOf = useRef(new WeakMap<Element, string>());
 	const nodeOf = useRef(new Map<string, Element>());
 
-	const observer = useMemo(() => {
-		if (typeof ResizeObserver === "undefined") return null;
-		return new ResizeObserver((entries) => {
+	// Created in an effect rather than during render, and created again when
+	// the effect re-runs: React's StrictMode runs an effect's cleanup and then
+	// the effect once more, and an observer made in a memo would come back
+	// disconnected from that, measuring nothing for the rest of the tree's life.
+	const observer = useRef<ResizeObserver | null>(null);
+	useEffect(() => {
+		if (typeof ResizeObserver === "undefined") return;
+		const created = new ResizeObserver((entries) => {
 			let changed = false;
 			for (const entry of entries) {
 				const key = keyOf.current.get(entry.target);
@@ -143,24 +151,27 @@ export function useReferenceRowWindow({
 			}
 			if (changed) setMeasured((count) => count + 1);
 		});
+		// The rows mounted before the effect ran — every row, on the first
+		// commit, since refs attach before effects.
+		for (const node of nodeOf.current.values()) created.observe(node);
+		observer.current = created;
+		return () => {
+			created.disconnect();
+			observer.current = null;
+		};
 	}, []);
-	useEffect(() => () => observer?.disconnect(), [observer]);
 
-	const measureRow = useCallback(
-		(key: string, node: HTMLElement | null) => {
-			if (!observer) return;
-			const previous = nodeOf.current.get(key);
-			if (previous && previous !== node) {
-				observer.unobserve(previous);
-				nodeOf.current.delete(key);
-			}
-			if (!node || previous === node) return;
-			keyOf.current.set(node, key);
-			nodeOf.current.set(key, node);
-			observer.observe(node);
-		},
-		[observer],
-	);
+	const measureRow = useCallback((key: string, node: HTMLElement | null) => {
+		const previous = nodeOf.current.get(key);
+		if (previous && previous !== node) {
+			observer.current?.unobserve(previous);
+			nodeOf.current.delete(key);
+		}
+		if (!node || previous === node) return;
+		keyOf.current.set(node, key);
+		nodeOf.current.set(key, node);
+		observer.current?.observe(node);
+	}, []);
 
 	const viewportRef = useCallback((node: HTMLElement | null) => {
 		viewport.current = node;
@@ -187,6 +198,14 @@ export function useReferenceRowWindow({
 		[windowed, offsets],
 	);
 
+	const scrollToKey = useCallback(
+		(key: string) => {
+			const index = rows.findIndex((row) => row.key === key);
+			if (index !== -1) scrollToIndex(index);
+		},
+		[rows, scrollToIndex],
+	);
+
 	if (!windowed) {
 		return {
 			windowed,
@@ -196,6 +215,7 @@ export function useReferenceRowWindow({
 			onScroll,
 			measureRow,
 			scrollToIndex,
+			scrollToKey,
 		};
 	}
 
@@ -239,6 +259,7 @@ export function useReferenceRowWindow({
 		onScroll,
 		measureRow,
 		scrollToIndex,
+		scrollToKey,
 	};
 }
 
