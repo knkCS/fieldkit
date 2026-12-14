@@ -132,9 +132,22 @@ Settings are strict (ADR-0018): a key a type does not declare is
   as a change); `source`, the Content id a node was generated from, is copied
   as it is (`null` → absent). Mapping in `docs/knkcms-core-parity.md`.
 - **`manipulation_tree`:** a node is `{_id, id, intent, pin?, values?, with?,
-  children?}`, with intent `include | exclude | replace | annotate`.
-  Converting core's stored `{includes, manipulations, nodes, events}` is
-  contenthub's cutover job (#219).
+  mode?, covers?, origin?, moved?, children?}`, with intent `include |
+  exclude | replace | annotate`. Converting core's stored `{includes,
+  manipulations, nodes, events}` is contenthub's cutover job (#219). The
+  node grew four optional keys (ADR-0033, #484), so a node without them reads
+  as before: `mode` (`itemWithChildren`, the default, `itemOnly`,
+  `childrenOnly`) on an `exclude` or `replace` only — a `childrenOnly` one
+  counts as included, may hold its target's Reference Spec `values` and
+  yields an `include` edge; `covers` on a `replace` only, the `_id`s of the
+  run of `exclude`s it stands for, in reading order with no visible node
+  between and none covered twice; `origin` (`toc` or `manual`); and `moved`
+  (`true` only — write it only when true). Each is `invalid_value` at its key
+  where it breaks a rule (a `mode` or `origin` that is no string
+  `invalid_type`), and Compare and Merge treat all four as fields of a node;
+  a merge whose `covers` no longer holds is a Conflict at `<_id>/covers`. TS
+  exports `MANIPULATION_MODES` and `MANIPULATION_ORIGINS`, Go
+  `publishing.Mode*` and `publishing.Origin*`.
 - **`ti_overlay`:** drop `published`/`drafts`/`status`/`label`/
   `base_revision_id`/`oasys_response`, rename `id` → `_id`, convert anchors to
   `{node, offset, before, after}` at the Cutover, and store empty values as

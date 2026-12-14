@@ -21,11 +21,17 @@ import { tiOverlayPlugin } from "./field-types/ti-overlay";
 
 export type {
 	ManipulationIntent,
+	ManipulationMode,
 	ManipulationNode,
+	ManipulationOrigin,
 	ManipulationReplacement,
 	ManipulationTreeSettings,
 } from "./field-types/manipulation-tree";
-export { MANIPULATION_INTENTS } from "./field-types/manipulation-tree";
+export {
+	MANIPULATION_INTENTS,
+	MANIPULATION_MODES,
+	MANIPULATION_ORIGINS,
+} from "./field-types/manipulation-tree";
 export type {
 	OutlineNode,
 	OutlineNodeOrigin,

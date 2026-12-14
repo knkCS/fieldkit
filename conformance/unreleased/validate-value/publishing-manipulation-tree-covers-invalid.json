@@ -1,0 +1,644 @@
+{
+	"description": "With the publishing package (ADR-0033), covers is invalid_value at covers on anything but a replace, when an entry names no exclude after the previous member in reading order — none at all, an include, an annotate, a childrenOnly exclude (which stays visible), the replace itself, one before it, a repeat — when a visible node lies between two members — an include, a replace's or an itemOnly exclude's kept child, a parent — and on the second replace covering a node; a covers that is no list of strings is invalid_type",
+	"packages": [
+		"publishing"
+	],
+	"spec": [
+		{
+			"field_type": "manipulation_tree",
+			"config": {
+				"name": "Onexclude",
+				"api_accessor": "onexclude",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {},
+			"system": false
+		},
+		{
+			"field_type": "manipulation_tree",
+			"config": {
+				"name": "Oninclude",
+				"api_accessor": "oninclude",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {},
+			"system": false
+		},
+		{
+			"field_type": "manipulation_tree",
+			"config": {
+				"name": "Unknown",
+				"api_accessor": "unknown",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {},
+			"system": false
+		},
+		{
+			"field_type": "manipulation_tree",
+			"config": {
+				"name": "Notexclude",
+				"api_accessor": "notexclude",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {},
+			"system": false
+		},
+		{
+			"field_type": "manipulation_tree",
+			"config": {
+				"name": "Annotated",
+				"api_accessor": "annotated",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"spec": [
+					{
+						"field_type": "number",
+						"config": {
+							"name": "Page",
+							"api_accessor": "page",
+							"required": false,
+							"instructions": ""
+						},
+						"system": false
+					},
+					{
+						"field_type": "text",
+						"config": {
+							"name": "Note",
+							"api_accessor": "note",
+							"required": false,
+							"instructions": "",
+							"search": "B"
+						},
+						"system": false
+					}
+				],
+				"annotation_spec": [
+					{
+						"field_type": "text",
+						"config": {
+							"name": "Redtitel",
+							"api_accessor": "redtitel",
+							"required": true,
+							"instructions": ""
+						},
+						"system": false
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "manipulation_tree",
+			"config": {
+				"name": "Before",
+				"api_accessor": "before",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {},
+			"system": false
+		},
+		{
+			"field_type": "manipulation_tree",
+			"config": {
+				"name": "Itself",
+				"api_accessor": "itself",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {},
+			"system": false
+		},
+		{
+			"field_type": "manipulation_tree",
+			"config": {
+				"name": "Between",
+				"api_accessor": "between",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {},
+			"system": false
+		},
+		{
+			"field_type": "manipulation_tree",
+			"config": {
+				"name": "Childbetween",
+				"api_accessor": "childbetween",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {},
+			"system": false
+		},
+		{
+			"field_type": "manipulation_tree",
+			"config": {
+				"name": "Itemonlybetween",
+				"api_accessor": "itemonlybetween",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {},
+			"system": false
+		},
+		{
+			"field_type": "manipulation_tree",
+			"config": {
+				"name": "Childrenonlybetween",
+				"api_accessor": "childrenonlybetween",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {},
+			"system": false
+		},
+		{
+			"field_type": "manipulation_tree",
+			"config": {
+				"name": "Parentbetween",
+				"api_accessor": "parentbetween",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {},
+			"system": false
+		},
+		{
+			"field_type": "manipulation_tree",
+			"config": {
+				"name": "Order",
+				"api_accessor": "order",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {},
+			"system": false
+		},
+		{
+			"field_type": "manipulation_tree",
+			"config": {
+				"name": "Repeated",
+				"api_accessor": "repeated",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {},
+			"system": false
+		},
+		{
+			"field_type": "manipulation_tree",
+			"config": {
+				"name": "Twice",
+				"api_accessor": "twice",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {},
+			"system": false
+		},
+		{
+			"field_type": "manipulation_tree",
+			"config": {
+				"name": "Types",
+				"api_accessor": "types",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {},
+			"system": false
+		}
+	],
+	"data": {
+		"onexclude": [
+			{
+				"_id": "e0",
+				"id": "c0",
+				"intent": "exclude",
+				"covers": [
+					"e1"
+				]
+			},
+			{
+				"_id": "e1",
+				"id": "c1",
+				"intent": "exclude"
+			}
+		],
+		"oninclude": [
+			{
+				"_id": "i0",
+				"id": "c0",
+				"intent": "include",
+				"covers": [
+					"e1"
+				]
+			},
+			{
+				"_id": "e1",
+				"id": "c1",
+				"intent": "exclude"
+			}
+		],
+		"unknown": [
+			{
+				"_id": "r",
+				"id": "c0",
+				"intent": "replace",
+				"covers": [
+					"nobody"
+				],
+				"with": {
+					"id": "na"
+				}
+			}
+		],
+		"notexclude": [
+			{
+				"_id": "r",
+				"id": "c0",
+				"intent": "replace",
+				"covers": [
+					"i1"
+				],
+				"with": {
+					"id": "na"
+				}
+			},
+			{
+				"_id": "i1",
+				"id": "c1",
+				"intent": "include"
+			}
+		],
+		"annotated": [
+			{
+				"_id": "r",
+				"id": "c0",
+				"intent": "replace",
+				"covers": [
+					"a1"
+				],
+				"with": {
+					"id": "na"
+				}
+			},
+			{
+				"_id": "a1",
+				"id": "c1",
+				"intent": "annotate",
+				"values": {
+					"redtitel": "x"
+				}
+			}
+		],
+		"before": [
+			{
+				"_id": "e1",
+				"id": "c1",
+				"intent": "exclude"
+			},
+			{
+				"_id": "r",
+				"id": "c0",
+				"intent": "replace",
+				"covers": [
+					"e1"
+				],
+				"with": {
+					"id": "na"
+				}
+			}
+		],
+		"itself": [
+			{
+				"_id": "r",
+				"id": "c0",
+				"intent": "replace",
+				"covers": [
+					"r"
+				],
+				"with": {
+					"id": "na"
+				}
+			}
+		],
+		"between": [
+			{
+				"_id": "r",
+				"id": "c0",
+				"intent": "replace",
+				"covers": [
+					"e2"
+				],
+				"with": {
+					"id": "na"
+				}
+			},
+			{
+				"_id": "i1",
+				"id": "c1",
+				"intent": "include"
+			},
+			{
+				"_id": "e2",
+				"id": "c2",
+				"intent": "exclude"
+			}
+		],
+		"childbetween": [
+			{
+				"_id": "r",
+				"id": "c0",
+				"intent": "replace",
+				"mode": "itemOnly",
+				"covers": [
+					"e1"
+				],
+				"with": {
+					"id": "na"
+				},
+				"children": [
+					{
+						"_id": "k1",
+						"id": "ck",
+						"intent": "include"
+					}
+				]
+			},
+			{
+				"_id": "e1",
+				"id": "c1",
+				"intent": "exclude"
+			}
+		],
+		"itemonlybetween": [
+			{
+				"_id": "r",
+				"id": "c0",
+				"intent": "replace",
+				"covers": [
+					"e1",
+					"e2"
+				],
+				"with": {
+					"id": "na"
+				}
+			},
+			{
+				"_id": "e1",
+				"id": "c1",
+				"intent": "exclude",
+				"mode": "itemOnly",
+				"children": [
+					{
+						"_id": "k1",
+						"id": "ck",
+						"intent": "include"
+					}
+				]
+			},
+			{
+				"_id": "e2",
+				"id": "c2",
+				"intent": "exclude"
+			}
+		],
+		"childrenonlybetween": [
+			{
+				"_id": "r",
+				"id": "c0",
+				"intent": "replace",
+				"covers": [
+					"e1",
+					"e2"
+				],
+				"with": {
+					"id": "na"
+				}
+			},
+			{
+				"_id": "e1",
+				"id": "c1",
+				"intent": "exclude",
+				"mode": "childrenOnly"
+			},
+			{
+				"_id": "e2",
+				"id": "c2",
+				"intent": "exclude"
+			}
+		],
+		"parentbetween": [
+			{
+				"_id": "p",
+				"id": "cp",
+				"intent": "include",
+				"children": [
+					{
+						"_id": "r",
+						"id": "c0",
+						"intent": "replace",
+						"covers": [
+							"e2"
+						],
+						"with": {
+							"id": "na"
+						}
+					}
+				]
+			},
+			{
+				"_id": "q",
+				"id": "cq",
+				"intent": "include",
+				"children": [
+					{
+						"_id": "e2",
+						"id": "c2",
+						"intent": "exclude"
+					}
+				]
+			}
+		],
+		"order": [
+			{
+				"_id": "r",
+				"id": "c0",
+				"intent": "replace",
+				"covers": [
+					"e2",
+					"e1"
+				],
+				"with": {
+					"id": "na"
+				}
+			},
+			{
+				"_id": "e1",
+				"id": "c1",
+				"intent": "exclude"
+			},
+			{
+				"_id": "e2",
+				"id": "c2",
+				"intent": "exclude"
+			}
+		],
+		"repeated": [
+			{
+				"_id": "r",
+				"id": "c0",
+				"intent": "replace",
+				"covers": [
+					"e1",
+					"e1"
+				],
+				"with": {
+					"id": "na"
+				}
+			},
+			{
+				"_id": "e1",
+				"id": "c1",
+				"intent": "exclude"
+			}
+		],
+		"twice": [
+			{
+				"_id": "r1",
+				"id": "c0",
+				"intent": "replace",
+				"covers": [
+					"e1"
+				],
+				"with": {
+					"id": "na"
+				}
+			},
+			{
+				"_id": "r2",
+				"id": "c1",
+				"intent": "replace",
+				"covers": [
+					"e1"
+				],
+				"with": {
+					"id": "nb"
+				}
+			},
+			{
+				"_id": "e1",
+				"id": "c2",
+				"intent": "exclude"
+			}
+		],
+		"types": [
+			{
+				"_id": "r1",
+				"id": "c0",
+				"intent": "replace",
+				"covers": "e1",
+				"with": {
+					"id": "na"
+				}
+			},
+			{
+				"_id": "e1",
+				"id": "c1",
+				"intent": "exclude"
+			},
+			{
+				"_id": "r2",
+				"id": "c2",
+				"intent": "replace",
+				"covers": [
+					1
+				],
+				"with": {
+					"id": "nb"
+				}
+			}
+		]
+	},
+	"expect": {
+		"validateValue": [
+			{
+				"path": "/onexclude/e0/covers",
+				"code": "invalid_value"
+			},
+			{
+				"path": "/oninclude/i0/covers",
+				"code": "invalid_value"
+			},
+			{
+				"path": "/unknown/r/covers",
+				"code": "invalid_value"
+			},
+			{
+				"path": "/notexclude/r/covers",
+				"code": "invalid_value"
+			},
+			{
+				"path": "/annotated/r/covers",
+				"code": "invalid_value"
+			},
+			{
+				"path": "/before/r/covers",
+				"code": "invalid_value"
+			},
+			{
+				"path": "/itself/r/covers",
+				"code": "invalid_value"
+			},
+			{
+				"path": "/between/r/covers",
+				"code": "invalid_value"
+			},
+			{
+				"path": "/childbetween/r/covers",
+				"code": "invalid_value"
+			},
+			{
+				"path": "/itemonlybetween/r/covers",
+				"code": "invalid_value"
+			},
+			{
+				"path": "/childrenonlybetween/r/covers",
+				"code": "invalid_value"
+			},
+			{
+				"path": "/parentbetween/p/children/r/covers",
+				"code": "invalid_value"
+			},
+			{
+				"path": "/order/r/covers",
+				"code": "invalid_value"
+			},
+			{
+				"path": "/repeated/r/covers",
+				"code": "invalid_value"
+			},
+			{
+				"path": "/twice/r2/covers",
+				"code": "invalid_value"
+			},
+			{
+				"path": "/types/r1/covers",
+				"code": "invalid_type"
+			},
+			{
+				"path": "/types/r2/covers/0",
+				"code": "invalid_type"
+			}
+		]
+	}
+}

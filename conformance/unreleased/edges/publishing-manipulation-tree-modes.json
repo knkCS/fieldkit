@@ -1,0 +1,198 @@
+{
+	"description": "With the publishing package (ADR-0033), a childrenOnly exclude or replace yields an include edge for its own Content — a replace's with still an include at with — its children what their own intents say; an itemOnly or itemWithChildren node its intent's edge; a run's covered nodes, excludes, exclude edges",
+	"packages": [
+		"publishing"
+	],
+	"spec": [
+		{
+			"field_type": "manipulation_tree",
+			"config": {
+				"name": "Title",
+				"api_accessor": "title",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"spec": [
+					{
+						"field_type": "number",
+						"config": {
+							"name": "Page",
+							"api_accessor": "page",
+							"required": false,
+							"instructions": ""
+						},
+						"system": false
+					},
+					{
+						"field_type": "text",
+						"config": {
+							"name": "Note",
+							"api_accessor": "note",
+							"required": false,
+							"instructions": "",
+							"search": "B"
+						},
+						"system": false
+					}
+				],
+				"annotation_spec": [
+					{
+						"field_type": "text",
+						"config": {
+							"name": "Redtitel",
+							"api_accessor": "redtitel",
+							"required": true,
+							"instructions": ""
+						},
+						"system": false
+					}
+				]
+			},
+			"system": false
+		}
+	],
+	"data": {
+		"title": [
+			{
+				"_id": "law",
+				"id": "law1",
+				"intent": "include",
+				"pin": "r1",
+				"children": [
+					{
+						"_id": "x1",
+						"id": "p1",
+						"intent": "exclude",
+						"mode": "childrenOnly",
+						"pin": "r2",
+						"values": {
+							"page": 2
+						},
+						"children": [
+							{
+								"_id": "k1",
+								"id": "p1a",
+								"intent": "exclude"
+							}
+						]
+					},
+					{
+						"_id": "r1",
+						"id": "p2",
+						"intent": "replace",
+						"mode": "childrenOnly",
+						"with": {
+							"id": "na1"
+						}
+					},
+					{
+						"_id": "x2",
+						"id": "p3",
+						"intent": "exclude",
+						"mode": "itemOnly"
+					},
+					{
+						"_id": "r2",
+						"id": "p4",
+						"intent": "replace",
+						"covers": [
+							"e1",
+							"e2"
+						],
+						"with": {
+							"id": "na2"
+						}
+					},
+					{
+						"_id": "e1",
+						"id": "p5",
+						"intent": "exclude"
+					},
+					{
+						"_id": "e2",
+						"id": "p6",
+						"intent": "exclude",
+						"mode": "itemWithChildren"
+					}
+				]
+			}
+		]
+	},
+	"expect": {
+		"edges": [
+			{
+				"path": "/title/law",
+				"kind": "include",
+				"target": {
+					"content": "law1",
+					"pin": "r1"
+				}
+			},
+			{
+				"path": "/title/law/children/x1",
+				"kind": "include",
+				"target": {
+					"content": "p1",
+					"pin": "r2"
+				}
+			},
+			{
+				"path": "/title/law/children/x1/children/k1",
+				"kind": "exclude",
+				"target": {
+					"content": "p1a"
+				}
+			},
+			{
+				"path": "/title/law/children/r1",
+				"kind": "include",
+				"target": {
+					"content": "p2"
+				}
+			},
+			{
+				"path": "/title/law/children/r1/with",
+				"kind": "include",
+				"target": {
+					"content": "na1"
+				}
+			},
+			{
+				"path": "/title/law/children/x2",
+				"kind": "exclude",
+				"target": {
+					"content": "p3"
+				}
+			},
+			{
+				"path": "/title/law/children/r2",
+				"kind": "replace",
+				"target": {
+					"content": "p4"
+				}
+			},
+			{
+				"path": "/title/law/children/r2/with",
+				"kind": "include",
+				"target": {
+					"content": "na2"
+				}
+			},
+			{
+				"path": "/title/law/children/e1",
+				"kind": "exclude",
+				"target": {
+					"content": "p5"
+				}
+			},
+			{
+				"path": "/title/law/children/e2",
+				"kind": "exclude",
+				"target": {
+					"content": "p6"
+				}
+			}
+		]
+	}
+}

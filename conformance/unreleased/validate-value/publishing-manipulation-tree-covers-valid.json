@@ -1,0 +1,195 @@
+{
+	"description": "With the publishing package (ADR-0033), a replace's covers lists the _ids of the run's other nodes in reading order (depth-first): each an exclude after it, nothing visible between — a replace's own branch, an excluded branch and the nodes inside a covered one are left out — and a run may cross a parent's end",
+	"packages": [
+		"publishing"
+	],
+	"spec": [
+		{
+			"field_type": "manipulation_tree",
+			"config": {
+				"name": "Title",
+				"api_accessor": "title",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"spec": [
+					{
+						"field_type": "number",
+						"config": {
+							"name": "Page",
+							"api_accessor": "page",
+							"required": false,
+							"instructions": ""
+						},
+						"system": false
+					},
+					{
+						"field_type": "text",
+						"config": {
+							"name": "Note",
+							"api_accessor": "note",
+							"required": false,
+							"instructions": "",
+							"search": "B"
+						},
+						"system": false
+					}
+				],
+				"annotation_spec": [
+					{
+						"field_type": "text",
+						"config": {
+							"name": "Redtitel",
+							"api_accessor": "redtitel",
+							"required": true,
+							"instructions": ""
+						},
+						"system": false
+					}
+				]
+			},
+			"system": false
+		}
+	],
+	"data": {
+		"title": [
+			{
+				"_id": "law",
+				"id": "law1",
+				"intent": "include",
+				"children": [
+					{
+						"_id": "s1",
+						"id": "sec1",
+						"intent": "include",
+						"children": [
+							{
+								"_id": "r1",
+								"id": "p1",
+								"intent": "replace",
+								"covers": [
+									"e1",
+									"e2",
+									"s2"
+								],
+								"with": {
+									"id": "na1"
+								},
+								"children": [
+									{
+										"_id": "h1",
+										"id": "p1a",
+										"intent": "include"
+									}
+								]
+							},
+							{
+								"_id": "e1",
+								"id": "p2",
+								"intent": "exclude",
+								"mode": "itemWithChildren"
+							},
+							{
+								"_id": "e2",
+								"id": "p3",
+								"intent": "exclude",
+								"children": [
+									{
+										"_id": "h2",
+										"id": "p3a",
+										"intent": "include"
+									}
+								]
+							}
+						]
+					},
+					{
+						"_id": "s2",
+						"id": "sec2",
+						"intent": "exclude",
+						"children": [
+							{
+								"_id": "h3",
+								"id": "p4",
+								"intent": "include"
+							}
+						]
+					},
+					{
+						"_id": "r2",
+						"id": "p5",
+						"intent": "replace",
+						"mode": "childrenOnly",
+						"covers": [
+							"e3"
+						],
+						"with": {
+							"id": "na2"
+						},
+						"children": [
+							{
+								"_id": "h4",
+								"id": "p5a",
+								"intent": "include"
+							}
+						]
+					},
+					{
+						"_id": "e3",
+						"id": "p6",
+						"intent": "exclude"
+					},
+					{
+						"_id": "r3",
+						"id": "p7",
+						"intent": "replace",
+						"with": {
+							"id": "na3"
+						}
+					},
+					{
+						"_id": "x1",
+						"id": "p8",
+						"intent": "exclude",
+						"mode": "itemOnly",
+						"children": [
+							{
+								"_id": "h5",
+								"id": "p8a",
+								"intent": "include"
+							}
+						]
+					},
+					{
+						"_id": "r4",
+						"id": "p9",
+						"intent": "replace",
+						"covers": [
+							"x2"
+						],
+						"with": {
+							"id": "na4"
+						}
+					},
+					{
+						"_id": "x2",
+						"id": "p10",
+						"intent": "exclude",
+						"mode": "itemOnly",
+						"children": [
+							{
+								"_id": "v1",
+								"id": "p10a",
+								"intent": "include"
+							}
+						]
+					}
+				]
+			}
+		]
+	},
+	"expect": {
+		"validateValue": []
+	}
+}

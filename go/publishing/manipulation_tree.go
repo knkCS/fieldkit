@@ -3,6 +3,7 @@ package publishing
 import (
 	"encoding/json"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -12,7 +13,7 @@ import (
 // manipulationTree is manipulation_tree: a Title's composition (contenthub
 // ADRs 0007, 0009), a Reference Tree whose every node says what it does with
 // the Content it names. A node is {_id, id, intent, pin?, values?, with?,
-// children?}. It shares the Reference Tree's rules through fieldkit.TypeEnv —
+// mode?, covers?, origin?, moved?, children?} (ADR-0033). It shares the Reference Tree's rules through fieldkit.TypeEnv —
 // the tree-wide _ids and caps, the Reference Spec an include's values follow,
 // Compare and Merge per node — so the two cannot drift. What an intent does to
 // a Title is contenthub's manipulation engine, not this. TS's
@@ -39,6 +40,53 @@ const (
 
 // intents are the four, in TS's order.
 var intents = []string{IntentInclude, IntentExclude, IntentReplace, IntentAnnotate} //nolint:gochecknoglobals
+
+// The modes an exclude or a replace takes (TS's MANIPULATION_MODES,
+// ADR-0033): the node and its branch (the default, when mode is absent), the
+// node alone, or only its children — the node then counting as included.
+const (
+	ModeItemWithChildren = "itemWithChildren"
+	ModeItemOnly         = "itemOnly"
+	ModeChildrenOnly     = "childrenOnly"
+)
+
+// modes are the three, in TS's order.
+var modes = []string{ModeItemWithChildren, ModeItemOnly, ModeChildrenOnly} //nolint:gochecknoglobals
+
+// The origins a node records (TS's MANIPULATION_ORIGINS): expanded from a
+// table of contents, or placed by hand.
+const (
+	OriginTOC    = "toc"
+	OriginManual = "manual"
+)
+
+// origins are the two, in TS's order.
+var origins = []string{OriginTOC, OriginManual} //nolint:gochecknoglobals
+
+// removes reports whether a node takes something out of the Title: an
+// exclude or a replace, whatever its mode.
+func removes(node map[string]any) bool {
+	intent, _ := node["intent"].(string)
+	return intent == IntentExclude || intent == IntentReplace
+}
+
+// keepsItself reports whether an exclude or a replace counts as included: a
+// childrenOnly one, which holds an include's values and yields an include
+// edge (ADR-0033).
+func keepsItself(node map[string]any) bool {
+	mode, _ := node["mode"].(string)
+	return removes(node) && mode == ModeChildrenOnly
+}
+
+// valuesIntent is the intent whose values a node holds: a childrenOnly
+// exclude or replace an include's, any other node its own intent's.
+func valuesIntent(node map[string]any) string {
+	if keepsItself(node) {
+		return IntentInclude
+	}
+	intent, _ := node["intent"].(string)
+	return intent
+}
 
 // annotationSpec is the setting holding the node-level Reference Spec an
 // annotate node's values follow.
@@ -94,11 +142,126 @@ func annotationFields(settings map[string]any) []fieldkit.Field {
 
 // manipulationTreeValue is the Go reading of its toZodType: a tree by the
 // Reference Tree's rules (TypeEnv.ValidateTree), each node checked by
-// manipulationNode.
+// manipulationNode, and the runs covers states checked across the tree
+// (coversErrors).
 func manipulationTreeValue(_ fieldkit.Field, settings map[string]any, value any, env fieldkit.TypeEnv) []fieldkit.Error {
-	return env.ValidateTree(settings, value, func(node map[string]any, path string) []fieldkit.Error {
+	errs := env.ValidateTree(settings, value, func(node map[string]any, path string) []fieldkit.Error {
 		return manipulationNode(settings, node, path, env)
 	})
+	return append(errs, coversErrors(value)...)
+}
+
+// readNode is a node in reading order — depth-first, a node before its
+// branch — with its path and whether it is visible: not left out by itself
+// (an exclude or replace that is not childrenOnly) nor by an ancestor (one
+// whose branch goes with it: any mode but itemOnly).
+type readNode struct {
+	node    map[string]any
+	path    string
+	visible bool
+}
+
+// readingOrder is a tree's nodes in reading order, and the place of the first
+// node holding each _id.
+func readingOrder(value any) ([]readNode, map[string]int) {
+	var order []readNode
+	at := map[string]int{}
+	// hidden is EachTreeNode's walk told whether each node's ancestors leave
+	// their branch out: a parent's answer is known before its children's.
+	hides := map[string]bool{}
+	fieldkit.EachTreeNode(value, func(node map[string]any, path string) {
+		hidden := false
+		for parent := parentPath(path); parent != ""; parent = parentPath(parent) {
+			if hides[parent] {
+				hidden = true
+				break
+			}
+		}
+		mode, _ := node["mode"].(string)
+		hides[path] = removes(node) && mode != ModeItemOnly
+		if id, ok := node["_id"].(string); ok {
+			if _, seen := at[id]; !seen {
+				at[id] = len(order)
+			}
+		}
+		order = append(order, readNode{node: node, path: path, visible: !hidden && (!removes(node) || keepsItself(node))})
+	})
+	return order, at
+}
+
+// parentPath is the path of the node holding the node at path — its path
+// before "/children/<segment>" — or "" for a root.
+func parentPath(path string) string {
+	i := strings.LastIndex(path, "/children/")
+	if i < 0 {
+		return ""
+	}
+	return path[:i]
+}
+
+// coversErrors are the runs covers states (ADR-0033), checked across the
+// whole tree: on each replace whose covers is a list of strings, every entry
+// must name — by the first node holding that _id — an exclude left out
+// itself (not childrenOnly, which stays visible) after the
+// previous member of the run (the replace itself first) in reading order,
+// with no visible node between the two, and not one a replace earlier in
+// reading order already covers. A run may cross a parent's end: reading order
+// runs on past it. A failing run is one CodeInvalidValue at its covers, and
+// covers nothing. TS's coversFailures.
+func coversErrors(value any) []fieldkit.Error {
+	order, at := readingOrder(value)
+	// visibleBefore[k] counts the visible nodes of order[:k], so a stretch
+	// between two members is checked in constant time.
+	visibleBefore := make([]int, len(order)+1)
+	for k, entry := range order {
+		visibleBefore[k+1] = visibleBefore[k]
+		if entry.visible {
+			visibleBefore[k+1]++
+		}
+	}
+	covered := map[string]bool{}
+	var errs []fieldkit.Error
+	for index, entry := range order {
+		ids, ok := coverIDs(entry.node)
+		if !ok || entry.node["intent"] != IntentReplace {
+			continue
+		}
+		previous, holds := index, true
+		for _, id := range ids {
+			next, found := at[id]
+			if !found || next <= previous || order[next].node["intent"] != IntentExclude || keepsItself(order[next].node) ||
+				covered[id] || visibleBefore[next]-visibleBefore[previous+1] > 0 {
+				holds = false
+				break
+			}
+			previous = next
+		}
+		if !holds {
+			errs = append(errs, fieldkit.Error{Path: fieldkit.JoinPath(entry.path, "covers"), Code: fieldkit.CodeInvalidValue})
+			continue
+		}
+		for _, id := range ids {
+			covered[id] = true
+		}
+	}
+	return errs
+}
+
+// coverIDs are a node's covers when it is a list of strings.
+func coverIDs(node map[string]any) ([]string, bool) {
+	items, ok := node["covers"].([]any)
+	if !ok {
+		return nil, false
+	}
+	ids := make([]string, 0, len(items))
+	for _, item := range items {
+		id, ok := item.(string)
+		if !ok {
+			return nil, false
+		}
+		ids = append(ids, id)
+	}
+	return ids, true
 }
 
 // manipulationNode checks one node's own keys, at path:
@@ -109,8 +272,18 @@ func manipulationTreeValue(_ fieldkit.Field, settings map[string]any, value any,
 //     a replace node without one is CodeRequired at it, any other node with
 //     one CodeInvalidValue;
 //   - values: an include's against its Reference Spec, as a Reference's
-//     (TypeEnv.ReferenceValues); an annotate's against annotation_spec; an
-//     exclude or replace holding any is CodeInvalidValue at them.
+//     (TypeEnv.ReferenceValues), and so a childrenOnly exclude's or
+//     replace's, which counts as included; an annotate's against
+//     annotation_spec; any other exclude or replace holding some is
+//     CodeInvalidValue at them;
+//   - mode, when present, a string (CodeInvalidType), one of the three
+//     (CodeInvalidValue), and only on an exclude or a replace — on an include
+//     or annotate one of the three is CodeInvalidValue at it;
+//   - covers, when present, a list (CodeInvalidType) of strings
+//     (CodeInvalidType at the entry), and only on a replace
+//     (CodeInvalidValue); the runs it states are coversErrors';
+//   - origin, when present, a string (CodeInvalidType), toc or manual
+//     (CodeInvalidValue); moved, when present, true (CodeInvalidValue).
 //
 // A node whose intent is none of the four is checked no further by intent.
 func manipulationNode(settings map[string]any, node map[string]any, path string, env fieldkit.TypeEnv) []fieldkit.Error {
@@ -144,6 +317,32 @@ func manipulationNode(settings map[string]any, node map[string]any, path string,
 			add(fieldkit.CodeInvalidType, "with")
 		}
 	}
+	enum := func(key string, allowed []string) {
+		if value, present := node[key]; present {
+			if s, ok := value.(string); !ok {
+				add(fieldkit.CodeInvalidType, key)
+			} else if !slices.Contains(allowed, s) {
+				add(fieldkit.CodeInvalidValue, key)
+			}
+		}
+	}
+	enum("mode", modes)
+	enum("origin", origins)
+	if moved, present := node["moved"]; present && moved != true {
+		add(fieldkit.CodeInvalidValue, "moved")
+	}
+	covers, hasCovers := node["covers"]
+	if hasCovers {
+		if items, ok := covers.([]any); ok {
+			for i, item := range items {
+				if _, ok := item.(string); !ok {
+					add(fieldkit.CodeInvalidType, "covers", strconv.Itoa(i))
+				}
+			}
+		} else {
+			add(fieldkit.CodeInvalidType, "covers")
+		}
+	}
 	value, hasIntent := node["intent"]
 	intent, isString := value.(string)
 	switch {
@@ -163,7 +362,13 @@ func manipulationNode(settings map[string]any, node map[string]any, path string,
 	case intent != IntentReplace && hasWith:
 		add(fieldkit.CodeInvalidValue, "with")
 	}
-	switch intent {
+	if mode, _ := node["mode"].(string); !removes(node) && slices.Contains(modes, mode) {
+		add(fieldkit.CodeInvalidValue, "mode")
+	}
+	if _, isList := covers.([]any); isList && intent != IntentReplace {
+		add(fieldkit.CodeInvalidValue, "covers")
+	}
+	switch valuesIntent(node) {
 	case IntentInclude:
 		errs = append(errs, env.ReferenceValues(settings, node, path)...)
 	case IntentAnnotate:
@@ -230,7 +435,10 @@ func named(value any) (string, bool) {
 // manipulationTreeEdges are one edge per node, of its intent's kind, at the
 // node's path, carrying its target and Pin; and a replace node's with — what
 // the Title holds in its target's place — as an include edge at the node's
-// path plus "with". A node whose intent is none of the four yields none.
+// path plus "with". A childrenOnly exclude or replace keeps its own Content,
+// so its own edge is an include (ADR-0033); its children yield what their own
+// intents say, a run's covered nodes, being excludes, exclude edges. A node
+// whose intent is none of the four yields none.
 // TS's manipulationTreeEdges.
 func manipulationTreeEdges(_ fieldkit.Field, _ map[string]any, value any, _ fieldkit.TypeEnv) []fieldkit.Edge {
 	var edges []fieldkit.Edge
@@ -239,7 +447,11 @@ func manipulationTreeEdges(_ fieldkit.Field, _ map[string]any, value any, _ fiel
 		if !slices.Contains(intents, intent) {
 			return
 		}
-		if e, ok := edgeTo(intent, node["id"], node["pin"], path); ok {
+		kind := intent
+		if keepsItself(node) {
+			kind = IntentInclude
+		}
+		if e, ok := edgeTo(kind, node["id"], node["pin"], path); ok {
 			edges = append(edges, e)
 		}
 		if replacement, ok := node["with"].(map[string]any); ok && intent == IntentReplace {
@@ -253,9 +465,10 @@ func manipulationTreeEdges(_ fieldkit.Field, _ map[string]any, value any, _ fiel
 
 // nodeValuesSpec are the Fields a node's values follow, and whether they are
 // known: an include's Reference Spec, chosen by its target's Blueprint where
-// the Field links one; an annotate's the node-level Reference Spec.
+// the Field links one, also for a childrenOnly exclude or replace; an
+// annotate's the node-level Reference Spec.
 func nodeValuesSpec(settings map[string]any, node map[string]any, env fieldkit.TypeEnv) ([]fieldkit.Field, bool) {
-	switch node["intent"] {
+	switch valuesIntent(node) {
 	case IntentAnnotate:
 		return annotationFields(settings), true
 	case IntentInclude:
@@ -268,8 +481,8 @@ func nodeValuesSpec(settings map[string]any, node map[string]any, env fieldkit.T
 	return nil, false
 }
 
-// manipulationTreeRecords are each include node's values against its
-// Reference Spec and each annotate node's against the node-level one, for the
+// manipulationTreeRecords are each include node's values — and each
+// childrenOnly exclude's or replace's — against its Reference Spec and each annotate node's against the node-level one, for the
 // walkers. TS's manipulationTreeRecords.
 func manipulationTreeRecords(_ fieldkit.Field, settings map[string]any, value any, env fieldkit.TypeEnv) []fieldkit.HeldRecord {
 	var records []fieldkit.HeldRecord
@@ -288,19 +501,20 @@ func manipulationTreeRecords(_ fieldkit.Field, settings map[string]any, value an
 
 // nodeFields describe a node's record for Compare and Merge, given the node
 // as each side holds it: its values as a record of the Spec they follow — the
-// embedded Reference Spec for an include, where the Field links none, and
-// annotation_spec for an annotate — when every side agrees on the intent;
-// otherwise, key by key as whole values. id, pin, intent and with are whole
-// values; the parent and position are the tree's.
+// embedded Reference Spec for an include or a childrenOnly exclude or
+// replace, where the Field links none, and annotation_spec for an annotate —
+// when every side agrees on which; otherwise, key by key as whole values. id,
+// pin, intent, with, mode, covers, origin and moved are whole values; the
+// parent and position are the tree's.
 func nodeFields(f fieldkit.Field) func(nodes ...map[string]any) []fieldkit.Field {
 	settings := canonicalSettings(f.Settings)
 	return func(nodes ...map[string]any) []fieldkit.Field {
 		values := fieldkit.Field{FieldType: "fieldset", Config: fieldkit.Config{APIAccessor: "values"}}
 		// Read as strings: an intent of the wrong type — an object, say — is
 		// no intent, and two of them must not be compared with != (a panic).
-		intent, _ := nodes[0]["intent"].(string)
+		intent := valuesIntent(nodes[0])
 		for _, node := range nodes[1:] {
-			if other, _ := node["intent"].(string); other != intent {
+			if valuesIntent(node) != intent {
 				return []fieldkit.Field{values}
 			}
 		}
@@ -333,15 +547,18 @@ func manipulationTreeCompare(f fieldkit.Field, a, b any, env fieldkit.TypeEnv) (
 }
 
 // manipulationTreeMerge merges per node by _id, as a Reference Tree does: a
-// node's intent, target, Pin, with and parent each a field of it, its values
-// per Field of the Spec they follow.
+// node's intent, target, Pin, with, mode, covers, origin, moved and parent
+// each a field of it, its values per Field of the Spec they follow.
 //
 // A node's fields merge independently, but its intent governs the others:
 // an exclude changed on one side and values added on the other would merge
 // into an exclude holding values, which Value refuses. A merged node whose
 // intent no longer admits its values or its with — or a replace that lost
 // its with — is a Conflict at <_id>/intent, so a merge never answers with a
-// value its own validation rejects.
+// value its own validation rejects. So is a mode or covers its intent does
+// not admit; and a covers whose run no longer holds across the merged tree —
+// a covered node the other side brought back, say — is a Conflict at
+// <_id>/covers.
 func manipulationTreeMerge(f fieldkit.Field, base, ours, theirs any, env fieldkit.TypeEnv) (any, []string, error) {
 	merged, conflicts, err := env.MergeTree(f, base, ours, theirs, nodeFields(f))
 	if err != nil || len(conflicts) > 0 {
@@ -352,6 +569,9 @@ func manipulationTreeMerge(f fieldkit.Field, base, ours, theirs any, env fieldki
 			conflicts = append(conflicts, fieldkit.JoinPath(path, "intent"))
 		}
 	})
+	for _, e := range coversErrors(merged) {
+		conflicts = append(conflicts, e.Path)
+	}
 	if len(conflicts) > 0 {
 		return nil, conflicts, nil
 	}
@@ -359,9 +579,10 @@ func manipulationTreeMerge(f fieldkit.Field, base, ours, theirs any, env fieldki
 }
 
 // coherent reports whether a node's intent admits what else it holds: values
-// only on an include or an annotate, with on a replace and only there. A
-// node whose intent is none of the four was so on some side already, and is
-// Value's to report.
+// only on an include, an annotate or a childrenOnly exclude or replace, with
+// on a replace and only there, a mode only on an exclude or a replace, covers
+// only on a replace. A node whose intent is none of the four was so on some
+// side already, and is Value's to report.
 func coherent(node map[string]any) bool {
 	intent, _ := node["intent"].(string)
 	if !slices.Contains(intents, intent) {
@@ -369,7 +590,12 @@ func coherent(node map[string]any) bool {
 	}
 	_, hasValues := node["values"]
 	_, hasWith := node["with"]
-	if hasValues && intent != IntentInclude && intent != IntentAnnotate {
+	_, hasMode := node["mode"]
+	_, hasCovers := node["covers"]
+	if held := valuesIntent(node); hasValues && held != IntentInclude && held != IntentAnnotate {
+		return false
+	}
+	if hasMode && !removes(node) || hasCovers && intent != IntentReplace {
 		return false
 	}
 	return hasWith == (intent == IntentReplace)

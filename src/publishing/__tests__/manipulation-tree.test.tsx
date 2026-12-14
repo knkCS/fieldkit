@@ -12,9 +12,12 @@ import type { Field } from "../../schema/types";
 import { validateValue } from "../../schema/validate-value";
 import {
 	MANIPULATION_INTENTS,
+	MANIPULATION_MODES,
+	MANIPULATION_ORIGINS,
 	manipulationTreePlugin,
 	publishingFieldTypes,
 } from "..";
+import { manipulationTreeEdges } from "../field-types/manipulation-tree";
 
 function tree(settings: Record<string, unknown> = {}): Field {
 	return {
@@ -75,6 +78,95 @@ describe("manipulation_tree", () => {
 			"replace",
 			"annotate",
 		]);
+	});
+
+	it("names the three modes and the two origins (ADR-0033)", () => {
+		expect(MANIPULATION_MODES).toEqual([
+			"itemWithChildren",
+			"itemOnly",
+			"childrenOnly",
+		]);
+		expect(MANIPULATION_ORIGINS).toEqual(["toc", "manual"]);
+	});
+
+	it("reads a node stored before modes as it always did", () => {
+		const data = {
+			title: [
+				{
+					_id: "n1",
+					id: "c1",
+					intent: "include",
+					children: [{ _id: "n2", id: "c2", intent: "exclude" }],
+				},
+			],
+		};
+		expect(validateValue([tree()], data, plugins)).toEqual([]);
+		expect(manipulationTreeEdges(data.title).map((e) => e.kind)).toEqual([
+			"include",
+			"exclude",
+		]);
+	});
+
+	it("counts a childrenOnly node as included: its values checked, its edge an include", () => {
+		const settings = {
+			spec: [
+				{
+					field_type: "number",
+					config: {
+						name: "Page",
+						api_accessor: "page",
+						required: false,
+						instructions: "",
+					},
+					system: false,
+				},
+			],
+		};
+		const node = {
+			_id: "x1",
+			id: "c1",
+			intent: "exclude",
+			mode: "childrenOnly",
+			values: { page: "x" },
+		};
+		expect(
+			codes(validateValue([tree(settings)], { title: [node] }, plugins)),
+		).toEqual([{ path: "/title/x1/values/page", code: "invalid_type" }]);
+		expect(manipulationTreeEdges([node])).toEqual([
+			{ kind: "include", target: { content: "c1" }, segments: ["x1"] },
+		]);
+	});
+
+	it("refuses a run broken by a node the Title still shows", () => {
+		const run = (middle: Record<string, unknown>) => ({
+			title: [
+				{
+					_id: "r",
+					id: "c0",
+					intent: "replace",
+					with: { id: "na" },
+					covers: ["e2"],
+				},
+				middle,
+				{ _id: "e2", id: "c2", intent: "exclude" },
+			],
+		});
+		expect(
+			validateValue(
+				[tree()],
+				run({ _id: "m", id: "c1", intent: "exclude" }),
+				plugins,
+			),
+		).toEqual([]);
+		expect(
+			codes(
+				validateValue(
+					[tree()],
+					run({ _id: "m", id: "c1", intent: "include" }),
+					plugins,
+				),
+			),
+		).toEqual([{ path: "/title/r/covers", code: "invalid_value" }]);
 	});
 
 	it("validates annotate values against the node-level Reference Spec only", () => {
