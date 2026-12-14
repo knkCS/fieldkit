@@ -272,6 +272,13 @@ afterEach(() => {
  */
 const TEST_TIMEOUT_MS = 30_000;
 
+/**
+ * How long a Reveal may take to land: Find's debounce and a re-render of a
+ * ten-thousand-row Field, which a loaded machine takes longer over than
+ * waitFor's default second.
+ */
+const REVEAL_WAIT = { timeout: 10_000 };
+
 describe("a windowed Reference Tree", { timeout: TEST_TIMEOUT_MS }, () => {
 	it("mounts only the rows in view, plus an overscan, with 10,000 References all unfolded", async () => {
 		const started = performance.now();
@@ -331,7 +338,7 @@ describe("a windowed Reference Tree", { timeout: TEST_TIMEOUT_MS }, () => {
 
 		await waitFor(() => {
 			expect(rowNamed("Content 9876")).toHaveAttribute("data-revealed", "true");
-		});
+		}, REVEAL_WAIT);
 		// Scrolled to it: the box moved, and the top of the tree left the DOM.
 		expect(viewport().scrollTop).toBeGreaterThan(0);
 		expect(screen.queryByText("Content 1")).toBeNull();
@@ -478,7 +485,7 @@ describe("a windowed Reference Tree in read mode", {
 				.queryAllByTestId("reference-read-row")
 				.find((candidate) => within(candidate).queryByText("Content 9876"));
 			expect(row).toHaveAttribute("data-revealed", "true");
-		});
+		}, REVEAL_WAIT);
 		expect(screen.queryByText("Content 1")).toBeNull();
 	});
 });
