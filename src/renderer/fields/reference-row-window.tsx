@@ -22,10 +22,12 @@ import {
 	useState,
 } from "react";
 import {
+	type ReferenceWindowItem,
 	referenceRowOffsets,
 	referenceRowScrollTarget,
 	referenceRowWindow,
 	referenceTreeIsWindowed,
+	referenceWindowItems,
 	windowedReferenceIndices,
 } from "../../schema/reference-tree";
 
@@ -54,9 +56,7 @@ function viewportHeightOf(node: HTMLElement | null): number {
 }
 
 /** One entry of what a windowed list draws, top to bottom. */
-export type ReferenceWindowItem =
-	| { kind: "row"; index: number }
-	| { kind: "spacer"; key: string; height: number };
+export type { ReferenceWindowItem } from "../../schema/reference-tree";
 
 export interface ReferenceRowWindow {
 	/** Whether the list is windowed at all — false below the threshold, where
@@ -174,7 +174,15 @@ export function useReferenceRowWindow({
 	}, []);
 
 	const viewportRef = useCallback((node: HTMLElement | null) => {
+		const changed = node !== viewport.current;
 		viewport.current = node;
+		// A new box starts where it really is — at the top, for one that has
+		// just mounted. The box unmounts whenever the rows on screen fall to the
+		// threshold (Collapse all, a fold), and without this the window would
+		// go on reading the old box's position when Expand all mounts a new
+		// one: rows from far down mounted under an empty spacer, in a box
+		// showing its top.
+		if (changed) setScrollTop(node?.scrollTop ?? 0);
 	}, []);
 
 	const onScroll = useCallback(() => {
@@ -230,31 +238,12 @@ export function useReferenceRowWindow({
 	);
 	const indices = windowedReferenceIndices(range, pinnedIndices);
 
-	const items: ReferenceWindowItem[] = [];
-	let next = 0;
-	for (const index of indices) {
-		if (index > next) {
-			items.push({
-				kind: "spacer",
-				key: `spacer-${String(next)}`,
-				height: offsets[index] - offsets[next],
-			});
-		}
-		items.push({ kind: "row", index });
-		next = index + 1;
-	}
-	if (next < rows.length) {
-		items.push({
-			kind: "spacer",
-			key: `spacer-${String(next)}`,
-			height: offsets[rows.length] - offsets[next],
-		});
-	}
+	const { items, includesEnd } = referenceWindowItems(offsets, indices);
 
 	return {
 		windowed,
 		items,
-		includesEnd: next >= rows.length,
+		includesEnd,
 		viewportRef,
 		onScroll,
 		measureRow,

@@ -110,9 +110,17 @@ function adapter() {
 	};
 }
 
+/**
+ * The smallest tree worth testing a window's behaviour on: past the threshold
+ * several times over, so a scroll leaves the top far behind, yet small enough
+ * that resolving its names leaves a drag test real headroom under the gate's
+ * 30s. Only the DOM-size tests need all ten thousand.
+ */
+const WINDOWED = 1_000;
+
 /** Ten thousand References at the top level — every one of them on screen. */
-function flatTree(): Reference[] {
-	return catalogue.map((content) => ({ id: content.id }));
+function flatTree(size = SIZE): Reference[] {
+	return catalogue.slice(0, size).map((content) => ({ id: content.id }));
 }
 
 function StoredValue() {
@@ -321,31 +329,65 @@ describe("a windowed Reference Tree", { timeout: TEST_TIMEOUT_MS }, () => {
 	});
 
 	it("mounts the rows a scroll brings into view, and only those", async () => {
-		renderTree(flatTree());
+		renderTree(flatTree(WINDOWED));
 		await screen.findByText("Content 1");
 
-		// Row 5000 starts 5000 estimated rows down; scroll well past the
+		// Row 500 starts 500 estimated rows down; scroll well past the
 		// overscan of anything at the top.
-		await scrollTo(ROW_PX * 5000);
+		await scrollTo(ROW_PX * 500);
 
-		await screen.findByText("Content 5001");
+		await screen.findByText("Content 501");
 		expect(screen.queryByText("Content 1")).toBeNull();
 		expect(rowNames().length).toBeLessThanOrEqual(MAX_MOUNTED_ROWS);
 	});
 
-	it("reveals a Reference far below: scrolls it into view and marks it", async () => {
-		renderTree(flatTree());
+	it("opens at the top again when Expand all windows a tree that Collapse all had unwindowed", async () => {
+		// A hundred roots of ten children each: 1,100 rows open, 100 folded —
+		// either side of the threshold.
+		const tree: Reference[] = Array.from({ length: 100 }, (_, root) => ({
+			id: catalogue[root * 11].id,
+			children: Array.from({ length: 10 }, (_, child) => ({
+				id: catalogue[root * 11 + child + 1].id,
+			})),
+		}));
+		renderTree(tree);
 		await screen.findByText("Content 1");
-		expect(rowNamed("Content 9876")).toBeNull();
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "Expand all" }));
+		});
+		await scrollTo(ROW_PX * 500);
+		expect(screen.queryByText("Content 1")).toBeNull();
+
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "Collapse all" }));
+		});
+		expect(screen.queryByTestId("reference-tree-viewport")).toBeNull();
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "Expand all" }));
+		});
+
+		// The new box is at its top, and so is what it mounts.
+		expect(viewport().scrollTop).toBe(0);
+		expect(rowNames().slice(0, 3)).toEqual([
+			"Content 1",
+			"Content 2",
+			"Content 3",
+		]);
+	});
+
+	it("reveals a Reference far below: scrolls it into view and marks it", async () => {
+		renderTree(flatTree(WINDOWED));
+		await screen.findByText("Content 1");
+		expect(rowNamed("Content 987")).toBeNull();
 
 		fireEvent.click(screen.getByRole("button", { name: "Find a Reference" }));
 		const input = await screen.findByRole("searchbox", {
 			name: "Find a Reference",
 		});
-		fireEvent.change(input, { target: { value: "Content 9876" } });
+		fireEvent.change(input, { target: { value: "Content 987" } });
 
 		await waitFor(() => {
-			expect(rowNamed("Content 9876")).toHaveAttribute("data-revealed", "true");
+			expect(rowNamed("Content 987")).toHaveAttribute("data-revealed", "true");
 		}, REVEAL_WAIT);
 		// Scrolled to it: the box moved, and the top of the tree left the DOM.
 		expect(viewport().scrollTop).toBeGreaterThan(0);
@@ -358,93 +400,93 @@ describe("a windowed Reference Tree", { timeout: TEST_TIMEOUT_MS }, () => {
 	describe("dragging across a scrolled tree", () => {
 		it("drops a keyboard drag at the projected place", async () => {
 			mockWindowRects();
-			renderTree(flatTree());
+			renderTree(flatTree(WINDOWED));
 			await screen.findByText("Content 1");
-			await scrollTo(ROW_PX * 5000);
-			await screen.findByText("Content 5003");
+			await scrollTo(ROW_PX * 500);
+			await screen.findByText("Content 503");
 
-			await liftWithKeyboard("Content 5001");
+			await liftWithKeyboard("Content 501");
 			await pressDuringDrag("ArrowDown");
 			await pressDuringDrag("ArrowDown");
 			await pressDuringDrag("Space");
 
 			const ids = storedIds();
-			expect(ids.slice(4999, 5003)).toEqual([
-				"article-5000",
-				"article-5002",
-				"article-5003",
-				"article-5001",
+			expect(ids.slice(499, 503)).toEqual([
+				"article-500",
+				"article-502",
+				"article-503",
+				"article-501",
 			]);
-			expect(ids).toHaveLength(SIZE);
+			expect(ids).toHaveLength(WINDOWED);
 		});
 
 		it("drops a keyboard drag onto rows a scroll mounted while it was in flight", async () => {
 			mockWindowRects();
-			renderTree(flatTree());
+			renderTree(flatTree(WINDOWED));
 			await screen.findByText("Content 1");
-			await scrollTo(ROW_PX * 5000);
-			await screen.findByText("Content 5001");
+			await scrollTo(ROW_PX * 500);
+			await screen.findByText("Content 501");
 
-			await liftWithKeyboard("Content 5001");
+			await liftWithKeyboard("Content 501");
 			// The box scrolls under the drag, as dnd-kit's auto-scroll does: the
 			// lifted row stays mounted, and the rows now in view mount.
-			await scrollTo(ROW_PX * 7000);
-			expect(rowNamed("Content 5001")).not.toBeNull();
-			expect(rowNamed("Content 7001")).not.toBeNull();
+			await scrollTo(ROW_PX * 700);
+			expect(rowNamed("Content 501")).not.toBeNull();
+			expect(rowNamed("Content 701")).not.toBeNull();
 			await pressDuringDrag("ArrowDown");
 			await pressDuringDrag("Space");
 
 			const ids = storedIds();
 			// It left its old place, and landed among the rows that were not in
 			// the DOM when it was lifted.
-			expect(ids[5000]).toBe("article-5002");
-			const landed = ids.indexOf("article-5001");
-			expect(landed).toBeGreaterThan(6900);
-			expect(ids).toHaveLength(SIZE);
+			expect(ids[500]).toBe("article-502");
+			const landed = ids.indexOf("article-501");
+			expect(landed).toBeGreaterThan(690);
+			expect(ids).toHaveLength(WINDOWED);
 		});
 
 		it("drops a pointer drag onto rows a scroll mounted while it was in flight", async () => {
 			mockWindowRects();
-			renderTree(flatTree());
+			renderTree(flatTree(WINDOWED));
 			await screen.findByText("Content 1");
-			await scrollTo(ROW_PX * 5000);
-			await screen.findByText("Content 5001");
+			await scrollTo(ROW_PX * 500);
+			await screen.findByText("Content 501");
 
-			await pointerLift("Content 5001", 25);
+			await pointerLift("Content 501", 25);
 			await pointerMoveTo(25 + 30);
 			// The box scrolls under the pointer, as dnd-kit's auto-scroll does
 			// near its edge.
-			await scrollTo(ROW_PX * 7000);
-			expect(rowNamed("Content 5001")).not.toBeNull();
-			expect(rowNamed("Content 7003")).not.toBeNull();
+			await scrollTo(ROW_PX * 700);
+			expect(rowNamed("Content 501")).not.toBeNull();
+			expect(rowNamed("Content 703")).not.toBeNull();
 			await pointerMoveTo(25 + ROW_PX * 2);
 			await pointerDrop(25 + ROW_PX * 2);
 
 			const ids = storedIds();
-			expect(ids[5000]).toBe("article-5002");
-			expect(ids.indexOf("article-5001")).toBeGreaterThan(6900);
-			expect(ids).toHaveLength(SIZE);
+			expect(ids[500]).toBe("article-502");
+			expect(ids.indexOf("article-501")).toBeGreaterThan(690);
+			expect(ids).toHaveLength(WINDOWED);
 		});
 
 		it("drops a pointer drag at the projected place", async () => {
 			mockWindowRects();
-			renderTree(flatTree());
+			renderTree(flatTree(WINDOWED));
 			await screen.findByText("Content 1");
-			await scrollTo(ROW_PX * 5000);
-			await screen.findByText("Content 5003");
+			await scrollTo(ROW_PX * 500);
+			await screen.findByText("Content 503");
 
-			// Content 5001 is row 5000, drawn at the top of the scrolled box.
-			await pointerLift("Content 5001", 25);
+			// Content 501 is row 500, drawn at the top of the scrolled box.
+			await pointerLift("Content 501", 25);
 			await pointerMoveTo(25 + 30);
 			await pointerMoveTo(25 + ROW_PX * 2);
 			await pointerDrop(25 + ROW_PX * 2);
 
 			const ids = storedIds();
-			expect(ids.slice(4999, 5003)).toEqual([
-				"article-5000",
-				"article-5002",
-				"article-5003",
-				"article-5001",
+			expect(ids.slice(499, 503)).toEqual([
+				"article-500",
+				"article-502",
+				"article-503",
+				"article-501",
 			]);
 		});
 	});
@@ -482,19 +524,19 @@ describe("a windowed Reference Tree in read mode", {
 	});
 
 	it("reveals a Reference far below: scrolls it into view and marks it", async () => {
-		renderRead(flatTree());
+		renderRead(flatTree(WINDOWED));
 		await screen.findByText("Content 1");
 
 		fireEvent.click(screen.getByRole("button", { name: "Find a Reference" }));
 		const input = await screen.findByRole("searchbox", {
 			name: "Find a Reference",
 		});
-		fireEvent.change(input, { target: { value: "Content 9876" } });
+		fireEvent.change(input, { target: { value: "Content 987" } });
 
 		await waitFor(() => {
 			const row = screen
 				.queryAllByTestId("reference-read-row")
-				.find((candidate) => within(candidate).queryByText("Content 9876"));
+				.find((candidate) => within(candidate).queryByText("Content 987"));
 			expect(row).toHaveAttribute("data-revealed", "true");
 		}, REVEAL_WAIT);
 		expect(screen.queryByText("Content 1")).toBeNull();
@@ -574,7 +616,7 @@ describe("a Reference Tree drawing rows of a caller's own", () => {
 	});
 
 	it("draws them in a windowed tree too", () => {
-		renderOwnRows(flatTree(), {
+		renderOwnRows(flatTree(WINDOWED), {
 			names: {},
 			renderRowContent: (row) => (
 				<span data-testid="own-content">{row.reference.id}</span>

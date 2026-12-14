@@ -1190,3 +1190,42 @@ export function referenceRowScrollTarget({
 	const end = Math.max(0, offsets[count] - viewportHeight);
 	return Math.max(0, Math.min(centred, end));
 }
+
+/** One entry of what a windowed list draws, top to bottom: a mounted row, or
+ * a spacer standing in for a run of rows that are not. */
+export type ReferenceWindowItem =
+	| { kind: "row"; index: number }
+	| { kind: "spacer"; key: string; height: number };
+
+/**
+ * What a windowed list draws for the rows it mounts
+ * ({@link windowedReferenceIndices}): each mounted row, a spacer at the height
+ * of every run between them and after the last, and whether the mounted rows
+ * reach the end of the list — where the trailing gap after the last row is
+ * drawn rather than left inside a spacer.
+ *
+ * A spacer is keyed by the first row it stands in for, so React keeps one
+ * spacer node for as long as that run starts at the same row.
+ */
+export function referenceWindowItems(
+	offsets: readonly number[],
+	indices: readonly number[],
+): { items: ReferenceWindowItem[]; includesEnd: boolean } {
+	const count = offsets.length - 1;
+	const items: ReferenceWindowItem[] = [];
+	let next = 0;
+	const spacer = (from: number, to: number) => {
+		items.push({
+			kind: "spacer",
+			key: `spacer-${String(from)}`,
+			height: offsets[to] - offsets[from],
+		});
+	};
+	for (const index of indices) {
+		if (index > next) spacer(next, index);
+		items.push({ kind: "row", index });
+		next = index + 1;
+	}
+	if (next < count) spacer(next, count);
+	return { items, includesEnd: next >= count };
+}

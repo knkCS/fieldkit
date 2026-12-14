@@ -6,6 +6,7 @@ import {
 	referenceRowScrollTarget,
 	referenceRowWindow,
 	referenceTreeIsWindowed,
+	referenceWindowItems,
 	windowedReferenceIndices,
 } from "../reference-tree";
 
@@ -131,5 +132,35 @@ describe("referenceRowScrollTarget", () => {
 		expect(
 			referenceRowScrollTarget({ offsets, index: 99, viewportHeight: 50 }),
 		).toBe(950);
+	});
+});
+
+describe("referenceWindowItems", () => {
+	const offsets = referenceRowOffsets([10, 10, 10, 10, 10, 10]);
+
+	it("stands a spacer in for each run of rows not mounted", () => {
+		expect(referenceWindowItems(offsets, [2, 3])).toEqual({
+			items: [
+				{ kind: "spacer", key: "spacer-0", height: 20 },
+				{ kind: "row", index: 2 },
+				{ kind: "row", index: 3 },
+				{ kind: "spacer", key: "spacer-4", height: 20 },
+			],
+			includesEnd: false,
+		});
+	});
+
+	it("splits the spacers around a pinned row outside the window", () => {
+		expect(referenceWindowItems(offsets, [0, 4, 5]).items).toEqual([
+			{ kind: "row", index: 0 },
+			{ kind: "spacer", key: "spacer-1", height: 30 },
+			{ kind: "row", index: 4 },
+			{ kind: "row", index: 5 },
+		]);
+	});
+
+	it("says when the mounted rows reach the end of the list", () => {
+		expect(referenceWindowItems(offsets, [4, 5]).includesEnd).toBe(true);
+		expect(referenceWindowItems([0], []).includesEnd).toBe(true);
 	});
 });
