@@ -34,7 +34,6 @@ import {
 	Trash2,
 } from "lucide-react";
 import {
-	Fragment,
 	type ReactNode,
 	useCallback,
 	useEffect,
@@ -81,11 +80,45 @@ import {
 	ReferenceName,
 	referenceHref,
 } from "./reference-name";
+import {
+	ReferenceWindowSlot,
+	ReferenceWindowSpacer,
+	ReferenceWindowViewport,
+	useReferenceRowWindow,
+} from "./reference-row-window";
 import { useSpringLoadedBranch } from "./use-spring-loaded-branch";
 
 /** Pixels of indentation one level of nesting is drawn at. Exported because
  * read mode draws the same tree and has to draw a level at the same width. */
 export const INDENT_WIDTH = 24;
+
+/**
+ * A row's height before it has been measured, in pixels: the row (its `py` and
+ * an `xs` button), its `mb`, and the insertion gap above it. Only a windowed
+ * tree reads it (see `useReferenceRowWindow`), and only until the row has
+ * been laid out once.
+ */
+const ROW_HEIGHT_ESTIMATE = 52;
+
+/** No row pinned — one identity, so an idle tree passes the same array. */
+const NO_PINS: readonly string[] = [];
+
+/**
+ * What a row hands {@link ReferenceTreeProps.renderRowContent} and
+ * {@link ReferenceTreeProps.renderRowActions}: what it would draw itself, so a
+ * caller can keep it, wrap it or replace it.
+ */
+export interface ReferenceRowContext {
+	/** The name the row shows — the resolved one, or the Content id. */
+	name: string;
+	/** Its Content's address, where the Adapter answered one (ADR-0031). */
+	href: string | null;
+	readOnly: boolean;
+	/** The row's own content: its name, a link where there is an address. */
+	defaultContent: ReactNode;
+	/** The row's own actions: the values button and Remove, as it offers them. */
+	defaultActions: ReactNode;
+}
 
 /**
  * Carries the collapsed set across a change of shape, `before[i]` being the
@@ -671,6 +704,27 @@ export interface ReferenceTreeProps {
 	 * it owns the names.
 	 */
 	labelActions?: ReactNode;
+	/**
+	 * Draws a row's content — what sits after its grip and fold control — in
+	 * place of its name. Absent, the row draws its name, as it always has.
+	 *
+	 * For a control built on this one that marks its rows (the Manipulation
+	 * Tree's Intents): the tree keeps the order, the nesting, the folds, the
+	 * drag and the window, and the caller says what a row is.
+	 */
+	renderRowContent?: (
+		row: ReferenceRow,
+		context: ReferenceRowContext,
+	) => ReactNode;
+	/**
+	 * Draws a row's actions at its right end in place of the values button and
+	 * Remove, which arrive as `context.defaultActions` for a caller that keeps
+	 * them. Absent, the row offers exactly those.
+	 */
+	renderRowActions?: (
+		row: ReferenceRow,
+		context: ReferenceRowContext,
+	) => ReactNode;
 }
 
 /**
@@ -712,6 +766,8 @@ export function ReferenceTree({
 	atItemCap,
 	reveal,
 	labelActions,
+	renderRowContent,
+	renderRowActions,
 }: ReferenceTreeProps) {
 	// Seeded once, from the tree as it first arrived: a threshold is about
 	// what opens on screen, so adding a Reference must not collapse the tree
@@ -757,6 +813,17 @@ export function ReferenceTree({
 		() => visibleReferenceRows(rows, collapsed),
 		[rows, collapsed],
 	);
+	const shownKeys = useMemo(() => shown.map((row) => row.key), [shown]);
+
+	// Past a couple of hundred rows on screen, only the ones in view are
+	// mounted (#485). The row a drag is carrying stays mounted wherever the box
+	// scrolls: dnd-kit holds on to its node, and its grip has the focus a
+	// keyboard drag is driven from.
+	const rowWindow = useReferenceRowWindow({
+		rows: shown,
+		estimate: ROW_HEIGHT_ESTIMATE,
+		pinned: activeKey === null ? NO_PINS : [activeKey],
+	});
 
 	/**
 	 * Where a reading of a drag would land, against the tree as it stands *now*.
@@ -860,9 +927,16 @@ export function ReferenceTree({
 		const pending = pendingRevealRef.current;
 		if (pending == null) return;
 		const node = rowNodes.current.get(pending.key);
-		// Not on screen yet: the folds this Reveal opened are still committing,
-		// and the next commit is when the row exists to land on.
-		if (!node) return;
+		if (!node) {
+			// Not mounted. Either the folds this Reveal opened are still
+			// committing, and the next commit is when the row exists to land on;
+			// or the row is on screen but outside a windowed tree's window, and
+			// scrolling it to the middle is what mounts it — a row that is not in
+			// the DOM has no node to scroll into view (#485).
+			const index = shown.findIndex((row) => row.key === pending.key);
+			if (index !== -1) rowWindow.scrollToIndex(index);
+			return;
+		}
 		pendingRevealRef.current = null;
 		if (pending.focus) node.focus();
 		// Optional-called: jsdom implements no scrolling, and neither does a
@@ -1183,39 +1257,63 @@ export function ReferenceTree({
 				/>
 			)}
 			<SortableContext
-				items={shown.map((row) => row.key)}
+				// Every row on screen, mounted or not: a windowed tree still sorts
+				// over the whole list, and only its droppables are the window.
+				items={shownKeys}
 				strategy={stillListStrategy}
 			>
-				{shown.map((row, index) => (
-					<Fragment key={row.key}>
-						{insertionGap(index)}
-						<ReferenceTreeRowItem
-							row={row}
-							name={referenceDisplayName(row, names)}
-							href={referenceHref(hrefFor, row.reference.id)}
-							registerNode={registerRow}
-							revealed={row.key === revealed}
-							// The dragged row indents to where releasing would put it,
-							// and the rows it would take are marked — both from the
-							// same resolution the release itself uses.
-							depth={
-								row.key === activeKey && pending ? pending.depth : row.depth
-							}
-							adopted={pending?.adopted.has(row.key) ?? false}
-							collapsed={collapsed.has(row.key)}
-							readOnly={readOnly ?? false}
-							valuesAsked={askedFor(row.reference).length}
-							valuesFilled={countFilledValues(
-								askedFor(row.reference),
-								row.reference.values,
-							)}
-							onToggle={() => toggle(row.key)}
-							onRemove={() => handleRemove(row)}
-							onOpenValues={onOpenValues ? () => onOpenValues(row) : undefined}
-						/>
-					</Fragment>
-				))}
-				{insertionGap(shown.length)}
+				<ReferenceWindowViewport rowWindow={rowWindow}>
+					{rowWindow.items.map((item) => {
+						if (item.kind === "spacer") {
+							return (
+								<ReferenceWindowSpacer key={item.key} height={item.height} />
+							);
+						}
+						const index = item.index;
+						const row = shown[index];
+						return (
+							<ReferenceWindowSlot
+								key={row.key}
+								rowWindow={rowWindow}
+								rowKey={row.key}
+								index={index}
+							>
+								{insertionGap(index)}
+								<ReferenceTreeRowItem
+									row={row}
+									name={referenceDisplayName(row, names)}
+									href={referenceHref(hrefFor, row.reference.id)}
+									registerNode={registerRow}
+									revealed={row.key === revealed}
+									// The dragged row indents to where releasing would put it,
+									// and the rows it would take are marked — both from the
+									// same resolution the release itself uses.
+									depth={
+										row.key === activeKey && pending ? pending.depth : row.depth
+									}
+									adopted={pending?.adopted.has(row.key) ?? false}
+									collapsed={collapsed.has(row.key)}
+									readOnly={readOnly ?? false}
+									valuesAsked={askedFor(row.reference).length}
+									valuesFilled={countFilledValues(
+										askedFor(row.reference),
+										row.reference.values,
+									)}
+									onToggle={() => toggle(row.key)}
+									onRemove={() => handleRemove(row)}
+									onOpenValues={
+										onOpenValues ? () => onOpenValues(row) : undefined
+									}
+									renderContent={renderRowContent}
+									renderActions={renderRowActions}
+								/>
+							</ReferenceWindowSlot>
+						);
+					})}
+					{/* After the last row only, so a windowed tree scrolled away
+					    from the end draws its trailing gap inside the spacer. */}
+					{rowWindow.includesEnd && insertionGap(shown.length)}
+				</ReferenceWindowViewport>
 			</SortableContext>
 			{/* Always rendered, empty and all: a live region an Author's screen
 			    reader only meets once the drag has already started is one it may
@@ -1279,6 +1377,8 @@ interface ReferenceTreeRowItemProps {
 	onToggle: () => void;
 	onRemove: () => void;
 	onOpenValues?: () => void;
+	renderContent?: ReferenceTreeProps["renderRowContent"];
+	renderActions?: ReferenceTreeProps["renderRowActions"];
 }
 
 function ReferenceTreeRowItem({
@@ -1296,6 +1396,8 @@ function ReferenceTreeRowItem({
 	onToggle,
 	onRemove,
 	onOpenValues,
+	renderContent,
+	renderActions,
 }: ReferenceTreeRowItemProps) {
 	const {
 		attributes,
@@ -1334,6 +1436,64 @@ function ReferenceTreeRowItem({
 		},
 		[setNodeRef, registerNode, row.key],
 	);
+
+	// What the row draws by itself — handed to a caller's render functions
+	// too, so a control built on this tree can keep them rather than restate
+	// them.
+	//
+	// The name is a link where the Adapter answers an address (ADR-0031). It
+	// sits beside the grip and the buttons, never around them, so a click on it
+	// is a navigation and nothing else: the drag listeners live on the grip
+	// alone, and no row-level handler listens for clicks.
+	const defaultContent = (
+		<ReferenceName
+			name={name}
+			href={href}
+			fontSize="sm"
+			data-testid="reference-row-name"
+		/>
+	);
+	const defaultActions = (
+		<>
+			{valuesAsked > 0 && onOpenValues && (
+				// Available read-only too: reading what a Reference says about
+				// the pointing is reading, and the count is only useful if the
+				// thing it counts can be looked at.
+				<Button
+					size="xs"
+					variant="ghost"
+					onClick={onOpenValues}
+					// The count is on screen as well, but a name that reads
+					// "Values for Cats of the world: 1 of 2 filled" is the
+					// only version of it a screen reader gets in one go.
+					aria-label={`Values for ${name}: ${String(valuesFilled)} of ${String(valuesAsked)} filled`}
+					data-testid="reference-values-button"
+				>
+					<Tags size={14} />
+					<Text as="span" fontSize="xs" data-testid="reference-values-count">
+						{valuesFilled}/{valuesAsked}
+					</Text>
+				</Button>
+			)}
+			{!readOnly && (
+				<IconButton
+					aria-label={`Remove ${name}`}
+					size="xs"
+					variant="ghost"
+					onClick={onRemove}
+				>
+					<Trash2 size={14} />
+				</IconButton>
+			)}
+		</>
+	);
+	const context: ReferenceRowContext = {
+		name,
+		href,
+		readOnly,
+		defaultContent,
+		defaultActions,
+	};
 
 	return (
 		<Flex
@@ -1453,48 +1613,10 @@ function ReferenceTreeRowItem({
 					// carry a branch.
 					<Box width="6" flexShrink={0} />
 				)}
-				{/* A link where the Adapter answers an address (ADR-0031). It sits
-				    beside the grip and the buttons, never around them, so a click
-				    on it is a navigation and nothing else: the drag listeners live
-				    on the grip alone, and no row-level handler listens for clicks. */}
-				<ReferenceName
-					name={name}
-					href={href}
-					fontSize="sm"
-					data-testid="reference-row-name"
-				/>
+				{renderContent ? renderContent(row, context) : defaultContent}
 			</Flex>
 			<Flex align="center" gap="1" flexShrink={0}>
-				{valuesAsked > 0 && onOpenValues && (
-					// Available read-only too: reading what a Reference says about
-					// the pointing is reading, and the count is only useful if the
-					// thing it counts can be looked at.
-					<Button
-						size="xs"
-						variant="ghost"
-						onClick={onOpenValues}
-						// The count is on screen as well, but a name that reads
-						// "Values for Cats of the world: 1 of 2 filled" is the
-						// only version of it a screen reader gets in one go.
-						aria-label={`Values for ${name}: ${String(valuesFilled)} of ${String(valuesAsked)} filled`}
-						data-testid="reference-values-button"
-					>
-						<Tags size={14} />
-						<Text as="span" fontSize="xs" data-testid="reference-values-count">
-							{valuesFilled}/{valuesAsked}
-						</Text>
-					</Button>
-				)}
-				{!readOnly && (
-					<IconButton
-						aria-label={`Remove ${name}`}
-						size="xs"
-						variant="ghost"
-						onClick={onRemove}
-					>
-						<Trash2 size={14} />
-					</IconButton>
-				)}
+				{renderActions ? renderActions(row, context) : defaultActions}
 			</Flex>
 		</Flex>
 	);
