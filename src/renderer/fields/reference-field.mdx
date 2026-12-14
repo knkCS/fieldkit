@@ -125,6 +125,23 @@ It changes nothing that is stored — folding is control state, never the value'
 
 The set it returns to is `initialReferenceFolds` in `src/schema/reference-tree.ts`, **called rather than restated**, and over the rows as they stand now — so a tree that has gained a Reference since it opened collapses to the state a tree of *this* size opens in, and never to some other empty. Read mode carries the same control, over the same function.
 
+## Large trees: only the rows in view are mounted
+
+Past `REFERENCE_TREE_WINDOW_THRESHOLD` rows **on screen** (200; provisional, like the collapse threshold) the tree is **windowed** (#485): it scrolls inside a box of its own, at most `REFERENCE_TREE_VIEWPORT_HEIGHT` (560px) tall, and only the rows the box shows plus `REFERENCE_TREE_OVERSCAN` either side are in the DOM. Spacers stand in for the rest, so the scrollbar is the whole tree's. A tree of ten thousand References, every one unfolded, mounts a few dozen rows. At or below the threshold nothing changes: every row is mounted, and no scroll box is drawn.
+
+Nothing else changes either. Folding, Expand all and Collapse all, the insertion strips, adoption and drag and drop work as before, read mode too. A few things work differently underneath:
+
+- **Reveal** of a row outside the window scrolls the box to it first, because a row that is not in the DOM cannot scroll itself into view. It then lands, marks and announces as usual.
+- **The row being dragged stays mounted** however far the box scrolls, because dnd-kit holds its node and a keyboard drag's focus. A drag reaches rows outside the window as the box scrolls: dnd-kit's auto-scroll does it for a pointer, and the keyboard sensor scrolls to the overscan row it steps onto. The rows that come into view mount, are measured (`WhileDragging`) and become places to drop on. Spring works on them as on any row.
+- **Heights** start from an estimate and are learnt per row through a `ResizeObserver`. A read-mode row showing its values is taller than one that shows none, and the spacers follow once it has been laid out.
+- **Tab** reaches only the mounted rows. The scroll box itself is a focusable region, so a keyboard can scroll it. Find is the way to a row far away.
+
+Which rows a scroll position mounts is pure arithmetic in `src/schema/reference-tree.ts` (`referenceRowWindow`, `referenceRowOffsets`, `windowedReferenceIndices`, `referenceRowScrollTarget`), shared by both renderers through `useReferenceRowWindow` (`reference-row-window.tsx`). It needs no virtualization library: the flat list of rows on screen is the one `visibleReferenceRows` already computes.
+
+### Drawing a row of your own
+
+`ReferenceTree` takes `renderRowContent` and `renderRowActions` for a control built on it that draws its own rows, such as the Manipulation Tree. Each is called with the row and a context holding its `name`, `href`, `readOnly` and what the row would draw itself (`defaultContent`: the name, a link where there is an address; `defaultActions`: the values button and Remove). The caller can keep, wrap or replace them. The grip, the fold control, the marks, the drag and the window stay the tree's. Absent, a row draws exactly what it always has.
+
 ## Value
 
 Fieldkit owns the shape; a Consumer maps it to whatever it persists (ADR-0008).
@@ -374,7 +391,7 @@ An adapter failure reaches the Consumer's `onError` on `FieldKitProvider`, attri
 - A stored pin is not shown on the row; it is chosen when the Reference is added and changed by removing and re-adding it. Read mode does not show it either.
 - The browse drawer's page size is fixed at 10.
 - When the adapter ignores `excludeIds`, the backstop shortens each page after it was cut, so a page can show fewer than 10 rows — or none at all, if a field already references ten Contents that land on the same page — while the total still promises more. Honouring `excludeIds` removes this entirely.
-- Very large trees are not virtualised.
+- A windowed tree's row heights are estimates until a row has been laid out, so the scrollbar can shift slightly as an Author scrolls through rows of unusual height.
 
 ## Examples
 

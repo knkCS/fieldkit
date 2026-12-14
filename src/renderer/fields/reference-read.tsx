@@ -28,7 +28,23 @@ import {
 	referenceHref,
 	useReferenceHrefFor,
 } from "./reference-name";
+import {
+	ReferenceWindowSlot,
+	ReferenceWindowSpacer,
+	ReferenceWindowViewport,
+	useReferenceRowWindow,
+} from "./reference-row-window";
 import { INDENT_WIDTH } from "./reference-tree";
+
+/**
+ * A read row's height before it has been measured, in pixels: its name line
+ * and the gap below it. A row showing values is taller, which the window
+ * learns once the row has been laid out.
+ */
+const READ_ROW_HEIGHT_ESTIMATE = 36;
+
+/** Read mode drags nothing, so nothing is ever pinned. */
+const NO_PINS: readonly string[] = [];
 
 /**
  * A Reference Tree in read mode: the same structure editing shows, resolved
@@ -155,6 +171,15 @@ export function ReferenceReadValue({
 		[rows, folded],
 	);
 
+	// Past a couple of hundred rows on screen, only the ones in view are
+	// mounted — the editable tree's window, and its rule (#485).
+	const rowWindow = useReferenceRowWindow({
+		rows: shown,
+		estimate: READ_ROW_HEIGHT_ESTIMATE,
+		pinned: NO_PINS,
+	});
+	const { scrollToKey } = rowWindow;
+
 	const toggle = useCallback((key: string) => {
 		setFolded((current) => {
 			const next = new Set(current);
@@ -242,9 +267,17 @@ export function ReferenceReadValue({
 				return next;
 			});
 			setRevealed(key);
-			pendingRevealRef.current = landOn(key, focus) ? null : { key, focus };
+			if (landOn(key, focus)) {
+				pendingRevealRef.current = null;
+				return;
+			}
+			pendingRevealRef.current = { key, focus };
+			// A row on screen but outside a windowed tree's window: asking for it
+			// again changes no state above, so nothing would commit and the
+			// landing below would never run. Scrolling to it is the commit.
+			scrollToKey(key);
 		},
-		[rows, landOn],
+		[rows, landOn, scrollToKey],
 	);
 
 	/**
@@ -259,7 +292,13 @@ export function ReferenceReadValue({
 	useEffect(() => {
 		const pending = pendingRevealRef.current;
 		if (pending == null) return;
-		if (landOn(pending.key, pending.focus)) pendingRevealRef.current = null;
+		if (landOn(pending.key, pending.focus)) {
+			pendingRevealRef.current = null;
+			return;
+		}
+		// On screen but outside a windowed tree's window: scrolling it to the
+		// middle is what mounts it, and the next commit lands on it (#485).
+		scrollToKey(pending.key);
 	});
 
 	if (rows.length === 0) return <EmptyReadValue />;
@@ -311,20 +350,48 @@ export function ReferenceReadValue({
 				}
 			/>
 
-			{shown.map((row) => (
-				<ReferenceReadRow
-					key={row.key}
-					row={row}
-					name={referenceDisplayName(row, names)}
-					href={referenceHref(hrefFor, row.reference.id)}
-					registerNode={registerRow}
-					folded={folded.has(row.key)}
-					revealed={row.key === revealed}
-					onToggle={toggle}
-					specFields={askedFor(row.reference.id)}
-					renderChild={renderChild}
-				/>
-			))}
+			<ReferenceWindowViewport
+				rowWindow={rowWindow}
+				as="span"
+				label={field.config.name}
+			>
+				{rowWindow.items.map((item) => {
+					if (item.kind === "spacer") {
+						return (
+							<ReferenceWindowSpacer
+								key={item.key}
+								height={item.height}
+								as="span"
+							/>
+						);
+					}
+					const row = shown[item.index];
+					return (
+						<ReferenceWindowSlot
+							key={row.key}
+							rowWindow={rowWindow}
+							rowKey={row.key}
+							index={item.index}
+							as="span"
+							// The column's gap does not reach inside the scroll box,
+							// so a windowed row carries it below itself.
+							pb="2"
+						>
+							<ReferenceReadRow
+								row={row}
+								name={referenceDisplayName(row, names)}
+								href={referenceHref(hrefFor, row.reference.id)}
+								registerNode={registerRow}
+								folded={folded.has(row.key)}
+								revealed={row.key === revealed}
+								onToggle={toggle}
+								specFields={askedFor(row.reference.id)}
+								renderChild={renderChild}
+							/>
+						</ReferenceWindowSlot>
+					);
+				})}
+			</ReferenceWindowViewport>
 
 			{/* A Reveal moves focus onto a row that is a row rather than a
 			    control, so what a screen reader announces on arrival is whatever

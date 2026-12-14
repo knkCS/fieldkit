@@ -284,6 +284,7 @@ export function ReferenceField({
 								onInsert={setInsertRequest}
 								atItemCap={atCap}
 								reveal={reveal}
+								label={config.name}
 								// In the label row, first of the tree's controls, on
 								// every non-empty tree (contenthub #642). It hangs on the
 								// Field rather than in the tree because the Field is

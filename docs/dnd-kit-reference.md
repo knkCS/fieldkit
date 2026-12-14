@@ -256,6 +256,29 @@ drive a drag *through* a shape change and pin where it lands afterwards (see
 lands inside it": the row the drop resolves against did not exist when the drag
 began).
 
+**A windowed Reference Tree (#485) leans on the same mechanism a third way.**
+Past `REFERENCE_TREE_WINDOW_THRESHOLD` rows on screen, only the rows in view of
+the tree's own scroll box are mounted, so a scroll *during* a drag (dnd-kit's
+auto-scroll under a pointer, or the keyboard sensor scrolling to the overscan
+row it stepped onto) unmounts rows above and mounts rows below. That is
+registering and unregistering droppables, which re-measures every container as
+above, so rows a scroll brought in are droppable on the next move. Two things
+the tree does to keep it so:
+
+- **The dragged row is pinned**: it stays mounted wherever the box scrolls,
+  with spacers either side of it. dnd-kit holds its node for the length of the
+  drag, and a keyboard drag's focus is on its grip; an unmounted active node
+  would leave both pointing at nothing.
+- **`SortableContext` gets every row on screen as `items`**, mounted or not.
+  The sorting is over the whole list; only the droppables are the window.
+  `sortableKeyboardCoordinates` reads only droppables that have a rect, so it
+  steps between mounted rows, and the overscan is what gives it a row beyond the
+  viewport's edge to step onto.
+
+`reference-tree-virtual.test.tsx` drives a keyboard drag across a box that
+scrolls mid-drag, with the faked rects placed by each row's index among all the
+rows less the box's scroll position.
+
 Spring-loaded sections (0.12.0) breaks this assumption on purpose: springing
 to a foreign tab mid-drag makes its panel (and every shell/card-frame inside
 it) visible for the first time *during* the same drag that needs to collide
