@@ -1500,7 +1500,7 @@ describe("ManipulationTreeField annotating", { timeout: 30_000 }, () => {
 describe("ManipulationTreeField re-expanding", { timeout: 30_000 }, () => {
 	/** A law whose left-out paragraph the new table of contents drops, and
 	 * a section holding a paragraph; a second law beside it. */
-	function before(): ManipulationNode[] {
+	function composition(): ManipulationNode[] {
 		return [
 			node("article-1", {
 				pin: "article-1-r1",
@@ -1567,7 +1567,7 @@ describe("ManipulationTreeField re-expanding", { timeout: 30_000 }, () => {
 	it("shows the diff before anything changes; cancelling leaves the value", async () => {
 		const user = userEvent.setup();
 		const asked: string[] = [];
-		renderTree(before(), { adapter: tocAdapter(asked) });
+		renderTree(composition(), { adapter: tocAdapter(asked) });
 		const dialog = await reexpandLaw(user);
 		expect(asked).toEqual(["article-1"]);
 		const section = (kind: string) =>
@@ -1579,16 +1579,16 @@ describe("ManipulationTreeField re-expanding", { timeout: 30_000 }, () => {
 			"Grace Hopper: author-2-r1 → author-2-r9",
 		);
 		expect(section("lost")).toContain("Dogs of the world: Left out");
-		expect(stored()).toEqual(before());
+		expect(stored()).toEqual(composition());
 
 		await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
 		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-		expect(stored()).toEqual(before());
+		expect(stored()).toEqual(composition());
 	});
 
 	it("applies the re-expanded tree on confirming, and the result is valid", async () => {
 		const user = userEvent.setup();
-		renderTree(before(), { adapter: tocAdapter([]) });
+		renderTree(composition(), { adapter: tocAdapter([]) });
 		const dialog = await reexpandLaw(user);
 		await user.click(within(dialog).getByRole("button", { name: "Apply" }));
 		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -1603,7 +1603,7 @@ describe("ManipulationTreeField re-expanding", { timeout: 30_000 }, () => {
 		expect(value[0].children?.[0]._id).toBe("n-author-2");
 		expect(value[0].children?.[1]._id).toBe("n-article-3");
 		expect(value[0].children?.[2]).toMatchObject({ origin: "toc" });
-		expect(value[1]).toEqual(before()[1]);
+		expect(value[1]).toEqual(composition()[1]);
 		expect(
 			validateValue([treeField()], { [ACCESSOR]: value }, plugins),
 		).toEqual([]);
@@ -1612,7 +1612,7 @@ describe("ManipulationTreeField re-expanding", { timeout: 30_000 }, () => {
 	it("re-reads every law from the toolbar", async () => {
 		const user = userEvent.setup();
 		const asked: string[] = [];
-		renderTree(before(), { adapter: tocAdapter(asked) });
+		renderTree(composition(), { adapter: tocAdapter(asked) });
 		await screen.findByText("Grace Hopper");
 		await user.click(
 			screen.getByRole("button", { name: "Re-read all tables of contents" }),
@@ -1623,12 +1623,12 @@ describe("ManipulationTreeField re-expanding", { timeout: 30_000 }, () => {
 		await user.click(within(dialog).getByRole("button", { name: "Apply" }));
 		await waitFor(() => expect(stored()[0].children).toHaveLength(3));
 		// Ada Lovelace's own table of contents lists nothing below her.
-		expect(stored()[1]).toEqual(before()[1]);
+		expect(stored()[1]).toEqual(composition()[1]);
 	});
 
 	it("offers no re-reading without toc", async () => {
 		const user = userEvent.setup();
-		renderTree(before());
+		renderTree(composition());
 		await screen.findByText("Grace Hopper");
 		expect(
 			screen.queryByRole("button", { name: "Re-read all tables of contents" }),
@@ -1646,7 +1646,7 @@ describe("ManipulationTreeField re-expanding", { timeout: 30_000 }, () => {
 
 	it("offers re-reading on a law only, not on a node below it", async () => {
 		const user = userEvent.setup();
-		renderTree(before(), { adapter: tocAdapter([]) });
+		renderTree(composition(), { adapter: tocAdapter([]) });
 		await screen.findByText("Grace Hopper");
 		await user.click(
 			within(rowOf("Grace Hopper")).getByRole("button", {
