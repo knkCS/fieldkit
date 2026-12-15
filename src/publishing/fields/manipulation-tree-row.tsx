@@ -159,6 +159,29 @@ export function ManipulationMarks({ marks }: { marks: ManipulationMark[] }) {
 }
 ManipulationMarks.displayName = "ManipulationMarks";
 
+/** How many nodes have a newer release (the reference Adapter's
+ * `outdatedPins`), in the toolbar of the editor and read mode; nothing at
+ * none. */
+export function ManipulationOutdatedCount({
+	count,
+	labels,
+}: {
+	count: number;
+	labels: Required<ManipulationTreeLabels>;
+}) {
+	if (count === 0) return null;
+	return (
+		<Text
+			fontSize="sm"
+			color="fg.muted"
+			data-testid="manipulation-outdated-count"
+		>
+			{fillLabel(labels.outdatedCount, { count: String(count) })}
+		</Text>
+	);
+}
+ManipulationOutdatedCount.displayName = "ManipulationOutdatedCount";
+
 /** What a row's content is: its selection box where it has one, its name,
  * its annotation, then its marks. */
 export function ManipulationRowContent({

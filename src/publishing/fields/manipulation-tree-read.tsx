@@ -1,5 +1,5 @@
 // src/publishing/fields/manipulation-tree-read.tsx
-import { Box } from "@chakra-ui/react";
+import { Box, Flex } from "@chakra-ui/react";
 import { useMemo, useState } from "react";
 import {
 	ReferenceFind,
@@ -15,9 +15,11 @@ import type { ReadProps } from "../../schema/plugin";
 import { readReferenceTree } from "../../schema/reference-tree";
 import type { ManipulationTreeSettings } from "../field-types/manipulation-tree";
 import { useManipulationTreeLabels } from "./manipulation-tree-labels";
-import { manipulationMarks } from "./manipulation-tree-model";
+import { isOutdatedPin, manipulationMarks } from "./manipulation-tree-model";
+import { useOutdatedPins } from "./manipulation-tree-outdated";
 import {
 	AsPrintedSwitch,
+	ManipulationOutdatedCount,
 	ManipulationPin,
 	ManipulationRowContent,
 	useShownManipulationTree,
@@ -30,10 +32,10 @@ const IGNORE_WRITES = () => {};
 /**
  * A Manipulation Tree in read mode (ADR-0033): the same tree the editor
  * draws — the same rows, folds, Find and window, the same marks (Intent and
- * mode, `moved`, moved up, Gap, a left-out branch greyed), an annotated
- * node's annotation beside its name, and the same Pin
- * labels, and the "as printed" switch — with no editing action: no grip, no
- * strip, no menu, no selection, no Pin choice.
+ * mode, `moved`, moved up, Gap, a newer release, a left-out branch greyed),
+ * an annotated node's annotation beside its name, the same Pin labels, and
+ * the "as printed" switch — with no editing action: no grip, no strip, no
+ * menu, no selection, no Pin choice, no "raise all".
  */
 export function ManipulationTreeRead({
 	field,
@@ -58,19 +60,25 @@ export function ManipulationTreeRead({
 		rows.map((row) => row.reference.id),
 		accessor,
 	);
+	const outdated = useOutdatedPins(rows, accessor);
+	const outdatedCount = useMemo(
+		() => rows.filter((row) => isOutdatedPin(outdated, row.reference)).length,
+		[rows, outdated],
+	);
 	const find = useReferenceFindShortcut();
 	const [reveal, setReveal] = useState<ReferenceReveal | null>(null);
 
 	return (
 		<Box onKeyDown={find.onKeyDown}>
 			{rows.length > 0 && (
-				<Box mb="1">
+				<Flex align="center" gap="3" mb="1" wrap="wrap">
 					<AsPrintedSwitch
 						checked={printed}
 						onChange={setPrinted}
 						labels={labels}
 					/>
-				</Box>
+					<ManipulationOutdatedCount count={outdatedCount} labels={labels} />
+				</Flex>
 			)}
 			<ReferenceTree
 				rows={shown}
@@ -101,7 +109,10 @@ export function ManipulationTreeRead({
 					return (
 						<ManipulationRowContent
 							name={context.defaultContent}
-							marks={manipulationMarks(row.reference, labels, state)}
+							marks={manipulationMarks(row.reference, labels, {
+								...state,
+								outdated: isOutdatedPin(outdated, row.reference),
+							})}
 							dimmed={state?.dimmed}
 							annotation={annotationText(row.reference, annotation, plugins)}
 						/>

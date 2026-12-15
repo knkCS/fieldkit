@@ -45,21 +45,24 @@ export const REFERENCE_NAME_BATCH_SIZE = 100;
  * rule is easier to read at three than at a hundred — and every caller in the
  * Field passes nothing and gets {@link REFERENCE_NAME_BATCH_SIZE}.
  *
+ * Generic so a list of pairs — the Manipulation Tree's Content-and-Pin
+ * questions to `outdatedPins` — is cut by the same rule as ids.
+ *
  * A size below one never terminates, and a fractional one slices at
  * unpredictable places. Guarded rather than trusted because the batch size is a
  * number this repo openly expects someone to change once they have measured it,
  * and a hung browser is a poor way to find out the edit was wrong.
  */
-export function batchIds(
-	ids: readonly string[],
+export function batchIds<T = string>(
+	ids: readonly T[],
 	size: number = REFERENCE_NAME_BATCH_SIZE,
-): string[][] {
+): T[][] {
 	if (!Number.isInteger(size) || size < 1) {
 		throw new RangeError(
 			`batchIds needs a whole batch size of at least 1, got ${String(size)}`,
 		);
 	}
-	const batches: string[][] = [];
+	const batches: T[][] = [];
 	for (let start = 0; start < ids.length; start += size) {
 		batches.push(ids.slice(start, start + size));
 	}

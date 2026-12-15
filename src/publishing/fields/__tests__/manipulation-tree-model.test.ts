@@ -15,6 +15,7 @@ import {
 	extendRun,
 	hasAuthoredIntentsBelow,
 	isDeletable,
+	isOutdatedPin,
 	leaveOutOptions,
 	leftOut,
 	losesValues,
@@ -22,6 +23,8 @@ import {
 	manipulationMarks,
 	manipulationRowStates,
 	markMovedAt,
+	outdatedPinKey,
+	pinnedContents,
 	referenceValuesEditable,
 	replaceable,
 	replacedContents,
@@ -35,6 +38,7 @@ import {
 	withoutMovedAt,
 	withoutReplacement,
 	withPinAt,
+	withPinsRaised,
 	withReplacement,
 } from "../manipulation-tree-model";
 
@@ -939,5 +943,74 @@ describe("annotating", () => {
 			true,
 			false,
 		]);
+	});
+});
+
+describe("outdated Pins", () => {
+	const tree: ManipulationNode[] = [
+		{
+			_id: "a",
+			id: "law",
+			intent: "include",
+			pin: "law-r1",
+			children: [
+				{ _id: "b", id: "para", intent: "include", pin: "para-r1" },
+				{ _id: "c", id: "gap", intent: "include" },
+				{
+					_id: "d",
+					id: "para",
+					intent: "exclude",
+					mode: "itemOnly",
+					pin: "para-r1",
+				},
+			],
+		},
+		{ _id: "e", id: "para", intent: "include", pin: "para-r2" },
+	];
+
+	it("asks about each distinct Content and Pin once, never a Gap", () => {
+		expect(pinnedContents(readReferenceTree(tree))).toEqual([
+			{ id: "law", pin: "law-r1" },
+			{ id: "para", pin: "para-r1" },
+			{ id: "para", pin: "para-r2" },
+		]);
+	});
+
+	it("tells an outdated node by its Content and Pin, never a Gap", () => {
+		const outdated = new Map([[outdatedPinKey("para", "para-r1"), "para-r3"]]);
+		expect(isOutdatedPin(outdated, { id: "para", pin: "para-r1" })).toBe(true);
+		expect(isOutdatedPin(outdated, { id: "para", pin: "para-r2" })).toBe(false);
+		expect(isOutdatedPin(outdated, { id: "para" })).toBe(false);
+		expect(isOutdatedPin(null, { id: "para", pin: "para-r1" })).toBe(false);
+	});
+
+	it("keys a Content and Pin so no two pairs collide", () => {
+		expect(outdatedPinKey("a", "b:c")).not.toBe(outdatedPinKey("a:b", "c"));
+	});
+
+	it("raises every node holding an outdated pair, and only those", () => {
+		const raised = withPinsRaised(
+			tree,
+			new Map([[outdatedPinKey("para", "para-r1"), "para-r3"]]),
+		);
+		expect(raised).toEqual([
+			{
+				...tree[0],
+				children: [
+					{ ...tree[0].children?.[0], pin: "para-r3" },
+					tree[0].children?.[1],
+					{ ...tree[0].children?.[2], pin: "para-r3" },
+				],
+			},
+			tree[1],
+		]);
+	});
+
+	it("marks an outdated node after its other marks", () => {
+		expect(
+			manipulationMarks({ intent: "include", pin: "r" }, labels, {
+				outdated: true,
+			}),
+		).toEqual([{ kind: "outdated", label: labels.outdated }]);
 	});
 });

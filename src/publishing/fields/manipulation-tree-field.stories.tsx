@@ -63,8 +63,9 @@ const composition: ManipulationNode[] = [
 	},
 ];
 
-/** A host that expands a Content into two paragraphs, the second a Gap, and
- * renders a replacement's preview as an NA-Vermerk would read. */
+/** A host that expands a Content into two paragraphs, the second a Gap,
+ * renders a replacement's preview as an NA-Vermerk would read, and finds
+ * every first Release outdated by a third. */
 function withToc(): NonNullable<FieldKitAdapters["reference"]> {
 	return {
 		...createFakeReferenceAdapter(),
@@ -75,6 +76,13 @@ function withToc(): NonNullable<FieldKitAdapters["reference"]> {
 		}),
 		previewReplacement: async ({ covers }) =>
 			`${covers.map((each) => each.id).join(", ")}: (weggefallen)`,
+		outdatedPins: async (targets) =>
+			targets
+				.filter((target) => target.pin.endsWith("-r1"))
+				.map((target) => ({
+					...target,
+					proposed: target.pin.replace(/-r1$/, "-r3"),
+				})),
 	};
 }
 
