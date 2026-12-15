@@ -186,6 +186,9 @@ export interface ManipulationTreeLabels {
 	reexpandLostRemoved?: string;
 	/** A left-out node its replacement no longer covers; `{name}`. */
 	reexpandLostUncovered?: string;
+	/** The heading of the nodes moved here by hand whose Content the new
+	 * table of contents does not list: kept where they are. */
+	reexpandUnlisted?: string;
 	/** The accessible name of a node's Pin control; `{name}`, `{label}`. */
 	pinOf?: string;
 	/** A node's Pin control while it has no Pin; `{name}`. */
@@ -286,6 +289,7 @@ export const DEFAULT_MANIPULATION_TREE_LABELS: Required<ManipulationTreeLabels> 
 		reexpandLost: "Intents losing their target",
 		reexpandLostRemoved: "{name}: {intent}",
 		reexpandLostUncovered: "{name}: no longer covered by its replacement",
+		reexpandUnlisted: "Moved here by hand, not in the table of contents (kept)",
 		pinOf: "Release of {name}: {label}",
 		choosePin: "Choose a release for {name}",
 		pinTargetsLoading: "Loading releases…",

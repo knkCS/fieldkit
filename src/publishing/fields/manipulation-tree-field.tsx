@@ -908,17 +908,20 @@ export function ManipulationTreeField({
 							/>
 						)}
 
-						{editable && reexpanding && (
+						{editable && (
+							// Kept mounted, driven by `open` (anker's Modal mount
+							// pattern); the session's token keys its body.
 							<ManipulationReexpandDialog
-								key={reexpanding.token}
-								title={reexpanding.title}
-								diff={reexpanding.ready?.diff ?? null}
+								open={reexpanding !== null}
+								session={reexpanding?.token ?? 0}
+								title={reexpanding?.title ?? ""}
+								diff={reexpanding?.ready?.diff ?? null}
 								fieldId={accessor}
 								labels={labels}
 								onClose={closeReexpand}
 								onConfirm={() => {
-									const ready = reexpanding.ready;
-									if (!ready) return;
+									const ready = reexpanding?.ready;
+									if (!reexpanding || !ready) return;
 									const current = getValues(accessor);
 									if (current !== ready.basis) {
 										// The value moved on while the dialog was open: the

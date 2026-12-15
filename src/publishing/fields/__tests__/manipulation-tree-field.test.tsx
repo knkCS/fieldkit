@@ -1598,6 +1598,10 @@ describe("ManipulationTreeField re-expanding", { timeout: 30_000 }, () => {
 		await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
 		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 		expect(stored()).toEqual(composition());
+		// Closed, not torn down while open: no scroll lock is left on the page,
+		// and the dialog opens again.
+		expect(document.body.style.pointerEvents).not.toBe("none");
+		await reexpandLaw(user);
 	});
 
 	it("applies the re-expanded tree on confirming, and the result is valid", async () => {

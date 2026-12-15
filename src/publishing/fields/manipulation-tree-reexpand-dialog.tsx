@@ -1,9 +1,10 @@
 // src/publishing/fields/manipulation-tree-reexpand-dialog.tsx
 import { Stack, Text } from "@chakra-ui/react";
 import { Modal } from "@knkcs/anker/components";
+import { useRef } from "react";
 import { useResolvedContentNames } from "../../renderer/hooks/use-resolved-content-names";
-import type { ManipulationIntent } from "../field-types/manipulation-tree";
 import {
+	type AuthoredIntent,
 	type ReexpansionDiff,
 	type ReexpansionNodeRef,
 	reexpansionChangesNothing,
@@ -15,13 +16,12 @@ import {
 
 /** The mark an Intent shows, as the tree's rows show it. */
 function intentLabel(
-	intent: ManipulationIntent,
+	intent: AuthoredIntent,
 	labels: Required<ManipulationTreeLabels>,
 ): string {
 	if (intent === "exclude") return labels.excluded;
 	if (intent === "replace") return labels.replaced;
-	if (intent === "annotate") return labels.annotated;
-	return intent;
+	return labels.annotated;
 }
 
 /** Every Content id a diff names, for one batch of names. */
@@ -33,6 +33,7 @@ function idsOf(diff: ReexpansionDiff | null): string[] {
 		...diff.moved,
 		...diff.repinned,
 		...diff.lost,
+		...diff.unlisted,
 	];
 	return [...new Set(refs.map((each) => each.id))];
 }
@@ -43,8 +44,14 @@ function idsOf(diff: ReexpansionDiff | null): string[] {
  * Intents losing their target — before anything does. Confirming
  * applies it; cancelling changes nothing. `diff` is null while the tables of
  * contents are still on their way.
+ *
+ * Kept mounted and driven by `open` (anker's Modal mount pattern): a dialog
+ * mounted open or unmounted while open leaks zag's body scroll lock under
+ * StrictMode. `session` keys the body, so each opening starts fresh.
  */
 export function ManipulationReexpandDialog({
+	open,
+	session,
 	title,
 	diff,
 	fieldId,
@@ -52,6 +59,8 @@ export function ManipulationReexpandDialog({
 	onConfirm,
 	onClose,
 }: {
+	open: boolean;
+	session: number;
 	title: string;
 	diff: ReexpansionDiff | null;
 	fieldId: string;
@@ -59,6 +68,11 @@ export function ManipulationReexpandDialog({
 	onConfirm: () => void;
 	onClose: () => void;
 }) {
+	// What the dialog showed while open, kept through its closing
+	// animation: the session is gone by then, and its title and diff with it.
+	const shown = useRef({ title, diff });
+	if (open) shown.current = { title, diff };
+	({ title, diff } = shown.current);
 	// The new nodes are not in the tree yet, so the rows' names do not
 	// cover them: the dialog asks for its own.
 	const { names } = useResolvedContentNames(idsOf(diff), fieldId);
@@ -67,7 +81,9 @@ export function ManipulationReexpandDialog({
 
 	return (
 		<Modal
-			open
+			open={open}
+			lazyMount
+			unmountOnExit
 			onClose={onClose}
 			header={title}
 			saveLabel={labels.reexpandConfirm}
@@ -75,58 +91,68 @@ export function ManipulationReexpandDialog({
 			saveDisabled={diff === null}
 			onSave={onConfirm}
 		>
-			{diff === null ? (
-				<Text fontSize="sm" color="fg.muted">
-					{labels.reexpandLoading}
-				</Text>
-			) : reexpansionChangesNothing(diff) ? (
-				<Text fontSize="sm" data-testid="reexpand-nothing">
-					{labels.reexpandNothing}
-				</Text>
-			) : (
-				<Stack gap="4" data-testid="manipulation-reexpand-diff">
+			<Stack gap="4" key={session}>
+				{diff === null ? (
+					<Text fontSize="sm" color="fg.muted">
+						{labels.reexpandLoading}
+					</Text>
+				) : reexpansionChangesNothing(diff) ? (
+					<Text fontSize="sm" data-testid="reexpand-nothing">
+						{labels.reexpandNothing}
+					</Text>
+				) : (
+					<Stack gap="4" data-testid="manipulation-reexpand-diff">
+						<DiffSection
+							kind="added"
+							heading={labels.reexpandAdded}
+							items={diff.added.map(nameOf)}
+						/>
+						<DiffSection
+							kind="removed"
+							heading={labels.reexpandRemoved}
+							items={diff.removed.map(nameOf)}
+						/>
+						<DiffSection
+							kind="moved"
+							heading={labels.reexpandMoved}
+							items={diff.moved.map(nameOf)}
+						/>
+						<DiffSection
+							kind="repinned"
+							heading={labels.reexpandRepinned}
+							items={diff.repinned.map((each) =>
+								fillLabel(labels.reexpandRepin, {
+									name: nameOf(each),
+									from: pinLabel(each.from),
+									to: pinLabel(each.to),
+								}),
+							)}
+						/>
+						<DiffSection
+							kind="lost"
+							heading={labels.reexpandLost}
+							items={diff.lost.map((each) =>
+								each.reason === "uncovered"
+									? fillLabel(labels.reexpandLostUncovered, {
+											name: nameOf(each),
+										})
+									: fillLabel(labels.reexpandLostRemoved, {
+											name: nameOf(each),
+											intent: intentLabel(each.intent, labels),
+										}),
+							)}
+						/>
+					</Stack>
+				)}
+				{diff && (
+					// Changes nothing, so shown whether or not anything else does.
 					<DiffSection
-						kind="added"
-						heading={labels.reexpandAdded}
-						items={diff.added.map(nameOf)}
+						kind="unlisted"
+						heading={labels.reexpandUnlisted}
+						items={diff.unlisted.map(nameOf)}
 					/>
-					<DiffSection
-						kind="removed"
-						heading={labels.reexpandRemoved}
-						items={diff.removed.map(nameOf)}
-					/>
-					<DiffSection
-						kind="moved"
-						heading={labels.reexpandMoved}
-						items={diff.moved.map(nameOf)}
-					/>
-					<DiffSection
-						kind="repinned"
-						heading={labels.reexpandRepinned}
-						items={diff.repinned.map((each) =>
-							fillLabel(labels.reexpandRepin, {
-								name: nameOf(each),
-								from: pinLabel(each.from),
-								to: pinLabel(each.to),
-							}),
-						)}
-					/>
-					<DiffSection
-						kind="lost"
-						heading={labels.reexpandLost}
-						items={diff.lost.map((each) =>
-							each.reason === "uncovered"
-								? fillLabel(labels.reexpandLostUncovered, {
-										name: nameOf(each),
-									})
-								: fillLabel(labels.reexpandLostRemoved, {
-										name: nameOf(each),
-										intent: intentLabel(each.intent, labels),
-									}),
-						)}
-					/>
-				</Stack>
-			)}
+				)}
+			</Stack>
 		</Modal>
 	);
 }

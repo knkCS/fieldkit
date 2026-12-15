@@ -378,6 +378,9 @@ describe("reexpandManipulationTree", () => {
 		const before = [law([t("a"), foreign])];
 		const { value, diff } = run(before, toc([c("a")]));
 		expect(value[0].children).toEqual([t("a"), foreign]);
+		// Kept, and shown: the Author sees its Content is not listed.
+		expect(diff.unlisted).toEqual([{ _id: "n-o1", id: "o1" }]);
+		expect(reexpansionChangesNothing(diff)).toBe(true);
 		expect(diff.removed).toEqual([]);
 	});
 
@@ -508,6 +511,7 @@ describe("reexpandManipulationTree", () => {
 			moved: [],
 			repinned: [],
 			lost: [],
+			unlisted: [],
 		});
 	});
 

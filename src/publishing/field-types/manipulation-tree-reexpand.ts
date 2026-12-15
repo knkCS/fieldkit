@@ -36,8 +36,25 @@ export interface ReexpansionRepin extends ReexpansionNodeRef {
  * reaches it (`uncovered`), because the new table of contents put something
  * visible between. */
 export interface ReexpansionLoss extends ReexpansionNodeRef {
-	intent: ManipulationIntent;
+	/** Never `include`: an `include` is no Intent an Author set, so the
+	 * dialog always has a label for it. */
+	intent: AuthoredIntent;
 	reason: "removed" | "uncovered";
+}
+
+/** An Intent an Author sets on a node: any but the `include` it arrives
+ * with. */
+export type AuthoredIntent = Exclude<ManipulationIntent, "include">;
+
+/** The loss of a node's Intent, or null for an `include`, which loses
+ * nothing an Author set. */
+function lossOf(
+	node: ManipulationNode,
+	reason: ReexpansionLoss["reason"],
+): ReexpansionLoss | null {
+	const intent = node.intent;
+	if (intent === "include") return null;
+	return { _id: node._id, id: node.id, intent, reason };
 }
 
 /** What a re-expansion changes, as the Author confirms it. */
@@ -54,6 +71,11 @@ export interface ReexpansionDiff {
 	repinned: ReexpansionRepin[];
 	/** Intents an Author set that lose their target. */
 	lost: ReexpansionLoss[];
+	/** Nodes moved here by hand whose Content the new table of contents
+	 * does not list: kept where they are, since the value does not say
+	 * whether one is this law's, dropped, or another law's, moved in. Shown
+	 * so the Author can tell; changes nothing. */
+	unlisted: ReexpansionNodeRef[];
 }
 
 export interface ReexpansionResult {
@@ -61,7 +83,7 @@ export interface ReexpansionResult {
 	diff: ReexpansionDiff;
 }
 
-/** Whether a diff changes nothing at all. */
+/** Whether a diff changes nothing at all (`unlisted` changes nothing). */
 export function reexpansionChangesNothing(diff: ReexpansionDiff): boolean {
 	return (
 		diff.added.length === 0 &&
@@ -82,6 +104,7 @@ export function mergeReexpansionDiffs(
 		moved: diffs.flatMap((d) => d.moved),
 		repinned: diffs.flatMap((d) => d.repinned),
 		lost: diffs.flatMap((d) => d.lost),
+		unlisted: diffs.flatMap((d) => d.unlisted),
 	};
 }
 
@@ -324,6 +347,7 @@ export function reexpandManipulationTree(
 		moved: [],
 		repinned: [],
 		lost: [],
+		unlisted: [],
 	};
 	const byId = new Map<string, Node>();
 	// Where each matched node, not moved by an Author, lands: for "moved by
@@ -449,13 +473,12 @@ export function reexpandManipulationTree(
 		if (entry.kind !== "toc" || tocOf.has(entry)) continue;
 		gone.add(entry.node._id);
 		diff.removed.push(ref(entry.node));
-		if (entry.node.intent !== "include") {
-			diff.lost.push({
-				...ref(entry.node),
-				intent: entry.node.intent,
-				reason: "removed",
-			});
-		}
+		const loss = lossOf(entry.node, "removed");
+		if (loss) diff.lost.push(loss);
+	}
+
+	for (const entry of entries) {
+		if (entry.kind === "foreign") diff.unlisted.push(ref(entry.node));
 	}
 
 	// A vanished replacement leaves the nodes it covered plainly left out:
@@ -471,13 +494,8 @@ export function reexpandManipulationTree(
 	if (orphaned.size > 0) {
 		const visit = (list: readonly Node[]) => {
 			for (const node of list) {
-				if (orphaned.has(node._id)) {
-					diff.lost.push({
-						...ref(node),
-						intent: node.intent,
-						reason: "uncovered",
-					});
-				}
+				const loss = orphaned.has(node._id) && lossOf(node, "uncovered");
+				if (loss) diff.lost.push(loss);
 				visit(node.children ?? []);
 			}
 		};
@@ -645,13 +663,8 @@ function repairCovers(
 		for (const id of kept) covered.add(id);
 		for (const id of cut) {
 			const lost = order[at.get(id) ?? -1]?.node;
-			if (lost) {
-				diff.lost.push({
-					...ref(lost),
-					intent: lost.intent,
-					reason: "uncovered",
-				});
-			}
+			const loss = lost && lossOf(lost, "uncovered");
+			if (loss) diff.lost.push(loss);
 		}
 		if (kept.length > 0) node.covers = kept;
 		else delete node.covers;
