@@ -1290,15 +1290,22 @@ describe("ManipulationTreeField annotating", { timeout: 30_000 }, () => {
 		user: ReturnType<typeof userEvent.setup>,
 		name: string,
 	) {
-		await user.click(
-			within(rowOf(name)).getByRole("button", { name: `Actions for ${name}` }),
-		);
-		const items = await screen.findAllByRole("menuitem");
+		const trigger = within(rowOf(name)).getByRole("button", {
+			name: `Actions for ${name}`,
+		});
+		await user.click(trigger);
+		// Only this row's menu: a menu closed before keeps its items in the
+		// DOM, and the whole screen's menuitems would read another row's
+		// (a race CI met).
+		const content = await waitFor(() => {
+			const id = trigger.getAttribute("aria-controls");
+			const found = id ? document.getElementById(id) : null;
+			if (!found) throw new Error(`No menu for ${name}`);
+			return found;
+		});
+		const items = await within(content).findAllByRole("menuitem");
 		const labels = items.map((item) => item.textContent);
 		await user.keyboard("{Escape}");
-		// Wait for the menu to be gone: one still closing would answer the
-		// next row's findAllByRole with its own items (a race CI met).
-		await waitFor(() => expect(screen.queryAllByRole("menuitem")).toEqual([]));
 		return labels;
 	}
 
