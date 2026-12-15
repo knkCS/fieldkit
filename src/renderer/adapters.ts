@@ -147,6 +147,24 @@ export interface ReplacementPreviewRequest {
 	covers: PinnedContent[];
 }
 
+/** A Content at the Pin a node holds — what the reference Adapter's
+ * `outdatedPins` is asked about. Never a Gap: a node without a Pin has
+ * nothing to be outdated. */
+export interface ContentPin {
+	/** The Content's id. */
+	id: string;
+	/** The Pin the tree holds for it. */
+	pin: string;
+}
+
+/** One {@link ContentPin} the host finds outdated, and the newer Pin it
+ * proposes in its place. */
+export interface OutdatedPin extends ContentPin {
+	/** The Pin raising it writes — the host's choice, read by fieldkit as an
+	 * id like any other Pin. */
+	proposed: string;
+}
+
 export interface MediaItem {
 	id: string;
 	filename: string;
@@ -451,6 +469,30 @@ export interface FieldKitAdapters {
 		previewReplacement?: (
 			request: ReplacementPreviewRequest,
 		) => Promise<string>;
+		/**
+		 * Which of the Pins it is handed are outdated, each with the newer Pin
+		 * the host proposes — what "outdated" means is the host's (contenthub:
+		 * `ListOutdatedPins`, contenthub ADR 0009), and fieldkit filters
+		 * nothing by validity.
+		 *
+		 * Asked by the Manipulation Tree (`@knkcs/fieldkit/publishing`,
+		 * ADR-0033) with every distinct Content and Pin its nodes hold — a Gap
+		 * has no Pin and is never asked about — in batches of fieldkit's size
+		 * (the one names are fetched in, provisional), and again for the pairs
+		 * that are new once the tree changes;
+		 * a pair it answered is not asked twice. Each node holding a pair named
+		 * in the answer shows a "newer release" mark, and the editor's toolbar
+		 * counts them and offers "raise all", which writes each proposed Pin
+		 * into the form value as an unsaved change. A pair left out of the
+		 * answer is current; one the answer names but was not asked about is
+		 * ignored.
+		 *
+		 * **Optional** (ADR-0009). Without it no node is marked and no toolbar
+		 * action appears — a configuration, not reported through `onError`. A
+		 * call that rejects is reported, and the nodes it asked about read as
+		 * current.
+		 */
+		outdatedPins?: (targets: ContentPin[]) => Promise<OutdatedPin[]>;
 	};
 	media?: {
 		/**

@@ -1677,3 +1677,100 @@ describe("ManipulationTreeField re-expanding", { timeout: 30_000 }, () => {
 		).toBeNull();
 	});
 });
+
+describe("ManipulationTreeField outdated Pins", { timeout: 30_000 }, () => {
+	/** A fake `outdatedPins`: Dogs of the world and Ada Lovelace have a
+	 * newer Release, every other Pin it is handed is current. */
+	function outdatedAdapter(asked: unknown[][]): ReferenceAdapter {
+		const newer: Record<string, string> = {
+			"article-2-r1": "article-2-r2",
+			"author-1-r2": "author-1-r3",
+		};
+		return {
+			...createFakeReferenceAdapter(),
+			outdatedPins: async (targets) => {
+				asked.push(targets);
+				return targets.flatMap((target) =>
+					newer[target.pin] ? [{ ...target, proposed: newer[target.pin] }] : [],
+				);
+			},
+		};
+	}
+
+	function marked(): string[] {
+		return rows()
+			.filter((row) => row.querySelector('[data-mark="outdated"]'))
+			.map(
+				(row) =>
+					within(row).getByTestId("reference-row-name").textContent ?? "",
+			);
+	}
+
+	it("marks the nodes the Adapter names, and shows their count", async () => {
+		const asked: unknown[][] = [];
+		renderTree(law(), { adapter: outdatedAdapter(asked) });
+		await screen.findByText("Dogs of the world");
+		await waitFor(() =>
+			expect(marked()).toEqual(["Dogs of the world", "Ada Lovelace"]),
+		);
+		expect(within(rowOf("Dogs of the world")).getByText("Newer release"));
+		expect(screen.getByText("2 with a newer release")).toBeTruthy();
+		// Every Pin the tree holds, once; a Gap has none to be outdated.
+		expect(asked.flat()).toEqual(
+			expect.arrayContaining([
+				{ id: "article-1", pin: "article-1-r2" },
+				{ id: "article-2", pin: "article-2-r1" },
+				{ id: "author-1", pin: "author-1-r2" },
+			]),
+		);
+		expect(asked.flat()).toHaveLength(3);
+	});
+
+	it("raises every named Pin in the form value, and the marks go", async () => {
+		const user = userEvent.setup();
+		renderTree(law(), { adapter: outdatedAdapter([]) });
+		const raise = await screen.findByRole("button", { name: "Raise all" });
+		await user.click(raise);
+		await waitFor(() => expect(stored()[1].pin).toBe("author-1-r3"));
+		const value = stored();
+		expect(value[0].pin).toBe("article-1-r2");
+		expect(value[0].children?.[0]).toEqual({
+			...law()[0].children?.[0],
+			pin: "article-2-r2",
+		});
+		expect(value[0].children?.[1]).toEqual(law()[0].children?.[1]);
+		await waitFor(() => expect(marked()).toEqual([]));
+		expect(screen.queryByRole("button", { name: "Raise all" })).toBeNull();
+		expect(
+			validateValue([treeField()], { [ACCESSOR]: value }, plugins),
+		).toEqual([]);
+	});
+
+	it("shows neither marks nor the action without outdatedPins", async () => {
+		renderTree(law());
+		await screen.findByText("Dogs of the world");
+		expect(document.querySelector('[data-mark="outdated"]')).toBeNull();
+		expect(screen.queryByRole("button", { name: "Raise all" })).toBeNull();
+		expect(screen.queryByText(/with a newer release/)).toBeNull();
+	});
+
+	it("marks them and counts them in read mode, with no action", async () => {
+		renderTree(law(), { adapter: outdatedAdapter([]), mode: "read" });
+		await screen.findByText("Dogs of the world");
+		await waitFor(() =>
+			expect(marked()).toEqual(["Dogs of the world", "Ada Lovelace"]),
+		);
+		expect(screen.getByText("2 with a newer release")).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "Raise all" })).toBeNull();
+	});
+
+	it("asks in batches, never a whole large Title in one call", async () => {
+		const asked: unknown[][] = [];
+		const value = Array.from({ length: 250 }, (_, index) =>
+			node(`content-${index}`, { _id: `n-${index}`, pin: `r-${index}` }),
+		);
+		renderTree(value, { adapter: outdatedAdapter(asked) });
+		await waitFor(() => expect(asked.flat()).toHaveLength(250));
+		expect(asked.map((batch) => batch.length)).toEqual([100, 100, 50]);
+	});
+});

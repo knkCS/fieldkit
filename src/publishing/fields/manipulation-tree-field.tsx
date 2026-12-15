@@ -3,7 +3,7 @@ import { Box, Flex, Text } from "@chakra-ui/react";
 import { Button } from "@knkcs/anker/atoms";
 import { Modal } from "@knkcs/anker/components";
 import { FormField } from "@knkcs/anker/forms";
-import { Plus, RefreshCw } from "lucide-react";
+import { CircleArrowUp, Plus, RefreshCw } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
 import type { ReferenceItem, TocNode } from "../../renderer/adapters";
@@ -68,6 +68,7 @@ import {
 	hasAuthoredIntentsBelow,
 	isDeletable,
 	isMoved,
+	isOutdatedPin,
 	leaveOutOptions,
 	losesValues,
 	manipulationDropBounds,
@@ -85,12 +86,15 @@ import {
 	withoutMovedAt,
 	withoutReplacement,
 	withPinAt,
+	withPinsRaised,
 	withReplacement,
 } from "./manipulation-tree-model";
+import { useOutdatedPins } from "./manipulation-tree-outdated";
 import { ManipulationReexpandDialog } from "./manipulation-tree-reexpand-dialog";
 import { ManipulationReplaceDrawer } from "./manipulation-tree-replace-drawer";
 import {
 	AsPrintedSwitch,
+	ManipulationOutdatedCount,
 	ManipulationPin,
 	type ManipulationRowAction,
 	ManipulationRowContent,
@@ -214,6 +218,11 @@ function leaveOutLabel(
  *   {@link reexpandAll} (one {@link reexpandManipulationTree} per root)
  *   makes the tree and its diff, which a
  *   dialog shows; confirming writes the tree, cancelling nothing.
+ * - **Outdated Pins** (#492): where the Adapter offers `outdatedPins`, each
+ *   node whose Content and Pin it names shows a "newer release" mark, and
+ *   the toolbar counts them and offers "raise all", writing each proposed
+ *   Pin into the form value ({@link withPinsRaised}) — an unsaved change,
+ *   saved with the form like any other.
  */
 export function ManipulationTreeField({
 	field,
@@ -268,6 +277,11 @@ export function ManipulationTreeField({
 		printed,
 	);
 	const covered = useMemo(() => coveredNodeIds(entries), [entries]);
+	const outdated = useOutdatedPins(rows, accessor);
+	const outdatedCount = useMemo(
+		() => rows.filter((row) => isOutdatedPin(outdated, row.reference)).length,
+		[rows, outdated],
+	);
 	const {
 		names,
 		blueprints: targetBlueprints,
@@ -693,6 +707,24 @@ export function ManipulationTreeField({
 										{labels.reexpandAll}
 									</Button>
 								)}
+								<ManipulationOutdatedCount
+									count={outdatedCount}
+									labels={labels}
+								/>
+								{editable && outdated && outdatedCount > 0 && (
+									<Button
+										size="xs"
+										variant="outline"
+										onClick={() =>
+											formField.onChange(
+												withPinsRaised(getValues(accessor), outdated),
+											)
+										}
+									>
+										<CircleArrowUp size={12} />
+										{labels.raiseAll}
+									</Button>
+								)}
 								{editable && selection.length > 0 && (
 									<>
 										<Button
@@ -779,7 +811,10 @@ export function ManipulationTreeField({
 									return (
 										<ManipulationRowContent
 											name={context.defaultContent}
-											marks={manipulationMarks(row.reference, labels, state)}
+											marks={manipulationMarks(row.reference, labels, {
+												...state,
+												outdated: isOutdatedPin(outdated, row.reference),
+											})}
 											dimmed={state?.dimmed}
 											annotation={annotationText(
 												row.reference,

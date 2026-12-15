@@ -6,7 +6,7 @@
  * draw what these answer, so the two cannot disagree, and the rules are
  * tested as data.
  */
-import type { TocNode } from "../../renderer/adapters";
+import type { ContentPin, TocNode } from "../../renderer/adapters";
 import type { DepthBounds } from "../../schema/reference-tree";
 import { mintId } from "../../schema/row-ids";
 import { canonicalValue, isPlainObject } from "../../schema/unset";
@@ -140,20 +140,31 @@ export function hasAuthoredIntentsBelow(
 /** One mark a row shows. `kind` is stable, for a test and a Consumer's
  * styling (`data-mark`); `label` is what an Author reads. */
 export interface ManipulationMark {
-	kind: "gap" | "exclude" | "replace" | "annotate" | "moved" | "movedUp";
+	kind:
+		| "gap"
+		| "exclude"
+		| "replace"
+		| "annotate"
+		| "moved"
+		| "movedUp"
+		| "outdated";
 	label: string;
 }
 
 /**
  * The marks a node carries, in the order a row shows them: its Intent with
  * its mode (an `include` shows none), `moved`, and a Gap for a node without a
- * Pin. Later slices add theirs here — outdated Pins among them — so the
- * editor and read mode keep showing the same ones.
+ * Pin, or a "newer release" where the host found its Pin outdated
+ * (`outdated`, from the reference Adapter's `outdatedPins`). Later slices add
+ * theirs here, so the editor and read mode keep showing the same ones.
  */
 export function manipulationMarks(
 	node: object,
 	labels: Required<ManipulationTreeLabels>,
-	state?: Pick<ManipulationRowState, "movedUp">,
+	state?: Partial<Pick<ManipulationRowState, "movedUp">> & {
+		/** The host proposes a newer Pin for the node's Content and Pin. */
+		outdated?: boolean;
+	},
 ): ManipulationMark[] {
 	const marks: ManipulationMark[] = [];
 	const intent = nodeKey(node, "intent");
@@ -181,7 +192,86 @@ export function manipulationMarks(
 	if (typeof pin !== "string" || pin === "") {
 		marks.push({ kind: "gap", label: labels.gap });
 	}
+	if (state?.outdated) {
+		marks.push({ kind: "outdated", label: labels.outdated });
+	}
 	return marks;
+}
+
+/**
+ * The key an outdated pair is held by: a Content and the Pin a node holds
+ * for it. JSON rather than a joined string, so no id holding the separator
+ * can make two pairs one.
+ */
+export function outdatedPinKey(id: string, pin: string): string {
+	return JSON.stringify([id, pin]);
+}
+
+/**
+ * Whether the host proposes a newer Pin for the node's Content and Pin —
+ * `outdated` being what the reference Adapter's `outdatedPins` answered, by
+ * {@link outdatedPinKey}, or `null` where the Adapter has no such method.
+ */
+export function isOutdatedPin(
+	outdated: ReadonlyMap<string, string> | null,
+	node: object,
+): boolean {
+	if (!outdated || outdated.size === 0) return false;
+	const { id, pin } = node as { id?: unknown; pin?: unknown };
+	return (
+		typeof id === "string" &&
+		typeof pin === "string" &&
+		outdated.has(outdatedPinKey(id, pin))
+	);
+}
+
+/**
+ * Every distinct Content and Pin the rows hold, in tree order — what the
+ * reference Adapter's `outdatedPins` is asked about. A Content placed twice
+ * at one Pin is asked about once; a Gap has no Pin to be outdated and is
+ * left out.
+ */
+export function pinnedContents(
+	rows: readonly ManipulationRowLike[],
+): ContentPin[] {
+	const seen = new Set<string>();
+	const pins: ContentPin[] = [];
+	for (const row of rows) {
+		const { id, pin } = row.reference as { id?: unknown; pin?: unknown };
+		if (typeof id !== "string" || typeof pin !== "string" || pin === "") {
+			continue;
+		}
+		const key = outdatedPinKey(id, pin);
+		if (seen.has(key)) continue;
+		seen.add(key);
+		pins.push({ id, pin });
+	}
+	return pins;
+}
+
+/**
+ * The stored value with every node whose Content and Pin `proposed` names
+ * (by {@link outdatedPinKey}) given the Pin proposed for it — "raise all".
+ * Only `pin` changes: the node's Intent, mode and values stay, and a
+ * replacement's `with` keeps the Pin it was chosen at.
+ */
+export function withPinsRaised(
+	value: unknown,
+	proposed: ReadonlyMap<string, string>,
+): unknown[] {
+	const entries: unknown[] = Array.isArray(value) ? value : [];
+	return entries.map((entry) => {
+		if (!isPlainObject(entry)) return entry;
+		let next: Record<string, unknown> = entry;
+		if (typeof entry.id === "string" && typeof entry.pin === "string") {
+			const raised = proposed.get(outdatedPinKey(entry.id, entry.pin));
+			if (raised !== undefined) next = { ...next, pin: raised };
+		}
+		if (Array.isArray(entry.children)) {
+			next = { ...next, children: withPinsRaised(entry.children, proposed) };
+		}
+		return next;
+	});
 }
 
 /**

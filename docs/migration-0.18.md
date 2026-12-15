@@ -439,6 +439,16 @@ drawer has no preview step. `ReferenceSearchQuery` gains an optional
 `generatedOnly` (#489), sent `true` when that drawer picks the one Content
 replacing a run of nodes: a host that can tell generated Contents offers only
 those, one that cannot ignores it.
+The `reference` Adapter's optional `outdatedPins(targets)` (#492, ADR-0033):
+asked with each distinct Content and Pin a Manipulation Tree holds
+(`ContentPin`, `{id, pin}`; never a Gap), in batches of fieldkit's size
+(the names' provisional batch size), it
+answers the outdated ones with the newer Pin the host proposes
+(`OutdatedPin`, `{id, pin, proposed}`; contenthub serves it from
+`ListOutdatedPins`). Each node holding a named pair shows a *Newer release*
+mark, and the editor's toolbar counts them and offers *Raise all*, which
+writes the proposed Pins into the form value as an unsaved change. Without it
+no mark and no action appear.
 `SpecForm`'s `labels.fieldTypes` (#486): a field type's own strings, keyed by
 its id (`{ manipulation_tree: { gap: "Lücke" } }`), read by a plugin's
 component with `useFieldTypeLabels` from `/renderer`. `ReferenceTree`'s
@@ -468,6 +478,9 @@ until one is chosen), a mode for one node with children, and — a run — one
 `replace` with `covers` and the others `exclude`/`itemWithChildren`. A
 replacement is edited (its Content swapped, its run extended or shrunk by the
 neighbouring row, also across a parent's end) and undone after a confirmation.
+Since #492 a node whose Pin the Adapter's `outdatedPins` names is marked
+*Newer release*, in the editor and read mode, and the editor's toolbar counts
+them and raises them all to the proposed Pins in the form.
 A Consumer that attached its own `fieldComponent` keeps it; `UnportedField`
 stays exported for the types still without a UI. Strings come through
 `labels.fieldTypes.manipulation_tree` (`DEFAULT_MANIPULATION_TREE_LABELS`).

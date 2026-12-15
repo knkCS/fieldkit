@@ -9,7 +9,7 @@ import { useFieldTypeLabels } from "../../renderer/field-type-labels";
  * `{name}` is the row's Content name, `{label}` a Pin's label, `{count}` a
  * number of nodes, `{spec}` a Reference Spec's name, `{from}` and `{to}` a
  * node's Pin before and after a re-expansion, `{intent}` an Intent's mark.
- * Later slices (outdated, counters) add their strings here, beside the marks
+ * Later slices (counters) add their strings here, beside the marks
  * and actions they belong to.
  */
 export interface ManipulationTreeLabels {
@@ -189,6 +189,13 @@ export interface ManipulationTreeLabels {
 	/** The heading of the nodes moved here by hand whose Content the new
 	 * table of contents does not list: kept where they are. */
 	reexpandUnlisted?: string;
+	/** The mark of a node whose Pin the host finds outdated (the reference
+	 * Adapter's `outdatedPins`). */
+	outdated?: string;
+	/** The toolbar's count of nodes with a newer release; `{count}`. */
+	outdatedCount?: string;
+	/** The toolbar action raising every outdated Pin to the one proposed. */
+	raiseAll?: string;
 	/** The accessible name of a node's Pin control; `{name}`, `{label}`. */
 	pinOf?: string;
 	/** A node's Pin control while it has no Pin; `{name}`. */
@@ -290,6 +297,9 @@ export const DEFAULT_MANIPULATION_TREE_LABELS: Required<ManipulationTreeLabels> 
 		reexpandLostRemoved: "{name}: {intent}",
 		reexpandLostUncovered: "{name}: no longer covered by its replacement",
 		reexpandUnlisted: "Moved here by hand, not in the table of contents (kept)",
+		outdated: "Newer release",
+		outdatedCount: "{count} with a newer release",
+		raiseAll: "Raise all",
 		pinOf: "Release of {name}: {label}",
 		choosePin: "Choose a release for {name}",
 		pinTargetsLoading: "Loading releases…",
