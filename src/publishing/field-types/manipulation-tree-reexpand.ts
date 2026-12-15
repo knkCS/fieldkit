@@ -193,8 +193,9 @@ function ref(node: Node): ReexpansionNodeRef {
  *   another law too — and ends up at the end of its law when its parent is
  *   gone. An **`origin: manual`** node stays under its parent while that
  *   exists, else at the end of its law, with its whole branch: what is below
- *   it is the Content the Author inserted, not this law's table of contents. Either keeps its place after the
- *   nearest sibling before it that is still there.
+ *   it is the Content the Author inserted, not this law's table of
+ *   contents. Either keeps its place after the nearest sibling before it
+ *   that is still there.
  * - A moved node whose Content the new table of contents does not list is
  *   left where it is with its branch: it may be another law's, moved here,
  *   and the value does not say which law a node came from.
@@ -455,6 +456,32 @@ export function reexpandManipulationTree(
 				reason: "removed",
 			});
 		}
+	}
+
+	// A vanished replacement leaves the nodes it covered plainly left out:
+	// still `exclude`s, so the Title prints them no more than before, but
+	// no longer stood in for — listed as losing it, as a cut run's are.
+	const orphaned = new Set<string>();
+	for (const entry of entries) {
+		if (!gone.has(entry.node._id) || entry.node.intent !== "replace") continue;
+		for (const id of entry.node.covers ?? []) {
+			if (!gone.has(id)) orphaned.add(id);
+		}
+	}
+	if (orphaned.size > 0) {
+		const visit = (list: readonly Node[]) => {
+			for (const node of list) {
+				if (orphaned.has(node._id)) {
+					diff.lost.push({
+						...ref(node),
+						intent: node.intent,
+						reason: "uncovered",
+					});
+				}
+				visit(node.children ?? []);
+			}
+		};
+		visit(tree);
 	}
 
 	diff.moved = movedByToc(entries, tocOf, newParent, tree);

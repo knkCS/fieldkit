@@ -248,6 +248,22 @@ describe("reexpandManipulationTree", () => {
 		valid(value);
 	});
 
+	it("reports the nodes a vanished replacement covered as uncovered", () => {
+		const before = [
+			law([
+				t("a", { intent: "replace", with: { id: "na" }, covers: ["n-b"] }),
+				t("b", { intent: "exclude", mode: "itemWithChildren" }),
+			]),
+		];
+		const { value, diff } = run(before, toc([c("b")]));
+		expect(value[0].children).toEqual([before[0].children?.[1]]);
+		expect(diff.lost).toEqual([
+			{ _id: "n-a", id: "a", intent: "replace", reason: "removed" },
+			{ _id: "n-b", id: "b", intent: "exclude", reason: "uncovered" },
+		]);
+		valid(value);
+	});
+
 	it("cuts a run a new visible node interrupts, reporting the rest uncovered", () => {
 		const before = [
 			law([
