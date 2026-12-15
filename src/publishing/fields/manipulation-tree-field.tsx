@@ -944,17 +944,24 @@ export function ManipulationTreeField({
 								onClose={closeReexpand}
 								onConfirm={() => {
 									const ready = reexpanding.ready;
-									closeReexpand();
 									if (!ready) return;
-									// The tree shown is applied as shown; should the value
-									// have moved on meanwhile, the same tables of contents
-									// are applied to it instead.
 									const current = getValues(accessor);
-									formField.onChange(
-										current === ready.basis
-											? ready.value
-											: reexpandAll(current, ready.tocs).value,
-									);
+									if (current !== ready.basis) {
+										// The value moved on while the dialog was open: the
+										// Author confirms what applies (ADR-0033), so the
+										// dialog shows the difference against it first.
+										setReexpanding({
+											...reexpanding,
+											ready: {
+												tocs: ready.tocs,
+												basis: current,
+												...reexpandAll(current, ready.tocs),
+											},
+										});
+										return;
+									}
+									closeReexpand();
+									formField.onChange(ready.value);
 									setSelected(new Set());
 								}}
 							/>

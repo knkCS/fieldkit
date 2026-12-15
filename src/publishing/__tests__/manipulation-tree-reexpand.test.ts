@@ -15,6 +15,7 @@ import {
 	reexpandManipulationTree,
 	reexpansionChangesNothing,
 } from "../field-types/manipulation-tree-reexpand";
+import { asPrinted } from "../fields/manipulation-tree-model";
 
 type N = ManipulationNode;
 
@@ -412,6 +413,15 @@ describe("reexpandManipulationTree", () => {
 			pin: "a2-r1",
 		});
 		expect(find(value, "n-a")).toMatchObject({ intent: "exclude", mode });
+		// Below its parent, so the parent's mode leaves it out: the Title's
+		// asPrinted view drops it with the rest of the parent's children.
+		expect(find(value, "n-a")?.children?.map((n) => n._id)).toEqual([
+			"n-a1",
+			"new-1",
+		]);
+		expect(shape(asPrinted(value) as N[])).toEqual(
+			mode === "childrenOnly" ? ["law", "  a"] : ["law"],
+		);
 		valid(value);
 	});
 

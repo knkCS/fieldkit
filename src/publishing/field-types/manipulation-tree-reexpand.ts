@@ -7,6 +7,12 @@
  *
  * Internal to the package: the editor is its one caller, and a Go counterpart
  * waits until a server workflow re-expands.
+ *
+ * ADR-0033 places the function "in `/schema`": it is a schema-layer
+ * function (no React, no renderer), but it lives beside the
+ * `manipulation_tree` plugin in the publishing package's own field-types
+ * rather than in `src/schema/`, because the type is opt-in (ADR-0002,
+ * amended) and the core `/schema` entry knows nothing of it.
  */
 import type { TocNode } from "../../renderer/adapters";
 import { mintId } from "../../schema/row-ids";
