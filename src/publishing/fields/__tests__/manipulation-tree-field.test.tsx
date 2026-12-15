@@ -120,6 +120,62 @@ function rowOf(name: string): HTMLElement {
 	return row;
 }
 
+/**
+ * Opens a row's action menu and answers that menu's content: its own items
+ * only. A menu closed before keeps its items in the DOM, so a screen-wide
+ * menuitem query can find — and click — the closed menu's twin instead of
+ * this one's (a race CI met in the annotating tests).
+ */
+async function openRowMenu(
+	user: ReturnType<typeof userEvent.setup>,
+	name: string,
+): Promise<HTMLElement> {
+	const trigger = within(rowOf(name)).getByRole("button", {
+		name: `Actions for ${name}`,
+	});
+	// A click while the menu before is still closing can be swallowed:
+	// open only from closed, and answer only once open.
+	await waitFor(() =>
+		expect(trigger.getAttribute("aria-expanded")).not.toBe("true"),
+	);
+	await user.click(trigger);
+	return waitFor(() => {
+		expect(trigger.getAttribute("aria-expanded")).toBe("true");
+		const id = trigger.getAttribute("aria-controls");
+		const found = id ? document.getElementById(id) : null;
+		if (!found) throw new Error(`No menu for ${name}`);
+		return found;
+	});
+}
+
+/** A row's menu items, read and the menu closed again. */
+async function menuOf(user: ReturnType<typeof userEvent.setup>, name: string) {
+	const content = await openRowMenu(user, name);
+	const items = await within(content).findAllByRole("menuitem");
+	const labels = items.map((item) => item.textContent);
+	// Closed by its trigger, not by Escape: Escape reaches the menu only
+	// while focus is inside it, which jsdom does not always give it, and
+	// a menu left open swallows the next row's click.
+	const trigger = within(rowOf(name)).getByRole("button", {
+		name: `Actions for ${name}`,
+	});
+	await user.click(trigger);
+	await waitFor(() =>
+		expect(trigger.getAttribute("aria-expanded")).not.toBe("true"),
+	);
+	return labels;
+}
+
+/** Chooses one of a row's actions, from that row's own menu. */
+async function chooseRowAction(
+	user: ReturnType<typeof userEvent.setup>,
+	name: string,
+	action: string,
+) {
+	const menu = await openRowMenu(user, name);
+	await user.click(await within(menu).findByRole("menuitem", { name: action }));
+}
+
 function node(
 	id: string,
 	extra: Partial<ManipulationNode> = {},
@@ -352,32 +408,14 @@ describe("ManipulationTreeField", { timeout: 20_000 }, () => {
 		renderTree(law());
 		await screen.findByText("Cats of the world");
 		// A toc node is left out, never deleted.
-		await user.click(
-			within(rowOf("Dogs of the world")).getByRole("button", {
-				name: "Actions for Dogs of the world",
-			}),
-		);
-		await screen.findByRole("menuitem", { name: "Leave out" });
-		expect(screen.queryByRole("menuitem", { name: "Delete" })).toBeNull();
-		await user.keyboard("{Escape}");
-		await waitFor(() =>
-			expect(screen.queryByRole("menuitem", { name: "Leave out" })).toBeNull(),
-		);
-		await user.click(
-			within(rowOf("Catalogues explained")).getByRole("button", {
-				name: "Actions for Catalogues explained",
-			}),
-		);
-		await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
+		const tocMenu = await menuOf(user, "Dogs of the world");
+		expect(tocMenu).toContain("Leave out");
+		expect(tocMenu).not.toContain("Delete");
+		await chooseRowAction(user, "Catalogues explained", "Delete");
 		await waitFor(() => expect(stored()[0].children).toHaveLength(1));
 		expect(stored()[0].children?.[0].id).toBe("article-2");
 
-		await user.click(
-			within(rowOf("Ada Lovelace")).getByRole("button", {
-				name: "Actions for Ada Lovelace",
-			}),
-		);
-		await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
+		await chooseRowAction(user, "Ada Lovelace", "Delete");
 		await waitFor(() => expect(stored()).toHaveLength(1));
 		expect(stored()[0].id).toBe("article-1");
 	});
@@ -759,10 +797,10 @@ describe("ManipulationTreeField leaving out", { timeout: 20_000 }, () => {
 		name: string,
 		action: string,
 	) {
+		const menu = await openRowMenu(user, name);
 		await user.click(
-			within(rowOf(name)).getByRole("button", { name: `Actions for ${name}` }),
+			await within(menu).findByRole("menuitem", { name: action }),
 		);
-		await user.click(await screen.findByRole("menuitem", { name: action }));
 	}
 
 	/** Ticks a selection box by fireEvent, not user-event: user-event's
@@ -807,23 +845,12 @@ describe("ManipulationTreeField leaving out", { timeout: 20_000 }, () => {
 		const user = userEvent.setup();
 		renderTree(sections());
 		await screen.findByText("Grace Hopper");
-		await user.click(
-			within(rowOf("Grace Hopper")).getByRole("button", {
-				name: "Actions for Grace Hopper",
-			}),
-		);
-		await screen.findByRole("menuitem", { name: "Leave out" });
-		expect(
-			screen.queryByRole("menuitem", { name: "Leave out this node only" }),
-		).toBeNull();
-		await user.keyboard("{Escape}");
-		await user.click(
-			within(rowOf("Cats of the world")).getByRole("button", {
-				name: "Actions for Cats of the world",
-			}),
-		);
-		await screen.findByRole("menuitem", { name: "Delete" });
-		expect(screen.queryByRole("menuitem", { name: /Leave out/ })).toBeNull();
+		const leaf = await menuOf(user, "Grace Hopper");
+		expect(leaf).toContain("Leave out");
+		expect(leaf).not.toContain("Leave out this node only");
+		const root = await menuOf(user, "Cats of the world");
+		expect(root).toContain("Delete");
+		expect(root.filter((label) => label?.startsWith("Leave out"))).toEqual([]);
 	});
 
 	it("greys a left-out node and its branch, with its mode", async () => {
@@ -993,10 +1020,10 @@ describe("ManipulationTreeField replacing", { timeout: 30_000 }, () => {
 		name: string,
 		action: string,
 	) {
+		const menu = await openRowMenu(user, name);
 		await user.click(
-			within(rowOf(name)).getByRole("button", { name: `Actions for ${name}` }),
+			await within(menu).findByRole("menuitem", { name: action }),
 		);
-		await user.click(await screen.findByRole("menuitem", { name: action }));
 	}
 
 	async function chooseContent(
@@ -1280,33 +1307,10 @@ describe("ManipulationTreeField annotating", { timeout: 30_000 }, () => {
 		name: string,
 		action: string,
 	) {
+		const menu = await openRowMenu(user, name);
 		await user.click(
-			within(rowOf(name)).getByRole("button", { name: `Actions for ${name}` }),
+			await within(menu).findByRole("menuitem", { name: action }),
 		);
-		await user.click(await screen.findByRole("menuitem", { name: action }));
-	}
-
-	async function menuOf(
-		user: ReturnType<typeof userEvent.setup>,
-		name: string,
-	) {
-		const trigger = within(rowOf(name)).getByRole("button", {
-			name: `Actions for ${name}`,
-		});
-		await user.click(trigger);
-		// Only this row's menu: a menu closed before keeps its items in the
-		// DOM, and the whole screen's menuitems would read another row's
-		// (a race CI met).
-		const content = await waitFor(() => {
-			const id = trigger.getAttribute("aria-controls");
-			const found = id ? document.getElementById(id) : null;
-			if (!found) throw new Error(`No menu for ${name}`);
-			return found;
-		});
-		const items = await within(content).findAllByRole("menuitem");
-		const labels = items.map((item) => item.textContent);
-		await user.keyboard("{Escape}");
-		return labels;
 	}
 
 	it("edits a top-level node's Reference Spec values into its values", async () => {
