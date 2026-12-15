@@ -1296,6 +1296,9 @@ describe("ManipulationTreeField annotating", { timeout: 30_000 }, () => {
 		const items = await screen.findAllByRole("menuitem");
 		const labels = items.map((item) => item.textContent);
 		await user.keyboard("{Escape}");
+		// Wait for the menu to be gone: one still closing would answer the
+		// next row's findAllByRole with its own items (a race CI met).
+		await waitFor(() => expect(screen.queryAllByRole("menuitem")).toEqual([]));
 		return labels;
 	}
 

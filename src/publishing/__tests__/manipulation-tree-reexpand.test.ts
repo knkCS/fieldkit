@@ -364,6 +364,40 @@ describe("reexpandManipulationTree", () => {
 		expect(diff.removed).toEqual([]);
 	});
 
+	it("keeps a manual node's own branch: the Content it names, expanded", () => {
+		// An inserted Content arrives with its own table of contents
+		// (addedNode): origin manual on it, toc below it — not this law's.
+		const inserted = t("other", { origin: "manual" }, [
+			t("o1", { intent: "exclude", mode: "itemWithChildren" }),
+			t("o2"),
+		]);
+		const before = [law([t("p1"), inserted])];
+		const { value, diff } = run(before, toc([c("p1")]));
+		expect(value[0].children).toEqual([t("p1"), inserted]);
+		expect(reexpansionChangesNothing(diff)).toBe(true);
+		valid(value);
+	});
+
+	it("claims a moved node of this law inside a manual node's branch", () => {
+		const before = [
+			law([
+				t("p1"),
+				t("other", { origin: "manual" }, [t("o1"), t("p2", { moved: true })]),
+			]),
+		];
+		const { value, diff } = run(before, toc([c("p1"), c("p2", [], "p2-r2")]));
+		expect(shape(value)).toEqual([
+			"law",
+			"  p1",
+			"  other",
+			"    o1",
+			"    p2",
+		]);
+		expect(find(value, "n-p2")).toMatchObject({ moved: true, pin: "p2-r2" });
+		expect(diff.added).toEqual([]);
+		expect(diff.removed).toEqual([]);
+	});
+
 	it("keeps a manual node under its parent while it exists, after the sibling before it", () => {
 		const before = [
 			law([t("a", {}, [t("a1"), t("m", { origin: "manual", pin: "m-r1" })])]),

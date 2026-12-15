@@ -97,7 +97,7 @@ interface OldEntry {
 	/**
 	 * - `toc`: matched against the new table of contents by Content id and
 	 *   occurrence;
-	 * - `manual`: placed by hand, kept under its parent;
+	 * - `manual`: placed by hand, kept under its parent with its branch;
 	 * - `foreign`: a node an Author moved here whose Content the new table of
 	 *   contents does not list — another law's, most likely — kept with its
 	 *   branch as it is.
@@ -162,7 +162,8 @@ function ref(node: Node): ReexpansionNodeRef {
  *   A **moved** one (`moved: true`) keeps its parent and position — under
  *   another law too — and ends up at the end of its law when its parent is
  *   gone. An **`origin: manual`** node stays under its parent while that
- *   exists, else at the end of its law. Either keeps its place after the
+ *   exists, else at the end of its law, with its whole branch: what is below
+ *   it is the Content the Author inserted, not this law's table of contents. Either keeps its place after the
  *   nearest sibling before it that is still there.
  * - A moved node whose Content the new table of contents does not list is
  *   left where it is with its branch: it may be another law's, moved here,
@@ -203,12 +204,17 @@ export function reexpandManipulationTree(
 		const before: string[] = [];
 		for (const node of childrenOf(parent)) {
 			const moved = isMoved(node);
-			if (moved && isTocNode(node) && !listed.has(node.id)) {
+			const foreign = moved && isTocNode(node) && !listed.has(node.id);
+			if (foreign || !isTocNode(node)) {
+				// A manual node's branch is not this law's table of contents:
+				// it is the Content the Author inserted, with its own expanded
+				// children (`addedNode`), kept as it is — but for a moved node
+				// of this law inside it, which is claimed as anywhere outside.
 				entries.push({
 					node,
 					parentId: parent._id,
 					before: [...before],
-					kind: "foreign",
+					kind: foreign ? "foreign" : "manual",
 					moved,
 					claimed: false,
 				});
@@ -218,7 +224,7 @@ export function reexpandManipulationTree(
 					node,
 					parentId: parent._id,
 					before: [...before],
-					kind: isTocNode(node) ? "toc" : "manual",
+					kind: "toc",
 					moved,
 					claimed: false,
 				});
@@ -336,11 +342,7 @@ export function reexpandManipulationTree(
 	// manual ones, and moved nodes of other laws — built now, placed below.
 	const keptOut = new Map<OldEntry, Node>();
 	for (const entry of entries) {
-		if (entry.kind === "manual") {
-			const node = retained(entry.node, entry.node.pin);
-			byId.set(node._id, node);
-			keptOut.set(entry, node);
-		} else if (entry.kind === "toc" && entry.moved) {
+		if (entry.kind === "toc" && entry.moved) {
 			const each = tocOf.get(entry);
 			if (!each) continue; // vanished: one too many of its Content
 			const node = retained(entry.node, pinOf(each));
@@ -376,7 +378,7 @@ export function reexpandManipulationTree(
 		top === root ? nextRoot : (outside(top) as Node),
 	);
 	for (const entry of entries) {
-		if (entry.kind === "foreign") {
+		if (entry.kind === "foreign" || entry.kind === "manual") {
 			const node = outside(entry.node);
 			if (node) keptOut.set(entry, node);
 		}
