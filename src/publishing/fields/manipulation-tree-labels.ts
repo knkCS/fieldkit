@@ -6,9 +6,10 @@ import { useFieldTypeLabels } from "../../renderer/field-type-labels";
  * Consumer supplies its own — German, say — through SpecForm's labels:
  * `labels={{ fieldTypes: { manipulation_tree: { gap: "Lücke" } } }}`.
  *
- * `{name}` is the row's Content name, `{label}` a Pin's label. Later slices
- * (leave out, replace, annotate, re-expand, outdated, counters) add their
- * strings here, beside the marks and actions they belong to.
+ * `{name}` is the row's Content name, `{label}` a Pin's label, `{count}` a
+ * number of nodes. Later slices (replace, annotate, re-expand, outdated,
+ * counters) add their strings here, beside the marks and actions they belong
+ * to.
  */
 export interface ManipulationTreeLabels {
 	/** The Add control, which opens the picker and appends a top-level node. */
@@ -33,12 +34,37 @@ export interface ManipulationTreeLabels {
 	modeChildrenOnly?: string;
 	/** The mark of a `toc` node moved by hand. */
 	moved?: string;
+	/** The mark of a child of an `itemOnly` `exclude`: printed in its
+	 * parent's place. */
+	movedUp?: string;
 	/** The accessible name of a row's action menu; `{name}`. */
 	rowActions?: string;
 	/** The row action taking `moved` off a moved node. */
 	backToOriginalPlace?: string;
 	/** The row action deleting a top-level or `manual` node. */
 	delete?: string;
+	/** The row action leaving a node out with its branch (`itemWithChildren`). */
+	leaveOut?: string;
+	/** The row action leaving out the node alone (`itemOnly`). */
+	leaveOutItemOnly?: string;
+	/** The row action leaving out the node's children (`childrenOnly`). */
+	leaveOutChildrenOnly?: string;
+	/** The row action bringing a left-out node back as an `include`. */
+	bringBack?: string;
+	/** The accessible name of a row's selection box; `{name}`. */
+	selectNode?: string;
+	/** The action leaving out every selected node; `{count}`. */
+	leaveOutSelected?: string;
+	/** The action emptying the selection. */
+	clearSelection?: string;
+	/** The leave-out confirmation's title; `{name}` (several joined). */
+	leaveOutConfirmTitle?: string;
+	/** Why leaving out asks; `{name}`. */
+	leaveOutConfirmMessage?: string;
+	/** The leave-out confirmation's confirming button. */
+	leaveOutConfirm?: string;
+	/** The switch showing the tree as the Title prints it. */
+	asPrinted?: string;
 	/** The delete confirmation's title; `{name}`. */
 	deleteConfirmTitle?: string;
 	/** Why the delete asks; `{name}`. */
@@ -70,9 +96,22 @@ export const DEFAULT_MANIPULATION_TREE_LABELS: Required<ManipulationTreeLabels> 
 		modeItemOnly: "this node only",
 		modeChildrenOnly: "its children",
 		moved: "Moved",
+		movedUp: "Moved up",
 		rowActions: "Actions for {name}",
 		backToOriginalPlace: "Back to original place",
 		delete: "Delete",
+		leaveOut: "Leave out",
+		leaveOutItemOnly: "Leave out this node only",
+		leaveOutChildrenOnly: "Leave out its children",
+		bringBack: "Bring back",
+		selectNode: "Select {name}",
+		leaveOutSelected: "Leave out {count} selected",
+		clearSelection: "Clear selection",
+		leaveOutConfirmTitle: "Leave out {name}?",
+		leaveOutConfirmMessage:
+			"{name} holds values the Title loses when it is left out.",
+		leaveOutConfirm: "Leave out",
+		asPrinted: "As printed",
 		deleteConfirmTitle: "Delete {name}?",
 		deleteConfirmMessage:
 			"Nodes below {name} are left out, replaced or annotated. Deleting it loses them.",

@@ -9,21 +9,62 @@ import { Box, Flex, Text } from "@chakra-ui/react";
 import { Button, IconButton } from "@knkcs/anker/atoms";
 import {
 	Badge,
+	Checkbox,
 	MenuContent,
 	MenuItem,
 	MenuRoot,
 	MenuTrigger,
+	Switch,
 } from "@knkcs/anker/primitives";
 import { ChevronDown, Ellipsis } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useId, useMemo, useState } from "react";
 import type { PinTarget } from "../../renderer/adapters";
 import { useAdapterErrorReporter } from "../../renderer/hooks/use-adapter-error-reporter";
 import { useFieldKit } from "../../renderer/provider";
 import {
+	type ReferenceRow,
+	readReferenceTree,
+} from "../../schema/reference-tree";
+import {
 	fillLabel,
 	type ManipulationTreeLabels,
 } from "./manipulation-tree-labels";
-import type { ManipulationMark } from "./manipulation-tree-model";
+import {
+	asPrinted,
+	type ManipulationMark,
+	type ManipulationRowState,
+	manipulationRowStates,
+} from "./manipulation-tree-model";
+
+/**
+ * What the tree shows, for the editor and read mode alike: the rows and value
+ * as stored, or — "as printed" on — as the Title prints them ({@link
+ * asPrinted}), and each shown row's {@link ManipulationRowState} by row key.
+ * Memoised on the value, so a 10,000-node tree is walked once per change.
+ */
+export function useShownManipulationTree(
+	rows: readonly ReferenceRow[],
+	value: unknown,
+	printed: boolean,
+): {
+	shownValue: unknown;
+	shown: readonly ReferenceRow[];
+	stateAt: ReadonlyMap<string, ManipulationRowState>;
+} {
+	const shownValue = useMemo(
+		() => (printed ? asPrinted(value) : value),
+		[printed, value],
+	);
+	const shown = useMemo(
+		() => (printed ? readReferenceTree(shownValue) : rows),
+		[printed, shownValue, rows],
+	);
+	const stateAt = useMemo(() => {
+		const states = manipulationRowStates(shown);
+		return new Map(shown.map((row, index) => [row.key, states[index]]));
+	}, [shown]);
+	return { shownValue, shown, stateAt };
+}
 
 /**
  * Each Adapter's answers to `listPinTargets`, per Content: asked once, however
@@ -118,27 +159,36 @@ export function ManipulationMarks({ marks }: { marks: ManipulationMark[] }) {
 }
 ManipulationMarks.displayName = "ManipulationMarks";
 
-/** What a row's content is: its name, then its marks. */
+/** What a row's content is: its selection box where it has one, its name,
+ * then its marks. */
 export function ManipulationRowContent({
 	name,
 	marks,
 	dimmed,
+	select,
 }: {
 	name: ReactNode;
 	marks: ManipulationMark[];
-	/** A node the Title leaves out, drawn muted (User Story 10). */
+	/** A node the Title leaves out — itself, or with an ancestor's branch —
+	 * drawn muted (User Story 10). */
 	dimmed?: boolean;
+	/** The row's selection box, for leaving out several nodes at once. */
+	select?: ReactNode;
 }) {
 	return (
-		<Flex
-			align="center"
-			gap="2"
-			minWidth="0"
-			opacity={dimmed ? 0.6 : undefined}
-			data-testid="manipulation-row-content"
-		>
-			{name}
-			<ManipulationMarks marks={marks} />
+		<Flex align="center" gap="2" minWidth="0">
+			{select}
+			<Flex
+				align="center"
+				gap="2"
+				minWidth="0"
+				opacity={dimmed ? 0.6 : undefined}
+				data-dimmed={dimmed ? "true" : undefined}
+				data-testid="manipulation-row-content"
+			>
+				{name}
+				<ManipulationMarks marks={marks} />
+			</Flex>
 		</Flex>
 	);
 }
@@ -300,3 +350,73 @@ export function ManipulationRowMenu({
 	);
 }
 ManipulationRowMenu.displayName = "ManipulationRowMenu";
+
+/**
+ * Ids of a box of its own. Inside the Field's `FormField`, Chakra's checkbox
+ * and switch take the Field's ids from its context — the hidden input the
+ * Field's control id, its name the Field's label — so every box would share
+ * one id and be called "Composition". Stated ids take precedence over the
+ * context's, and the box keeps its own name.
+ */
+function useOwnIds() {
+	const id = useId();
+	return {
+		root: `${id}-root`,
+		hiddenInput: `${id}-input`,
+		label: `${id}-label`,
+	};
+}
+
+/** A row's selection box: the node joins the nodes left out together. */
+export function ManipulationRowSelect({
+	name,
+	checked,
+	onChange,
+	labels,
+}: {
+	name: string;
+	checked: boolean;
+	onChange: (checked: boolean) => void;
+	labels: Required<ManipulationTreeLabels>;
+}) {
+	const ids = useOwnIds();
+	return (
+		<Checkbox
+			ids={ids}
+			invalid={false}
+			size="sm"
+			checked={checked}
+			onCheckedChange={(details) => onChange(details.checked === true)}
+			inputProps={{ "aria-label": fillLabel(labels.selectNode, { name }) }}
+		/>
+	);
+}
+ManipulationRowSelect.displayName = "ManipulationRowSelect";
+
+/**
+ * The "as printed" switch (User Story 31): on, the tree shows what the Title
+ * prints — left-out nodes hidden, an `itemOnly` node's children in its place.
+ */
+export function AsPrintedSwitch({
+	checked,
+	onChange,
+	labels,
+}: {
+	checked: boolean;
+	onChange: (checked: boolean) => void;
+	labels: Required<ManipulationTreeLabels>;
+}) {
+	const ids = useOwnIds();
+	return (
+		<Switch
+			ids={ids}
+			invalid={false}
+			size="sm"
+			checked={checked}
+			onCheckedChange={(details) => onChange(details.checked)}
+		>
+			{labels.asPrinted}
+		</Switch>
+	);
+}
+AsPrintedSwitch.displayName = "AsPrintedSwitch";

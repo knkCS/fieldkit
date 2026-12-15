@@ -139,7 +139,7 @@ async function pick(user: ReturnType<typeof userEvent.setup>, name: string) {
 	await user.click(await within(picker).findByText(name));
 }
 
-describe("ManipulationTreeField", () => {
+describe("ManipulationTreeField", { timeout: 20_000 }, () => {
 	it("shows the value as a tree, not as JSON", async () => {
 		renderTree(law());
 		await waitFor(() => expect(rows()).toHaveLength(4));
@@ -344,11 +344,18 @@ describe("ManipulationTreeField", () => {
 		const user = userEvent.setup();
 		renderTree(law());
 		await screen.findByText("Cats of the world");
-		expect(
-			within(rowOf("Dogs of the world")).queryByRole("button", {
-				name: /Actions for/,
+		// A toc node is left out, never deleted.
+		await user.click(
+			within(rowOf("Dogs of the world")).getByRole("button", {
+				name: "Actions for Dogs of the world",
 			}),
-		).toBeNull();
+		);
+		await screen.findByRole("menuitem", { name: "Leave out" });
+		expect(screen.queryByRole("menuitem", { name: "Delete" })).toBeNull();
+		await user.keyboard("{Escape}");
+		await waitFor(() =>
+			expect(screen.queryByRole("menuitem", { name: "Leave out" })).toBeNull(),
+		);
 		await user.click(
 			within(rowOf("Catalogues explained")).getByRole("button", {
 				name: "Actions for Catalogues explained",
@@ -678,10 +685,14 @@ describe("ManipulationTreeField moves", { timeout: 20_000 }, () => {
 			origin: "toc",
 		});
 		expect(within(rowOf("Dogs of the world")).queryByText("Moved")).toBeNull();
-		expect(
-			within(rowOf("Dogs of the world")).queryByRole("button", {
-				name: /Actions for/,
+		await user.click(
+			within(rowOf("Dogs of the world")).getByRole("button", {
+				name: "Actions for Dogs of the world",
 			}),
+		);
+		await screen.findByRole("menuitem", { name: "Leave out" });
+		expect(
+			screen.queryByRole("menuitem", { name: "Back to original place" }),
 		).toBeNull();
 	});
 });
@@ -710,4 +721,238 @@ describe("ManipulationTreeField with 10,000 nodes", () => {
 		expect(rows().length).toBeLessThanOrEqual(MAX_MOUNTED_ROWS);
 		expect(elapsed).toBeLessThan(FIRST_RENDER_BUDGET_MS);
 	}, 60_000);
+});
+
+describe("ManipulationTreeField leaving out", { timeout: 20_000 }, () => {
+	/** A law with a section holding a paragraph, an annotated paragraph, and
+	 * a second law. */
+	function sections(
+		dogs: Partial<ManipulationNode> = {},
+		grace: Partial<ManipulationNode> = {},
+	): ManipulationNode[] {
+		return [
+			node("article-1", {
+				pin: "article-1-r2",
+				children: [
+					node("article-2", {
+						origin: "toc",
+						pin: "article-2-r1",
+						children: [node("article-3", { origin: "toc", pin: "r" })],
+						...dogs,
+					}),
+					node("author-2", { origin: "toc", pin: "r", ...grace }),
+				],
+			}),
+			node("author-1", { pin: "author-1-r2" }),
+		];
+	}
+
+	async function choose(
+		user: ReturnType<typeof userEvent.setup>,
+		name: string,
+		action: string,
+	) {
+		await user.click(
+			within(rowOf(name)).getByRole("button", { name: `Actions for ${name}` }),
+		);
+		await user.click(await screen.findByRole("menuitem", { name: action }));
+	}
+
+	/** Ticks a selection box by fireEvent, not user-event: user-event's
+	 * focus on Zag's hidden input constructs a PointerEvent, which jsdom has
+	 * none of — an unhandled error that fails the run. */
+	function select(name: string) {
+		const box = screen.getByRole("checkbox", { name });
+		fireEvent.click(box);
+	}
+
+	function dimmed(name: string): boolean {
+		return (
+			within(rowOf(name))
+				.getByTestId("manipulation-row-content")
+				.getAttribute("data-dimmed") === "true"
+		);
+	}
+
+	it.each([
+		["Leave out", "itemWithChildren"],
+		["Leave out this node only", "itemOnly"],
+		["Leave out its children", "childrenOnly"],
+	])("%s sets exclude and %s", async (action, mode) => {
+		const user = userEvent.setup();
+		renderTree(sections());
+		await screen.findByText("Dogs of the world");
+		await choose(user, "Dogs of the world", action);
+		await waitFor(() =>
+			expect(stored()[0].children?.[0]).toMatchObject({
+				_id: "n-article-2",
+				intent: "exclude",
+				mode,
+			}),
+		);
+		// The branch stays as it was: leaving out is a mark, not a removal.
+		expect(stored()[0].children?.[0].children?.[0]).toMatchObject({
+			intent: "include",
+		});
+	});
+
+	it("offers only leaving out with its branch on a leaf, and nothing on a law", async () => {
+		const user = userEvent.setup();
+		renderTree(sections());
+		await screen.findByText("Grace Hopper");
+		await user.click(
+			within(rowOf("Grace Hopper")).getByRole("button", {
+				name: "Actions for Grace Hopper",
+			}),
+		);
+		await screen.findByRole("menuitem", { name: "Leave out" });
+		expect(
+			screen.queryByRole("menuitem", { name: "Leave out this node only" }),
+		).toBeNull();
+		await user.keyboard("{Escape}");
+		await user.click(
+			within(rowOf("Cats of the world")).getByRole("button", {
+				name: "Actions for Cats of the world",
+			}),
+		);
+		await screen.findByRole("menuitem", { name: "Delete" });
+		expect(screen.queryByRole("menuitem", { name: /Leave out/ })).toBeNull();
+	});
+
+	it("greys a left-out node and its branch, with its mode", async () => {
+		renderTree(sections({ intent: "exclude", mode: "itemWithChildren" }));
+		await screen.findByText("Catalogues explained");
+		expect(
+			within(rowOf("Dogs of the world")).getByText("Left out"),
+		).toBeTruthy();
+		expect(dimmed("Dogs of the world")).toBe(true);
+		expect(dimmed("Catalogues explained")).toBe(true);
+		expect(dimmed("Grace Hopper")).toBe(false);
+	});
+
+	it("marks an itemOnly node's children as moved up", async () => {
+		renderTree(sections({ intent: "exclude", mode: "itemOnly" }));
+		await screen.findByText("Catalogues explained");
+		expect(
+			within(rowOf("Dogs of the world")).getByText("Left out · this node only"),
+		).toBeTruthy();
+		expect(dimmed("Dogs of the world")).toBe(true);
+		expect(dimmed("Catalogues explained")).toBe(false);
+		expect(
+			within(rowOf("Catalogues explained")).getByText("Moved up"),
+		).toBeTruthy();
+	});
+
+	it("keeps a childrenOnly node normal and greys its children", async () => {
+		renderTree(sections({ intent: "exclude", mode: "childrenOnly" }));
+		await screen.findByText("Catalogues explained");
+		expect(
+			within(rowOf("Dogs of the world")).getByText("Left out · its children"),
+		).toBeTruthy();
+		expect(dimmed("Dogs of the world")).toBe(false);
+		expect(dimmed("Catalogues explained")).toBe(true);
+	});
+
+	it("brings a left-out node back as an include without mode", async () => {
+		const user = userEvent.setup();
+		renderTree(sections({ intent: "exclude", mode: "itemOnly" }));
+		await screen.findByText("Dogs of the world");
+		await choose(user, "Dogs of the world", "Bring back");
+		await waitFor(() =>
+			expect(stored()[0].children?.[0].intent).toBe("include"),
+		);
+		expect(stored()[0].children?.[0]).not.toHaveProperty("mode");
+		expect(dimmed("Dogs of the world")).toBe(false);
+	});
+
+	it("leaves out every selected node in one action, and offers no root to select", async () => {
+		const user = userEvent.setup();
+		renderTree(sections());
+		await screen.findByText("Grace Hopper");
+		expect(
+			screen.queryByRole("checkbox", { name: "Select Cats of the world" }),
+		).toBeNull();
+		select("Select Dogs of the world");
+		await screen.findByRole("button", { name: "Leave out 1 selected" });
+		select("Select Grace Hopper");
+		await user.click(
+			await screen.findByRole("button", { name: "Leave out 2 selected" }),
+		);
+		await waitFor(() =>
+			expect(stored()[0].children?.map((each) => each.intent)).toEqual([
+				"exclude",
+				"exclude",
+			]),
+		);
+		for (const child of stored()[0].children ?? []) {
+			expect(child.mode).toBe("itemWithChildren");
+		}
+		expect(stored()[0].children?.[0].children?.[0].intent).toBe("include");
+		// The selection is spent.
+		expect(screen.queryByRole("button", { name: /selected/ })).toBeNull();
+	});
+
+	it("asks before leaving out a node with values; cancelling changes nothing", async () => {
+		const user = userEvent.setup();
+		renderTree(
+			sections({}, { intent: "annotate", values: { redtitel: "Vorwort" } }),
+		);
+		await screen.findByText("Grace Hopper");
+		const before = stored();
+		await choose(user, "Grace Hopper", "Leave out");
+		const dialog = await screen.findByRole("dialog");
+		expect(within(dialog).getByText(/values/)).toBeTruthy();
+		await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		expect(stored()).toEqual(before);
+
+		await choose(user, "Grace Hopper", "Leave out");
+		const again = await screen.findByRole("dialog");
+		await user.click(within(again).getByRole("button", { name: "Leave out" }));
+		await waitFor(() =>
+			expect(stored()[0].children?.[1]).toEqual({
+				_id: "n-author-2",
+				id: "author-2",
+				origin: "toc",
+				pin: "r",
+				intent: "exclude",
+				mode: "itemWithChildren",
+			}),
+		);
+	});
+
+	it("shows the tree as printed: left-out nodes hidden, itemOnly children in their place", async () => {
+		const user = userEvent.setup();
+		renderTree(
+			sections(
+				{ intent: "exclude", mode: "itemOnly" },
+				{ intent: "exclude", mode: "itemWithChildren" },
+			),
+		);
+		await screen.findByText("Catalogues explained");
+		expect(rows()).toHaveLength(5);
+		await user.click(screen.getByRole("checkbox", { name: "As printed" }));
+		await waitFor(() => expect(rows()).toHaveLength(3));
+		expect(screen.queryByText("Dogs of the world")).toBeNull();
+		expect(screen.queryByText("Grace Hopper")).toBeNull();
+		expect(rowOf("Catalogues explained").getAttribute("data-depth")).toBe("1");
+		// A view only: the value is untouched.
+		expect(stored()[0].children).toHaveLength(2);
+		await user.click(screen.getByRole("checkbox", { name: "As printed" }));
+		await waitFor(() => expect(rows()).toHaveLength(5));
+	});
+
+	it("offers the as-printed switch in read mode too", async () => {
+		const user = userEvent.setup();
+		renderTree(sections({ intent: "exclude", mode: "itemOnly" }), {
+			mode: "read",
+		});
+		await screen.findByText("Catalogues explained");
+		expect(
+			within(rowOf("Catalogues explained")).getByText("Moved up"),
+		).toBeTruthy();
+		await user.click(screen.getByRole("checkbox", { name: "As printed" }));
+		await waitFor(() => expect(rows()).toHaveLength(4));
+		expect(screen.queryByText("Dogs of the world")).toBeNull();
+	});
 });
