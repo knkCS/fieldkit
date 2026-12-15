@@ -7,6 +7,7 @@
  * tested as data.
  */
 import type { TocNode } from "../../renderer/adapters";
+import type { DepthBounds } from "../../schema/reference-tree";
 import { mintId } from "../../schema/row-ids";
 import { isPlainObject } from "../../schema/unset";
 import type {
@@ -204,16 +205,15 @@ export function leftOut(node: object): boolean {
  * Where a dragged node may land (ADR-0033): a document root — a top-level
  * node — stays at the top level, so the Title's laws reorder but none drops
  * below another; every other node stays off it, and may otherwise go
- * anywhere, under another law included. Handed to the Reference Tree as
+ * anywhere, under another law included. A root adopts nothing: dropped
+ * inside a law as a leaf it would take the rest of that law's nodes with it.
+ * Handed to the Reference Tree as
  * `dropDepthBounds`, which refuses a slot these leave no depth in.
  */
 export function manipulationDropBounds(
 	row: Pick<ManipulationRowLike, "depth">,
-): {
-	min?: number;
-	max?: number;
-} {
-	return row.depth === 0 ? { min: 0, max: 0 } : { min: 1 };
+): DepthBounds {
+	return row.depth === 0 ? { min: 0, max: 0, adopts: false } : { min: 1 };
 }
 
 /** Rewrites the node at `path`, leaving everything else as it stands. */

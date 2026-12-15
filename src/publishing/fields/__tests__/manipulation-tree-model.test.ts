@@ -206,7 +206,11 @@ describe("moves", () => {
 
 	it("keeps a document root at the top level and every other node off it", () => {
 		const [root, child] = readReferenceTree(value);
-		expect(manipulationDropBounds(root)).toEqual({ min: 0, max: 0 });
+		expect(manipulationDropBounds(root)).toEqual({
+			min: 0,
+			max: 0,
+			adopts: false,
+		});
 		expect(manipulationDropBounds(child)).toEqual({ min: 1 });
 	});
 

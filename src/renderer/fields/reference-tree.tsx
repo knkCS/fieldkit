@@ -47,6 +47,7 @@ import {
 	declaredReferenceFields,
 } from "../../schema/reference-spec";
 import type {
+	DepthBounds,
 	FlatReferenceValue,
 	ReferenceRow,
 } from "../../schema/reference-tree";
@@ -704,7 +705,7 @@ export interface ReferenceTreeProps {
 	 * For the Manipulation Tree, whose document roots stay at the top level
 	 * and whose other nodes stay off it.
 	 */
-	dropDepthBounds?: (row: ReferenceRow) => { min?: number; max?: number };
+	dropDepthBounds?: (row: ReferenceRow) => DepthBounds;
 	/**
 	 * The deepest depth a drop may land at, roots being 0. Absent leaves the
 	 * neighbours the only bound.
@@ -785,6 +786,17 @@ export interface ReferenceTreeProps {
 }
 
 /**
+ * What a drop moved, for a caller whose rows remember being moved (the
+ * Manipulation Tree's `moved`, ADR-0033): index paths into the value the drop
+ * handed back — the dragged row first, then every row it adopted, each of
+ * which changed parent though nobody picked it up. The dragged row's
+ * descendants travel with it and keep their parent, so they are not here.
+ */
+export interface ReferenceMove {
+	paths: number[][];
+}
+
+/**
  * A Reference Tree: rows an Author can reorder, nest and collapse.
  *
  * Three things worth knowing about how it works:
@@ -809,17 +821,6 @@ export interface ReferenceTreeProps {
  * `spliceReference` to put one entry in the flat list, `nestReferences` back to
  * a value — so adoption (ADR-0012) is not an operation anything here performs.
  */
-/**
- * What a drop moved, for a caller whose rows remember being moved (the
- * Manipulation Tree's `moved`, ADR-0033): index paths into the value the drop
- * handed back — the dragged row first, then every row it adopted, each of
- * which changed parent though nobody picked it up. The dragged row's
- * descendants travel with it and keep their parent, so they are not here.
- */
-export interface ReferenceMove {
-	paths: number[][];
-}
-
 export function ReferenceTree({
 	rows,
 	value,

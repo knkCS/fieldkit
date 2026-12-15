@@ -37,7 +37,7 @@ Author reorders and nests the References a Field holds:
 
 | File | Role |
 |---|---|
-| `src/renderer/fields/reference-tree.tsx` | `DndContext` + one `SortableContext`, sensors, all drag handlers, `useSortable` per row; `resolveDrop` is its single mid-drag/drop resolution; owns the mid-drag folding |
+| `src/renderer/fields/reference-tree.tsx` | `DndContext` + one `SortableContext`, sensors, all drag handlers, `useSortable` per row; `resolveDrop` is its single mid-drag/drop resolution — a caller's `dropDepthBounds` narrow it, and a slot they leave no depth in resolves to nothing; owns the mid-drag folding; a drop's `onChange` reports the rows it moved (`ReferenceMove`) |
 | `src/renderer/fields/use-spring-loaded-branch.ts` | Pointer dwell before a hovered folded Reference springs open |
 | `src/schema/reference-tree.ts` | The maths, with no dnd-kit import at all: flatten, project a drop depth, move a branch, re-nest |
 

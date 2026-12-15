@@ -585,6 +585,17 @@ describe("ManipulationTreeField moves", { timeout: 20_000 }, () => {
 		expect(stored()).toEqual(before);
 	});
 
+	it("never lets a top-level leaf take a law's nodes", async () => {
+		mockRowRects();
+		renderTree(law());
+		await screen.findByText("Ada Lovelace");
+		const before = stored();
+		// Up once is between the law's two paragraphs: Ada, a leaf, would
+		// land at the top level adopting the second one.
+		await keyboardDrag("Ada Lovelace", "ArrowUp");
+		expect(stored()).toEqual(before);
+	});
+
 	it("marks a toc node moved within its law, and shows the mark", async () => {
 		mockRowRects();
 		renderTree(law());

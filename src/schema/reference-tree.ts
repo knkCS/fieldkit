@@ -192,7 +192,20 @@ export interface DepthProjectionInput<T extends FlatReference = FlatReference> {
 	 * at all answers `refused` rather than a landing that breaks them. Absent,
 	 * nothing is refused, as before.
 	 */
-	depthBounds?: { min?: number; max?: number };
+	depthBounds?: DepthBounds;
+}
+
+/** The depths one drag may land at — see `DepthProjectionInput.depthBounds`.
+ * Absent `min` is 0; absent `max` is no bound beyond the neighbours'. */
+export interface DepthBounds {
+	min?: number;
+	max?: number;
+	/**
+	 * `false`: this drag adopts nothing, even as a leaf — the row below the
+	 * slot sets the floor at its own depth. The Manipulation Tree's document
+	 * roots, which would otherwise take the rest of another law's nodes.
+	 */
+	adopts?: boolean;
 }
 
 /**
@@ -426,35 +439,32 @@ export function projectDropDepth<T extends FlatReference = FlatReference>({
 			slot,
 			// Only a leaf may adopt: a Reference that carries a branch cannot
 			// take a second one as well.
-			adopting: active.height === 0,
+			adopting: active.height === 0 && depthBounds?.adopts !== false,
 			depthCeiling,
 		}),
 		maxDepth,
 	);
 
-	if (depthBounds) {
-		const lower = Math.max(minDepth, depthBounds.min ?? 0);
-		const upper = Math.min(maxDepth, depthBounds.max ?? maxDepth);
-		if (lower > upper) {
-			return {
-				depth: active.depth,
-				minDepth: lower,
-				maxDepth: upper,
-				adopted: [],
-				refused: true,
-			};
-		}
-		const depth = Math.min(Math.max(asked, lower), upper);
+	// The caller's own bounds narrow the neighbours' range, strictly: a
+	// range left empty refuses the slot rather than squeezing the drop.
+	const lower = Math.max(minDepth, depthBounds?.min ?? 0);
+	const upper = Math.min(maxDepth, depthBounds?.max ?? maxDepth);
+	if (lower > upper) {
 		return {
-			depth,
+			depth: active.depth,
 			minDepth: lower,
 			maxDepth: upper,
-			adopted: adoptedRows(rest, slot, depth),
+			adopted: [],
+			refused: true,
 		};
 	}
-
-	const depth = Math.min(Math.max(asked, minDepth), maxDepth);
-	return { depth, minDepth, maxDepth, adopted: adoptedRows(rest, slot, depth) };
+	const depth = Math.min(Math.max(asked, lower), upper);
+	return {
+		depth,
+		minDepth: lower,
+		maxDepth: upper,
+		adopted: adoptedRows(rest, slot, depth),
+	};
 }
 
 /** What {@link referenceDropTarget} is asked — a drag, minus the pointer. */

@@ -363,6 +363,21 @@ describe("projectDropDepth — a caller's own bounds for one drag", () => {
 		).toBe(true);
 	});
 
+	it("refuses a leaf that may not adopt a slot inside a branch", () => {
+		// A leaf root between a1 and a2 would land at the top level taking
+		// a2 from a; with adoption off, nothing at depth 0 is on offer there.
+		expect(
+			projectDropDepth({
+				items: [...items, row("c", 0)],
+				activeIndex: 5,
+				overIndex: 2,
+				offsetX: 0,
+				indentWidth: INDENT,
+				depthBounds: { min: 0, max: 0, adopts: false },
+			}).refused,
+		).toBe(true);
+	});
+
 	it("answers no refusal without bounds, as before", () => {
 		expect(
 			projectDropDepth({
