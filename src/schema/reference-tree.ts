@@ -181,6 +181,18 @@ export interface DepthProjectionInput<T extends FlatReference = FlatReference> {
 	 * business to say, and its caller's to convert.
 	 */
 	depthCeiling?: number;
+	/**
+	 * The depths this one drag may land at, on top of the neighbours and the
+	 * ceiling — for a control whose rows obey rules of their own. The
+	 * Manipulation Tree keeps a document root at the top level
+	 * (`{ min: 0, max: 0 }`) and every other node off it (`{ min: 1 }`).
+	 *
+	 * Unlike the ceiling, which squeezes a drop shallower as an adoption, these
+	 * bounds are strict: a slot where they and the neighbours leave no depth
+	 * at all answers `refused` rather than a landing that breaks them. Absent,
+	 * nothing is refused, as before.
+	 */
+	depthBounds?: { min?: number; max?: number };
 }
 
 /**
@@ -210,6 +222,12 @@ export interface DepthProjection<T extends FlatReference = FlatReference> {
 	 * key or name travels back with it.
 	 */
 	adopted: T[];
+	/**
+	 * Present, and true, only when the caller's `depthBounds` and the slot's
+	 * neighbours leave no depth to land at: the drag may not be released
+	 * here. `depth` is then the dragged row's own, and nothing is adopted.
+	 */
+	refused?: true;
 }
 
 /**
@@ -377,6 +395,7 @@ export function projectDropDepth<T extends FlatReference = FlatReference>({
 	offsetX,
 	indentWidth,
 	depthCeiling,
+	depthBounds,
 }: DepthProjectionInput<T>): DepthProjection<T> {
 	// An empty tree, or an index that no longer resolves: the only depth on
 	// offer is a root, and a drag has nothing to read the pointer against.
@@ -412,6 +431,27 @@ export function projectDropDepth<T extends FlatReference = FlatReference>({
 		}),
 		maxDepth,
 	);
+
+	if (depthBounds) {
+		const lower = Math.max(minDepth, depthBounds.min ?? 0);
+		const upper = Math.min(maxDepth, depthBounds.max ?? maxDepth);
+		if (lower > upper) {
+			return {
+				depth: active.depth,
+				minDepth: lower,
+				maxDepth: upper,
+				adopted: [],
+				refused: true,
+			};
+		}
+		const depth = Math.min(Math.max(asked, lower), upper);
+		return {
+			depth,
+			minDepth: lower,
+			maxDepth: upper,
+			adopted: adoptedRows(rest, slot, depth),
+		};
+	}
 
 	const depth = Math.min(Math.max(asked, minDepth), maxDepth);
 	return { depth, minDepth, maxDepth, adopted: adoptedRows(rest, slot, depth) };

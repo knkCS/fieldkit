@@ -16,7 +16,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { FormProvider, useForm, useWatch } from "react-hook-form";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FieldKitAdapters, TocNode } from "../../../renderer/adapters";
 import { FieldKitProvider } from "../../../renderer/provider";
 import {
@@ -151,14 +151,6 @@ describe("ManipulationTreeField", () => {
 			"1",
 			"0",
 		]);
-	});
-
-	it("offers no drag until moves carry their rules", async () => {
-		renderTree(law());
-		await screen.findByText("Cats of the world");
-		expect(screen.queryAllByRole("button", { name: /^Reorder / })).toHaveLength(
-			0,
-		);
 	});
 
 	it("offers only the Field's Blueprints and none of the top-level Contents", async () => {
@@ -489,6 +481,199 @@ describe("ManipulationTreeField", () => {
 const FIRST_RENDER_BUDGET_MS = 15_000;
 const MAX_MOUNTED_ROWS = 60;
 const SIZE = 10_000;
+
+/**
+ * jsdom lays nothing out, so dnd-kit's keyboard sensor finds no direction to
+ * move in: fake a column, one row per 60px, as the Reference Tree's own drag
+ * tests do. Pointer drags need a layout engine; they resolve through the same
+ * `dropDepthBounds` and move report the keyboard does.
+ */
+function mockRowRects() {
+	return vi
+		.spyOn(Element.prototype, "getBoundingClientRect")
+		.mockImplementation(function (this: Element) {
+			const all = Array.from(
+				document.querySelectorAll('[data-testid="reference-row"]'),
+			);
+			const index = all.indexOf(this);
+			const top = index === -1 ? 0 : index * 60;
+			return {
+				top,
+				bottom: top + 50,
+				left: 0,
+				right: 200,
+				width: 200,
+				height: 50,
+				x: 0,
+				y: top,
+				toJSON() {
+					return this;
+				},
+			} as DOMRect;
+		});
+}
+
+/** Drags a row from the keyboard: lift, press `codes`, release. */
+async function keyboardDrag(name: string, ...codes: string[]) {
+	const grip = screen.getByRole("button", { name: `Reorder ${name}` });
+	grip.focus();
+	fireEvent.keyDown(grip, { code: "Space" });
+	// The KeyboardSensor attaches its listener in a setTimeout after
+	// activation — yield a macrotask before the first key.
+	await act(async () => {
+		await new Promise((resolve) => setTimeout(resolve, 0));
+	});
+	for (const code of [...codes, "Space"]) {
+		await act(async () => {
+			fireEvent.keyDown(document.activeElement ?? document.body, { code });
+		});
+	}
+}
+
+/** Two laws, each with a paragraph of its table of contents. */
+function twoLaws(): ManipulationNode[] {
+	return [
+		node("article-1", {
+			pin: "article-1-r2",
+			children: [node("article-2", { origin: "toc", pin: "article-2-r1" })],
+		}),
+		node("author-1", {
+			pin: "author-1-r2",
+			children: [node("article-3", { origin: "toc", pin: "article-3-r1" })],
+		}),
+	];
+}
+
+// A keyboard drag is a dozen act() flushes of a whole SpecForm; on a loaded
+// machine one test of several drags passes the default 5s while doing nothing
+// wrong, so this block allows more, as the gate's `test:gate` does.
+describe("ManipulationTreeField moves", { timeout: 20_000 }, () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	it("reorders top-level nodes by keyboard", async () => {
+		mockRowRects();
+		renderTree(twoLaws());
+		await screen.findByText("Ada Lovelace");
+		// The lift folds Ada's branch: up twice is above the first law.
+		await keyboardDrag("Ada Lovelace", "ArrowUp", "ArrowUp");
+		await waitFor(() => expect(stored()[0].id).toBe("author-1"));
+		const value = stored();
+		expect(value.map((each) => each.id)).toEqual(["author-1", "article-1"]);
+		expect(value[0].children?.[0].id).toBe("article-3");
+		for (const root of value) expect(root.moved).toBeUndefined();
+	});
+
+	it("never drops a top-level node between a law and its paragraph", async () => {
+		mockRowRects();
+		renderTree(twoLaws());
+		await screen.findByText("Ada Lovelace");
+		const before = stored();
+		// Up once is between the first law and its paragraph.
+		await keyboardDrag("Ada Lovelace", "ArrowUp");
+		expect(stored()).toEqual(before);
+	});
+
+	it("never nests a top-level node under another", async () => {
+		mockRowRects();
+		renderTree(twoLaws());
+		await screen.findByText("Ada Lovelace");
+		const before = stored();
+		// Right asks to nest Ada under the first law, in place.
+		await keyboardDrag("Ada Lovelace", "ArrowRight");
+		expect(stored()).toEqual(before);
+	});
+
+	it("marks a toc node moved within its law, and shows the mark", async () => {
+		mockRowRects();
+		renderTree(law());
+		await screen.findByText("Dogs of the world");
+		expect(within(rowOf("Dogs of the world")).queryByText("Moved")).toBeNull();
+		await keyboardDrag("Dogs of the world", "ArrowDown");
+		await waitFor(() =>
+			expect(stored()[0].children?.map((each) => each.id)).toEqual([
+				"article-3",
+				"article-2",
+			]),
+		);
+		const [manual, moved] = stored()[0].children ?? [];
+		expect(moved).toMatchObject({ _id: "n-article-2", moved: true });
+		// Its neighbour changed places without being picked up.
+		expect(manual.moved).toBeUndefined();
+		await within(rowOf("Dogs of the world")).findByText("Moved");
+	});
+
+	it("moves a toc node under another law, marking it moved", async () => {
+		mockRowRects();
+		renderTree(twoLaws());
+		await screen.findByText("Dogs of the world");
+		// Down twice is below Ada's paragraph, still one level in.
+		await keyboardDrag("Dogs of the world", "ArrowDown", "ArrowDown");
+		await waitFor(() => expect(stored()[0].children).toBeUndefined());
+		const ada = stored()[1];
+		expect(ada.children?.map((each) => each.id)).toEqual([
+			"article-3",
+			"article-2",
+		]);
+		expect(ada.children?.[1]).toMatchObject({ moved: true });
+		expect(ada.children?.[0].moved).toBeUndefined();
+	});
+
+	it("does not mark a node that ends where it started", async () => {
+		mockRowRects();
+		renderTree(law());
+		await screen.findByText("Dogs of the world");
+		const before = stored();
+		await keyboardDrag("Dogs of the world", "ArrowDown", "ArrowUp");
+		await keyboardDrag("Dogs of the world");
+		expect(stored()).toEqual(before);
+		expect(within(rowOf("Dogs of the world")).queryByText("Moved")).toBeNull();
+	});
+
+	it("moves a manual node without marking it", async () => {
+		mockRowRects();
+		renderTree(law());
+		await screen.findByText("Catalogues explained");
+		await keyboardDrag("Catalogues explained", "ArrowUp");
+		await waitFor(() => expect(stored()[0].children?.[0].id).toBe("article-3"));
+		for (const child of stored()[0].children ?? []) {
+			expect(child.moved).toBeUndefined();
+		}
+	});
+
+	it("sends a moved node back to its original place, removing the mark", async () => {
+		const user = userEvent.setup();
+		const value = law();
+		value[0].children = [
+			node("article-2", { origin: "toc", pin: "article-2-r1", moved: true }),
+		];
+		renderTree(value);
+		await screen.findByText("Dogs of the world");
+		await within(rowOf("Dogs of the world")).findByText("Moved");
+		await user.click(
+			within(rowOf("Dogs of the world")).getByRole("button", {
+				name: "Actions for Dogs of the world",
+			}),
+		);
+		await user.click(
+			await screen.findByRole("menuitem", { name: "Back to original place" }),
+		);
+		await waitFor(() =>
+			expect(stored()[0].children?.[0]).not.toHaveProperty("moved"),
+		);
+		expect(stored()[0].children?.[0]).toMatchObject({
+			_id: "n-article-2",
+			origin: "toc",
+		});
+		expect(within(rowOf("Dogs of the world")).queryByText("Moved")).toBeNull();
+		expect(
+			within(rowOf("Dogs of the world")).queryByRole("button", {
+				name: /Actions for/,
+			}),
+		).toBeNull();
+	});
+});
 
 describe("ManipulationTreeField with 10,000 nodes", () => {
 	it("mounts only the visible rows and renders within the budget", async () => {
