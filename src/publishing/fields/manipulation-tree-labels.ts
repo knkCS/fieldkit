@@ -7,8 +7,8 @@ import { useFieldTypeLabels } from "../../renderer/field-type-labels";
  * `labels={{ fieldTypes: { manipulation_tree: { gap: "Lücke" } } }}`.
  *
  * `{name}` is the row's Content name, `{label}` a Pin's label, `{count}` a
- * number of nodes. Later slices (replace, annotate, re-expand, outdated,
- * counters) add their strings here, beside the marks and actions they belong
+ * number of nodes. Later slices (annotate, re-expand, outdated, counters)
+ * add their strings here, beside the marks and actions they belong
  * to.
  */
 export interface ManipulationTreeLabels {
@@ -63,6 +63,70 @@ export interface ManipulationTreeLabels {
 	leaveOutConfirmMessage?: string;
 	/** The leave-out confirmation's confirming button. */
 	leaveOutConfirm?: string;
+	/** The row action opening the replace drawer on one node. */
+	replace?: string;
+	/** The row action opening the replace drawer on a replacement, from its
+	 * `replace` node or a node it covers. */
+	editReplacement?: string;
+	/** The row action undoing a replacement, after a confirmation. */
+	undoReplacement?: string;
+	/** The action replacing every selected node — a run — by one Content;
+	 * `{count}`. */
+	replaceSelected?: string;
+	/** The replace drawer's title for one node; `{name}`. */
+	replaceTitle?: string;
+	/** The replace drawer's title for a run; `{count}`. */
+	replaceRunTitle?: string;
+	/** The replace drawer's title while editing a replacement. */
+	editReplacementTitle?: string;
+	/** The heading over the nodes a replacement stands for. */
+	replaces?: string;
+	/** The heading over the Content replacing them. */
+	replacement?: string;
+	/** What the replace drawer says before a Content is chosen. */
+	noReplacementChosen?: string;
+	/** The button opening the picker before a Content is chosen. */
+	chooseContent?: string;
+	/** The button opening the picker to swap the chosen Content. */
+	changeContent?: string;
+	/** The picker's title, choosing the replacing Content. */
+	replacePickerTitle?: string;
+	/** Where the picked Content lands, as the picker states it; `{name}`. */
+	replaceDestination?: string;
+	/** The heading over the replace modes. */
+	replaceMode?: string;
+	/** The replace mode `itemWithChildren`. */
+	replaceModeItemWithChildren?: string;
+	/** The replace mode `itemOnly`: the node's children stay. */
+	replaceModeItemOnly?: string;
+	/** The replace mode `childrenOnly`: the node stays. */
+	replaceModeChildrenOnly?: string;
+	/** Grows a replacement by the node above it. */
+	extendAbove?: string;
+	/** Grows a replacement by the node below it. */
+	extendBelow?: string;
+	/** Takes a replacement's first node out of it. */
+	shrinkAbove?: string;
+	/** Takes a replacement's last node out of it. */
+	shrinkBelow?: string;
+	/** The heading over the host's preview of a replacement. */
+	preview?: string;
+	/** What the preview says while the host renders it. */
+	previewLoading?: string;
+	/** The replace drawer's saving button. */
+	save?: string;
+	/** The replace confirmation's title, where values are lost; `{name}`. */
+	replaceConfirmTitle?: string;
+	/** Why replacing asks; `{name}`. */
+	replaceConfirmMessage?: string;
+	/** The replace confirmation's confirming button. */
+	replaceConfirm?: string;
+	/** The undo confirmation's title; `{name}`. */
+	undoReplacementConfirmTitle?: string;
+	/** What undoing brings back; `{name}`. */
+	undoReplacementConfirmMessage?: string;
+	/** The undo confirmation's confirming button. */
+	undoReplacementConfirm?: string;
 	/** The switch showing the tree as the Title prints it. */
 	asPrinted?: string;
 	/** The delete confirmation's title; `{name}`. */
@@ -111,6 +175,39 @@ export const DEFAULT_MANIPULATION_TREE_LABELS: Required<ManipulationTreeLabels> 
 		leaveOutConfirmMessage:
 			"{name} holds values the Title loses when it is left out.",
 		leaveOutConfirm: "Leave out",
+		replace: "Replace",
+		editReplacement: "Edit replacement",
+		undoReplacement: "Undo replacement",
+		replaceSelected: "Replace {count} selected",
+		replaceTitle: "Replace {name}",
+		replaceRunTitle: "Replace {count} nodes",
+		editReplacementTitle: "Edit replacement",
+		replaces: "Replaces",
+		replacement: "Replaced by",
+		noReplacementChosen: "No content chosen yet.",
+		chooseContent: "Choose content",
+		changeContent: "Change content",
+		replacePickerTitle: "Choose a replacement",
+		replaceDestination: "In place of {name}",
+		replaceMode: "What is replaced",
+		replaceModeItemWithChildren: "This node and its children",
+		replaceModeItemOnly: "This node only",
+		replaceModeChildrenOnly: "Its children only",
+		extendAbove: "Extend above",
+		extendBelow: "Extend below",
+		shrinkAbove: "Shrink from above",
+		shrinkBelow: "Shrink from below",
+		preview: "Preview",
+		previewLoading: "Rendering the preview…",
+		save: "Save",
+		replaceConfirmTitle: "Replace {name}?",
+		replaceConfirmMessage:
+			"{name} holds values the Title loses when it is replaced.",
+		replaceConfirm: "Replace",
+		undoReplacementConfirmTitle: "Undo the replacement of {name}?",
+		undoReplacementConfirmMessage:
+			"{name} and every node the replacement covers come back into the Title.",
+		undoReplacementConfirm: "Undo replacement",
 		asPrinted: "As printed",
 		deleteConfirmTitle: "Delete {name}?",
 		deleteConfirmMessage:

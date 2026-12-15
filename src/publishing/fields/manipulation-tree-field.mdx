@@ -13,7 +13,7 @@ is the plugin's (`ManipulationNode`); this page is its editor.
 
 <Canvas of={Stories.Edit} />
 
-## What the editor does (#486, #487, #488)
+## What the editor does (#486, #487, #488, #489)
 
 Built on the Reference Tree's control (`ReferenceTree`): its rows, folds,
 insertion strips, Find and window — a tree of 10,000 nodes mounts only
@@ -72,9 +72,39 @@ the rows in view — are the Reference Tree's.
   *Back to original place* in its menu takes `moved` off; the node returns to
   where its table of contents has it at the next re-expansion (ADR-0033).
 
+- **Replace.** Every included node below the top level (`include` or
+  `annotate`) offers *Replace*, which opens a drawer: *Choose content* opens
+  the picker over the Field's `replacement_blueprints`, with a Release from
+  `listPinTargets` as its second step where the host lists them. *Save* stays
+  disabled until a Content is chosen. A node with children offers the modes
+  *This node and its children* (`itemWithChildren`), *This node only*
+  (`itemOnly`) and *Its children only* (`childrenOnly`); a leaf is saved
+  `itemWithChildren`. The saved node holds `intent: replace`, `mode` and
+  `with` (#489).
+- **Replace a run.** A selection that forms a run — in reading order, with
+  only the members' branches and nodes already left out between them, also
+  across a parent's end — offers *Replace N selected*. Saved, the first node
+  is a `replace` (`itemWithChildren`) whose `covers` names the others' `_id`s
+  in reading order, and each other is an `exclude` with `itemWithChildren`.
+  The picker then asks the Adapter for generated Contents only
+  (`ReferenceSearchQuery.generatedOnly`), which a host that cannot tell
+  ignores.
+- **Edit a replacement.** A `replace` and every node it covers offer *Edit
+  replacement*: *Change content* swaps the Content; *Extend above* / *Extend
+  below* take in the neighbouring row — below, the node after the run's last
+  branch; above, the row before its first node — also across a parent's end,
+  and only a plain `include` holding no values; *Shrink from above* / *Shrink
+  from below* give back the first or the last node, which return as
+  `include`. *Undo replacement* asks first, then sets the replaced node and
+  every covered node to `include`. Saving a replacement that would drop a
+  node's values asks first too.
+- **Preview.** Where the reference Adapter offers `previewReplacement`, the
+  drawer shows what the host renders for the chosen Content and the Contents
+  it stands for; without it, there is no preview step.
+
 An insertion strip never adopts the rows below it, so no node already in the
 tree changes parent by an insert. Later slices add to the row menu and the
-marks: replace, annotate, re-expand, outdated Pins, counters.
+marks: annotate, re-expand, outdated Pins, counters.
 
 ## Read mode
 
@@ -101,6 +131,24 @@ reference: {
 The root is the Content itself. Optional (ADR-0009): absent, a Content is
 added as one node, and nothing is reported. A rejected call is reported
 through `onError`, and the Content is added as one node all the same.
+
+## The `previewReplacement` Adapter method
+
+```ts
+interface PinnedContent { id: string; pin?: string }
+
+reference: {
+  // …
+  previewReplacement?: (request: {
+    with: PinnedContent;      // the Content replacing
+    covers: PinnedContent[];  // what it stands for, replaced node first, in reading order
+  }) => Promise<string>;      // plain text, shown as it is
+}
+```
+
+Optional (ADR-0009): absent, the drawer has no preview step, and nothing is
+reported. Asked again whenever the Content or the run changes; a rejected call
+is reported through `onError`, and the drawer saves all the same.
 
 ## Labels
 

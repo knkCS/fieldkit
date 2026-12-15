@@ -14,6 +14,7 @@ import type {
 	ManipulationMode,
 	ManipulationNode,
 	ManipulationOrigin,
+	ManipulationReplacement,
 } from "../field-types/manipulation-tree";
 import type { ManipulationTreeLabels } from "./manipulation-tree-labels";
 
@@ -511,4 +512,350 @@ export function asPrinted(value: unknown): unknown[] {
 		printed.push(kept.length > 0 ? { ...node, children: kept } : node);
 	}
 	return printed;
+}
+
+/**
+ * A replacement as the replace drawer edits it (ADR-0033): the nodes it
+ * stands for by `_id`, in reading order — the `replace` node first, then
+ * every node its `covers` names — what replaces them, and the `replace`
+ * node's mode. A run of more than one node is always `itemWithChildren`: any
+ * other mode would leave a visible node between the run's members.
+ */
+export interface ReplacementDraft {
+	ids: string[];
+	with?: ManipulationReplacement;
+	mode: ManipulationMode;
+}
+
+/** A row as the replace rules read it: a {@link ManipulationRowLike} that
+ * knows how deep its branch is. */
+type RunRow = ManipulationRowLike & { height: number };
+
+function idOf(node: object): string | undefined {
+	const id = nodeKey(node, "_id");
+	return typeof id === "string" ? id : undefined;
+}
+
+/**
+ * Whether "Replace" is offered on a row: a node below the top level — a law
+ * the Title does not want is deleted — that the Title includes, as an
+ * `include` or an `annotate`. A node left out or replaced already is
+ * brought back, or its replacement edited, first; and a node inside a
+ * left-out branch (`dimmed`, {@link manipulationRowStates}) is not offered:
+ * its replacement would go with the branch and never print.
+ */
+export function replaceable(row: ManipulationRowLike, dimmed = false): boolean {
+	if (row.depth === 0 || dimmed) return false;
+	const intent = nodeKey(row.reference, "intent");
+	return intent === "include" || intent === "annotate";
+}
+
+/** Whether a run may take a node in by extending: an `include` below the top
+ * level holding no values — taking it in makes it an `exclude`, and an
+ * extension must not drop an Author's values without asking. */
+function joinable(row: ManipulationRowLike): boolean {
+	return (
+		row.depth > 0 &&
+		nodeKey(row.reference, "intent") === "include" &&
+		!hasValues(row.reference)
+	);
+}
+
+/** The index of each row by its node's `_id`, the first holding it. */
+function indexById(rows: readonly ManipulationRowLike[]): Map<string, number> {
+	const at = new Map<string, number>();
+	rows.forEach((row, index) => {
+		const id = idOf(row.reference);
+		if (id !== undefined && !at.has(id)) at.set(id, index);
+	});
+	return at;
+}
+
+/** The index just past the branch of `rows[index]`. */
+function pastBranch(
+	rows: readonly ManipulationRowLike[],
+	index: number,
+): number {
+	let at = index + 1;
+	while (at < rows.length && rows[at].depth > rows[index].depth) at++;
+	return at;
+}
+
+/**
+ * The run a selection forms, its `_id`s in reading order — or null when it
+ * forms none: every selected node {@link replaceable}, none inside another's
+ * branch, and between two of them no node the Title shows — only the
+ * earlier one's branch, which goes with it, and nodes left out already
+ * ({@link manipulationRowStates}). A run may cross a parent's end: reading
+ * order runs on past it (ADR-0033). The same rule `validateValue` holds a
+ * `replace`'s `covers` to.
+ */
+export function selectionRun(
+	rows: readonly RunRow[],
+	selected: ReadonlySet<string>,
+): string[] | null {
+	const members: number[] = [];
+	rows.forEach((row, index) => {
+		const id = idOf(row.reference);
+		if (id !== undefined && selected.has(id)) members.push(index);
+	});
+	if (members.length === 0) return null;
+	const states = manipulationRowStates(rows);
+	for (let k = 0; k < members.length; k++) {
+		const index = members[k];
+		if (!replaceable(rows[index], states[index].dimmed)) return null;
+		const next = members[k + 1];
+		if (next === undefined) break;
+		const end = pastBranch(rows, index);
+		if (next < end) return null;
+		for (let at = end; at < next; at++) {
+			if (!states[at].dimmed) return null;
+		}
+	}
+	return members.map((index) => idOf(rows[index].reference) as string);
+}
+
+/**
+ * The run of the replacement a node takes part in — the `replace` node
+ * itself, or one its `covers` names — read back as a
+ * {@link ReplacementDraft}; null when the node takes part in none.
+ */
+export function replacementOf(
+	rows: readonly ManipulationRowLike[],
+	id: string,
+): ReplacementDraft | null {
+	const at = indexById(rows);
+	let index = at.get(id);
+	if (index === undefined) return null;
+	if (nodeKey(rows[index].reference, "intent") !== "replace") {
+		const owner = rows.findIndex((row) => {
+			const covers = nodeKey(row.reference, "covers");
+			return (
+				nodeKey(row.reference, "intent") === "replace" &&
+				Array.isArray(covers) &&
+				covers.includes(id)
+			);
+		});
+		if (owner < 0) return null;
+		index = owner;
+	}
+	const node = rows[index].reference;
+	const covers = nodeKey(node, "covers");
+	const replacement = nodeKey(node, "with");
+	const mode = nodeKey(node, "mode");
+	const draft: ReplacementDraft = {
+		ids: [
+			idOf(node) as string,
+			...(Array.isArray(covers)
+				? covers.filter((each): each is string => typeof each === "string")
+				: []),
+		],
+		mode:
+			typeof mode === "string"
+				? (mode as ManipulationMode)
+				: "itemWithChildren",
+	};
+	if (isPlainObject(replacement) && typeof replacement.id === "string") {
+		draft.with =
+			typeof replacement.pin === "string"
+				? { id: replacement.id, pin: replacement.pin }
+				: { id: replacement.id };
+	}
+	return draft;
+}
+
+/**
+ * The run grown by the neighbouring node on one side (User Story 17), or
+ * null where there is none to take: below, the node right after the last
+ * member's branch; above, the row right before the first member — the last
+ * of a branch above, when there is one, so a run grows across a parent's end
+ * either way. Never an ancestor of the run, which would take the run into its
+ * own branch, nor a law, nor a node that is not a plain `include`
+ * ({@link joinable}), nor one inside a left-out branch: taken in above, it
+ * would become the `replace`, which that branch takes out of the print, and
+ * the run would print nothing in its place.
+ */
+export function extendRun(
+	rows: readonly RunRow[],
+	ids: readonly string[],
+	side: "above" | "below",
+): string[] | null {
+	const at = indexById(rows);
+	if (ids.length === 0) return null;
+	if (side === "below") {
+		const last = at.get(ids[ids.length - 1]);
+		if (last === undefined) return null;
+		const index = pastBranch(rows, last);
+		const candidate = rows[index];
+		if (!candidate || !joinable(candidate) || dimmedAt(rows, index)) {
+			return null;
+		}
+		return [...ids, idOf(candidate.reference) as string];
+	}
+	const first = at.get(ids[0]);
+	if (first === undefined || first === 0) return null;
+	const candidate = rows[first - 1];
+	// The row right before a node is its parent, or the end of a branch
+	// beside it: shallower means the parent.
+	if (
+		candidate.depth < rows[first].depth ||
+		!joinable(candidate) ||
+		dimmedAt(rows, first - 1)
+	) {
+		return null;
+	}
+	return [idOf(candidate.reference) as string, ...ids];
+}
+
+/** Whether the row at `index` sits inside a left-out branch. */
+function dimmedAt(
+	rows: readonly ManipulationRowLike[],
+	index: number,
+): boolean {
+	return manipulationRowStates(rows)[index]?.dimmed ?? false;
+}
+
+/** The run without its first or last node; null where only one is left —
+ * a replacement covering nothing is undone instead. */
+export function shrinkRun(
+	ids: readonly string[],
+	side: "above" | "below",
+): string[] | null {
+	if (ids.length < 2) return null;
+	return side === "above" ? ids.slice(1) : ids.slice(0, -1);
+}
+
+/** Rewrites every node whose `_id` `edits` names, anywhere in the tree. */
+function editByIds(
+	value: unknown,
+	edits: ReadonlyMap<
+		string,
+		(node: Record<string, unknown>) => Record<string, unknown>
+	>,
+): unknown[] {
+	const entries: unknown[] = Array.isArray(value) ? value : [];
+	return entries.map((entry) => {
+		if (!isPlainObject(entry)) return entry;
+		const edit =
+			typeof entry._id === "string" ? edits.get(entry._id) : undefined;
+		let next = edit ? edit(entry) : entry;
+		if (Array.isArray(entry.children)) {
+			next = { ...next, children: editByIds(entry.children, edits) };
+		}
+		return next;
+	});
+}
+
+/** A node brought back as an `include`: its `mode`, `with` and `covers`
+ * gone, its values kept where they are an `include`'s already. */
+function asInclude(node: Record<string, unknown>): Record<string, unknown> {
+	const {
+		values,
+		mode: _mode,
+		intent: _intent,
+		with: _with,
+		covers: _covers,
+		...rest
+	} = node;
+	const back: Record<string, unknown> = { ...rest, intent: "include" };
+	if (values !== undefined && actsAsInclude(node)) back.values = values;
+	return back;
+}
+
+/**
+ * The stored value with a replacement saved (ADR-0033): the run's first node
+ * a `replace` with `mode` and `with` — and `covers` naming the others, in
+ * reading order, where there are others — and every other node an `exclude`
+ * with `itemWithChildren`, so a reader ignoring `covers` leaves it out all
+ * the same. Values the `replace` cannot hold go ({@link losesValues}).
+ *
+ * `previous` is the run as it stood before an edit: a node it held that the
+ * draft no longer does comes back as an `include`.
+ */
+export function withReplacement(
+	value: unknown,
+	draft: ReplacementDraft,
+	previous: readonly string[] = [],
+): unknown[] {
+	const [first, ...covers] = draft.ids;
+	const mode: ManipulationMode =
+		covers.length > 0 ? "itemWithChildren" : draft.mode;
+	const edits = new Map<
+		string,
+		(node: Record<string, unknown>) => Record<string, unknown>
+	>();
+	for (const id of previous) {
+		if (!draft.ids.includes(id)) edits.set(id, asInclude);
+	}
+	edits.set(first, (node) => {
+		const {
+			values,
+			mode: _mode,
+			intent: _intent,
+			with: _with,
+			covers: _covers,
+			...rest
+		} = node;
+		const replaced: Record<string, unknown> = {
+			...rest,
+			intent: "replace",
+			mode,
+		};
+		if (draft.with) replaced.with = draft.with;
+		if (covers.length > 0) replaced.covers = covers;
+		if (values !== undefined && !losesValues(node, mode)) {
+			replaced.values = values;
+		}
+		return replaced;
+	});
+	for (const id of covers) {
+		edits.set(id, (node) => {
+			const {
+				values: _values,
+				mode: _mode,
+				intent: _intent,
+				with: _with,
+				covers: _covers,
+				...rest
+			} = node;
+			return { ...rest, intent: "exclude", mode: "itemWithChildren" };
+		});
+	}
+	return editByIds(value, edits);
+}
+
+/** The stored value with a replacement undone: every node of its run an
+ * `include` again (User Story 19). The editor has asked first. */
+export function withoutReplacement(
+	value: unknown,
+	ids: readonly string[],
+): unknown[] {
+	return editByIds(value, new Map(ids.map((id) => [id, asInclude])));
+}
+
+/**
+ * The Contents a replacement stands for, in reading order, each with its Pin
+ * — what the reference Adapter's `previewReplacement` is told it covers. A
+ * host has no use for `_id`s; it renders an NA-Vermerk from the Contents.
+ */
+export function replacedContents(
+	rows: readonly ManipulationRowLike[],
+	ids: readonly string[],
+): ManipulationReplacement[] {
+	const at = indexById(rows);
+	const contents: ManipulationReplacement[] = [];
+	for (const id of ids) {
+		const index = at.get(id);
+		if (index === undefined) continue;
+		const node = rows[index].reference;
+		const content = nodeKey(node, "id");
+		if (typeof content !== "string") continue;
+		const pin = nodeKey(node, "pin");
+		contents.push(
+			typeof pin === "string" && pin !== ""
+				? { id: content, pin }
+				: { id: content },
+		);
+	}
+	return contents;
 }

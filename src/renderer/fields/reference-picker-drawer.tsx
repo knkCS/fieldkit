@@ -158,6 +158,13 @@ export interface ReferencePickerDrawerProps {
 	 * state this exists to end.
 	 */
 	destination: string;
+	/**
+	 * Asks the Adapter for generated Contents only
+	 * (`ReferenceSearchQuery.generatedOnly`) — the Manipulation Tree's
+	 * replace drawer picking a run's NA-Vermerk. Sent only when true, so
+	 * every other browse sends the query it always did.
+	 */
+	generatedOnly?: boolean;
 	title?: string;
 }
 
@@ -205,6 +212,7 @@ export function ReferencePickerDrawer({
 	pinMode = "none",
 	destination,
 	title = "Add reference",
+	generatedOnly = false,
 }: ReferencePickerDrawerProps) {
 	const { adapters, getAllPlugins } = useFieldKit();
 	const adapter = adapters.reference;
@@ -301,6 +309,7 @@ export function ReferencePickerDrawer({
 				query,
 				filters,
 				excludeIds,
+				...(generatedOnly ? { generatedOnly: true } : {}),
 				page,
 				page_size: PAGE_SIZE,
 			})
@@ -326,7 +335,17 @@ export function ReferencePickerDrawer({
 		return () => {
 			cancelled = true;
 		};
-	}, [adapter, open, blueprintIds, excludeIds, query, filters, page, report]);
+	}, [
+		adapter,
+		open,
+		blueprintIds,
+		excludeIds,
+		generatedOnly,
+		query,
+		filters,
+		page,
+		report,
+	]);
 
 	function handlePick(row: Record<string, unknown>) {
 		const content = items.find((item) => item.id === row.id);

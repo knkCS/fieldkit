@@ -1,12 +1,17 @@
 // src/publishing/fields/__tests__/manipulation-tree-model.test.ts
 import { describe, expect, it } from "vitest";
+import { builtInFieldTypes } from "../../../schema/field-types";
 import { readReferenceTree } from "../../../schema/reference-tree";
+import type { Field } from "../../../schema/types";
+import { validateValue } from "../../../schema/validate-value";
+import { publishingFieldTypes } from "../..";
 import type { ManipulationNode } from "../../field-types/manipulation-tree";
 import { DEFAULT_MANIPULATION_TREE_LABELS as labels } from "../manipulation-tree-labels";
 import {
 	addedNode,
 	asPrinted,
 	coveredNodeIds,
+	extendRun,
 	hasAuthoredIntentsBelow,
 	isDeletable,
 	leaveOutOptions,
@@ -16,11 +21,18 @@ import {
 	manipulationMarks,
 	manipulationRowStates,
 	markMovedAt,
+	replaceable,
+	replacedContents,
+	replacementOf,
+	selectionRun,
+	shrinkRun,
 	topLevelContentIds,
 	withBroughtBackAt,
 	withLeftOutAt,
 	withoutMovedAt,
+	withoutReplacement,
 	withPinAt,
+	withReplacement,
 } from "../manipulation-tree-model";
 
 function counter() {
@@ -523,5 +535,297 @@ describe("as printed", () => {
 	it("keeps entries that are not nodes out of it", () => {
 		expect(asPrinted([null, "x", n("a")])).toEqual([n("a")]);
 		expect(asPrinted(undefined)).toEqual([]);
+	});
+});
+
+describe("replacing", () => {
+	function n(
+		id: string,
+		extra: Partial<ManipulationNode> = {},
+	): ManipulationNode {
+		return {
+			_id: id,
+			id: `c-${id}`,
+			intent: "include",
+			origin: "toc",
+			...extra,
+		};
+	}
+
+	/** Two laws: a with a section a1 (a1x, a1y), a2 and a3; b with b1, b2. */
+	function title(
+		edit: Record<string, Partial<ManipulationNode>> = {},
+	): ManipulationNode[] {
+		const at = (id: string, children?: ManipulationNode[]) =>
+			n(id, { ...(children ? { children } : {}), ...edit[id] });
+		const root = (id: string, children: ManipulationNode[]) => {
+			const { origin: _o, ...node } = at(id, children);
+			return node;
+		};
+		return [
+			root("a", [at("a1", [at("a1x"), at("a1y")]), at("a2"), at("a3")]),
+			root("b", [at("b1"), at("b2")]),
+		];
+	}
+
+	const spec = [
+		{
+			field_type: "manipulation_tree",
+			config: {
+				name: "Composition",
+				api_accessor: "title",
+				required: false,
+				instructions: "",
+			},
+			settings: { blueprints: [{ blueprint: "law" }] },
+			children: null,
+			system: false,
+		},
+	] as Field[];
+	const plugins = [...builtInFieldTypes, ...publishingFieldTypes];
+	const errors = (value: unknown) =>
+		validateValue(spec, { title: value }, plugins);
+
+	function nodeOf(value: unknown[], id: string): Record<string, unknown> {
+		const row = readReferenceTree(value).find(
+			(each) => each.reference._id === id,
+		);
+		if (!row) throw new Error(id);
+		return row.reference as unknown as Record<string, unknown>;
+	}
+
+	it("offers replacing on included nodes below the top level", () => {
+		const rows = readReferenceTree(
+			title({
+				a2: { intent: "exclude", mode: "itemWithChildren" },
+				a3: { intent: "annotate", values: { t: "x" } },
+			}),
+		);
+		const offered = rows
+			.filter((row) => replaceable(row))
+			.map((row) => row.reference._id);
+		expect(offered).toEqual(["a1", "a1x", "a1y", "a3", "b1", "b2"]);
+	});
+
+	it("saves one node as replace with its mode and with", () => {
+		const next = withReplacement(title(), {
+			ids: ["a1"],
+			with: { id: "na", pin: "na-r1" },
+			mode: "childrenOnly",
+		});
+		expect(nodeOf(next, "a1")).toMatchObject({
+			intent: "replace",
+			mode: "childrenOnly",
+			with: { id: "na", pin: "na-r1" },
+		});
+		expect(nodeOf(next, "a1")).not.toHaveProperty("covers");
+		expect(errors(next)).toEqual([]);
+	});
+
+	it("drops values a mode cannot hold, keeps a childrenOnly include's", () => {
+		const value = title({ a1: { values: { page: 3 } } });
+		const kept = withReplacement(value, {
+			ids: ["a1"],
+			with: { id: "na" },
+			mode: "childrenOnly",
+		});
+		expect(nodeOf(kept, "a1").values).toEqual({ page: 3 });
+		const dropped = withReplacement(value, {
+			ids: ["a1"],
+			with: { id: "na" },
+			mode: "itemWithChildren",
+		});
+		expect(nodeOf(dropped, "a1")).not.toHaveProperty("values");
+	});
+
+	it("saves a run as one replace covering the others, each exclude/itemWithChildren", () => {
+		const next = withReplacement(title(), {
+			ids: ["a1y", "a2"],
+			with: { id: "na" },
+			mode: "itemOnly",
+		});
+		expect(nodeOf(next, "a1y")).toMatchObject({
+			intent: "replace",
+			mode: "itemWithChildren",
+			with: { id: "na" },
+			covers: ["a2"],
+		});
+		expect(nodeOf(next, "a2")).toEqual({
+			_id: "a2",
+			id: "c-a2",
+			origin: "toc",
+			intent: "exclude",
+			mode: "itemWithChildren",
+		});
+		expect(errors(next)).toEqual([]);
+	});
+
+	describe("selectionRun", () => {
+		const run = (value: ManipulationNode[], ids: string[]) =>
+			selectionRun(readReferenceTree(value), new Set(ids));
+
+		it("orders a contiguous selection in reading order, also past a parent's end", () => {
+			expect(run(title(), ["a2", "a1y"])).toEqual(["a1y", "a2"]);
+			expect(run(title(), ["a1", "a2", "a3"])).toEqual(["a1", "a2", "a3"]);
+		});
+
+		it("skips nodes already left out", () => {
+			expect(run(title({ a1y: { intent: "exclude" } }), ["a1x", "a2"])).toEqual(
+				["a1x", "a2"],
+			);
+		});
+
+		it("refuses a visible node between, a node with its child, a law, or nothing", () => {
+			expect(run(title(), ["a1x", "a2"])).toBeNull();
+			expect(run(title(), ["a1", "a1x"])).toBeNull();
+			expect(run(title(), ["a3", "b1"])).toBeNull();
+			expect(run(title(), ["a", "b"])).toBeNull();
+			expect(run(title(), [])).toBeNull();
+		});
+	});
+
+	describe("replacementOf", () => {
+		it("reads a replace back as the run it stands for, from any member", () => {
+			const value = withReplacement(title(), {
+				ids: ["a2", "a3"],
+				with: { id: "na" },
+				mode: "itemWithChildren",
+			});
+			const rows = readReferenceTree(value);
+			const draft = {
+				ids: ["a2", "a3"],
+				with: { id: "na" },
+				mode: "itemWithChildren",
+			};
+			expect(replacementOf(rows, "a2")).toEqual(draft);
+			expect(replacementOf(rows, "a3")).toEqual(draft);
+			expect(replacementOf(rows, "a1")).toBeNull();
+		});
+	});
+
+	describe("extending and shrinking", () => {
+		const rows = readReferenceTree(title());
+
+		it("extends by the neighbouring row, also past a parent's end", () => {
+			expect(extendRun(rows, ["a1y"], "below")).toEqual(["a1y", "a2"]);
+			// The row above a2 is a1y, the last of a1's branch.
+			expect(extendRun(rows, ["a2"], "above")).toEqual(["a1y", "a2"]);
+			// Below a1 comes a2: a1's own branch goes with it.
+			expect(extendRun(rows, ["a1"], "below")).toEqual(["a1", "a2"]);
+			expect(extendRun(rows, ["a2", "a3"], "above")).toEqual([
+				"a1y",
+				"a2",
+				"a3",
+			]);
+		});
+
+		it("never takes in an ancestor, a law, a manipulated node or one with values", () => {
+			expect(extendRun(rows, ["a1"], "above")).toBeNull();
+			expect(extendRun(rows, ["a3"], "below")).toBeNull();
+			expect(extendRun(rows, ["b2"], "below")).toBeNull();
+			const annotated = title({
+				a3: { intent: "annotate", values: { t: "x" } },
+			});
+			expect(
+				extendRun(readReferenceTree(annotated), ["a2"], "below"),
+			).toBeNull();
+			const valued = title({ a3: { values: { page: 1 } } });
+			expect(extendRun(readReferenceTree(valued), ["a2"], "below")).toBeNull();
+		});
+
+		it("never takes in a node inside a left-out branch", () => {
+			const value = title({
+				a1: { intent: "exclude", mode: "itemWithChildren" },
+			});
+			const left = readReferenceTree(value);
+			expect(extendRun(left, ["a2"], "above")).toBeNull();
+			expect(selectionRun(left, new Set(["a1y", "a2"]))).toBeNull();
+			const states = manipulationRowStates(left);
+			expect(
+				left
+					.filter((row, index) => replaceable(row, states[index].dimmed))
+					.map((row) => row.reference._id),
+			).toEqual(["a2", "a3", "b1", "b2"]);
+		});
+
+		it("shrinks by the first or last node, never to nothing", () => {
+			expect(shrinkRun(["a2", "a3", "b2"], "above")).toEqual(["a3", "b2"]);
+			expect(shrinkRun(["a2", "a3", "b2"], "below")).toEqual(["a2", "a3"]);
+			expect(shrinkRun(["a2"], "below")).toBeNull();
+		});
+
+		it("saves an edit: the old run's nodes left behind come back as include", () => {
+			const before = withReplacement(title(), {
+				ids: ["a1y", "a2", "a3"],
+				with: { id: "na" },
+				mode: "itemWithChildren",
+			});
+			expect(errors(before)).toEqual([]);
+			const shrunk = withReplacement(
+				before,
+				{
+					ids: ["a2"],
+					with: { id: "other", pin: "o1" },
+					mode: "itemWithChildren",
+				},
+				["a1y", "a2", "a3"],
+			);
+			expect(nodeOf(shrunk, "a1y")).toEqual({
+				_id: "a1y",
+				id: "c-a1y",
+				origin: "toc",
+				intent: "include",
+			});
+			expect(nodeOf(shrunk, "a2")).toMatchObject({
+				intent: "replace",
+				with: { id: "other", pin: "o1" },
+			});
+			expect(nodeOf(shrunk, "a2")).not.toHaveProperty("covers");
+			expect(nodeOf(shrunk, "a3").intent).toBe("include");
+			expect(errors(shrunk)).toEqual([]);
+
+			const grown = withReplacement(
+				before,
+				{
+					ids: ["a1x", "a1y", "a2", "a3"],
+					with: { id: "na" },
+					mode: "itemWithChildren",
+				},
+				["a1y", "a2", "a3"],
+			);
+			expect(nodeOf(grown, "a1x")).toMatchObject({
+				intent: "replace",
+				covers: ["a1y", "a2", "a3"],
+			});
+			expect(nodeOf(grown, "a1y")).not.toHaveProperty("with");
+			expect(nodeOf(grown, "a1y")).not.toHaveProperty("covers");
+			expect(nodeOf(grown, "a1y")).toMatchObject({ intent: "exclude" });
+			expect(errors(grown)).toEqual([]);
+		});
+	});
+
+	it("undoes a replacement: every node of the run back to include", () => {
+		const before = withReplacement(title({ a2: { values: { page: 1 } } }), {
+			ids: ["a2", "a3"],
+			with: { id: "na" },
+			mode: "itemWithChildren",
+		});
+		const next = withoutReplacement(before, ["a2", "a3"]);
+		expect(nodeOf(next, "a2")).toEqual({
+			_id: "a2",
+			id: "c-a2",
+			origin: "toc",
+			intent: "include",
+		});
+		expect(nodeOf(next, "a3").intent).toBe("include");
+		expect(errors(next)).toEqual([]);
+	});
+
+	it("names the Contents a replacement stands for, in reading order", () => {
+		const rows = readReferenceTree(title({ a3: { pin: "a3-r2" } }));
+		expect(replacedContents(rows, ["a2", "a3"])).toEqual([
+			{ id: "c-a2" },
+			{ id: "c-a3", pin: "a3-r2" },
+		]);
 	});
 });
