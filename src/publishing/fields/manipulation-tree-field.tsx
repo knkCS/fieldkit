@@ -57,6 +57,7 @@ import {
 import {
 	addedNode,
 	annotatable,
+	annotationOf,
 	coveredNodeIds,
 	hasAuthoredIntentsBelow,
 	isDeletable,
@@ -553,10 +554,6 @@ export function ManipulationTreeField({
 							value: "editorial-details",
 							label: labels.editorialDetails,
 							onSelect: () => {
-								const { intent, values } = row.reference as {
-									intent?: unknown;
-									values?: Record<string, unknown>;
-								};
 								setAnnotating({
 									path: row.path,
 									title: fillLabel(labels.editorialDetailsTitle, {
@@ -564,7 +561,7 @@ export function ManipulationTreeField({
 									}),
 									// An `include`'s values are its Reference Spec's,
 									// not an annotation to start from.
-									initial: intent === "annotate" ? values : undefined,
+									initial: annotationOf(row.reference),
 								});
 							},
 						});

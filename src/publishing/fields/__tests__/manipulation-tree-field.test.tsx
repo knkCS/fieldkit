@@ -1420,6 +1420,61 @@ describe("ManipulationTreeField annotating", { timeout: 30_000 }, () => {
 		);
 	});
 
+	it("annotates nothing on a default it was never given, and clears past a required Field", async () => {
+		const user = userEvent.setup();
+		const flag = {
+			field_type: "boolean",
+			config: {
+				name: "Ohne Seitenzahl",
+				api_accessor: "flag",
+				required: false,
+				instructions: "",
+			},
+			settings: {},
+			children: null,
+			system: false,
+		} as Field;
+		const required = {
+			...textField("Redaktioneller Titel", "redtitel"),
+			config: {
+				...textField("Redaktioneller Titel", "redtitel").config,
+				required: true,
+			},
+		} as Field;
+		const value = law();
+		value[0].children = [
+			node("article-2", {
+				pin: "r",
+				intent: "annotate",
+				values: { redtitel: "Vorwort" },
+			}),
+			node("article-3", { pin: "r" }),
+		];
+		renderTree(value, {
+			field: treeField({ annotation_spec: [required, flag] }),
+		});
+		await screen.findByText("Catalogues explained");
+		// Saving an untouched drawer: the boolean's `false` is its default, not
+		// an annotation (and the required title is not asked for, as nothing is
+		// given).
+		await choose(user, "Catalogues explained", "Editorial details");
+		await screen.findByTestId("manipulation-annotation-drawer");
+		await user.click(screen.getByRole("button", { name: "Save" }));
+		await waitFor(() =>
+			expect(screen.queryByTestId("manipulation-annotation-drawer")).toBeNull(),
+		);
+		expect(stored()[0].children?.[1]).toEqual(node("article-3", { pin: "r" }));
+
+		await choose(user, "Dogs of the world", "Editorial details");
+		const drawer = await screen.findByTestId("manipulation-annotation-drawer");
+		await user.clear(within(drawer).getByLabelText(/Redaktioneller Titel/));
+		await user.click(screen.getByRole("button", { name: "Save" }));
+		await waitFor(() =>
+			expect(stored()[0].children?.[0].intent).toBe("include"),
+		);
+		expect(stored()[0].children?.[0]).not.toHaveProperty("values");
+	});
+
 	it("shows the annotation beside the name in read mode", async () => {
 		const value = law();
 		value[0].children = [

@@ -23,10 +23,11 @@ import {
 } from "../../schema/reference";
 import { declaredReferenceFields } from "../../schema/reference-spec";
 import type { Field } from "../../schema/types";
-import { isPlainObject } from "../../schema/unset";
+import { canonicalValue } from "../../schema/unset";
 import { getDefaultValues, specToZodSchema } from "../../schema/zod-builder";
 import type { ManipulationTreeSettings } from "../field-types/manipulation-tree";
 import type { ManipulationTreeLabels } from "./manipulation-tree-labels";
+import { annotationOf } from "./manipulation-tree-model";
 
 /** The node-level Reference Spec's Fields an Author is asked for — the
  * entries of `annotation_spec` that are Fields and produce a value, by the
@@ -49,8 +50,8 @@ export function annotationText(
 	fields: readonly Field[],
 	plugins: readonly FieldTypePlugin[],
 ): string {
-	const { intent, values } = node as { intent?: unknown; values?: unknown };
-	if (intent !== "annotate" || !isPlainObject(values)) return "";
+	const values = annotationOf(node);
+	if (!values) return "";
 	return fields
 		.map((field) =>
 			valueText(field, values[field.config.api_accessor], plugins),
@@ -125,6 +126,33 @@ export function linkedSpecName(
 }
 
 /**
+ * The values an Author gave: Unset stripped (ADR-0021), and so is a value
+ * still at its Field's default. A boolean seeds `false` and a number may
+ * seed `0`, and neither is Unset — without this, saving an untouched drawer
+ * would annotate the node with defaults nobody chose, and a drawer holding
+ * such a Field could never be cleared back to an `include`.
+ */
+function givenValues(
+	values: Record<string, unknown>,
+	defaults: Record<string, unknown>,
+): Record<string, unknown> {
+	const given: Record<string, unknown> = {};
+	for (const [key, value] of Object.entries(values)) {
+		const canonical = canonicalValue(value);
+		if (canonical === undefined) continue;
+		if (
+			key in defaults &&
+			JSON.stringify(canonicalValue(defaults[key])) ===
+				JSON.stringify(canonical)
+		) {
+			continue;
+		}
+		given[key] = canonical;
+	}
+	return given;
+}
+
+/**
  * A node's editorial details, in a drawer (ADR-0033). It edits a **draft**
  * in a form of its own, seeded from the node's annotation and validated by
  * the annotation Spec's own Schema, as a Virtual Table row's drawer does: an
@@ -155,14 +183,28 @@ export function ManipulationAnnotationDrawer({
 		() => zodResolver(specToZodSchema(spec, plugins)),
 		[spec, plugins],
 	);
+	const fieldDefaults = useMemo(
+		() => getDefaultValues(spec, plugins),
+		[spec, plugins],
+	);
 	const defaults = useMemo(
-		() => ({ ...getDefaultValues(spec, plugins), ...initialValues }),
-		[spec, plugins, initialValues],
+		() => ({ ...fieldDefaults, ...initialValues }),
+		[fieldDefaults, initialValues],
 	);
 	const methods = useForm({ resolver, defaultValues: defaults });
-	// Every value cleared is a save too: it hands back nothing set, which
-	// takes the annotation off (withAnnotationAt).
-	const submit = methods.handleSubmit((values) => onSave(values));
+	const submit = () => {
+		const given = givenValues(methods.getValues(), fieldDefaults);
+		// Nothing given is "no annotation", saved as it stands: the annotation
+		// Spec's own rules — a required Field — are for an annotation, and
+		// must not stand between an Author and clearing one.
+		if (Object.keys(given).length === 0) {
+			onSave({});
+			return;
+		}
+		void methods.handleSubmit((values) =>
+			onSave(givenValues(values, fieldDefaults)),
+		)();
+	};
 
 	return (
 		<DrawerRoot

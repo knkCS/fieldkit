@@ -912,3 +912,14 @@ export function withAnnotationAt(
 		return { ...rest, intent: "include" };
 	});
 }
+
+/** An `annotate` node's annotation — its values — or `undefined` for any
+ * other node, or one holding none. */
+export function annotationOf(
+	node: object,
+): Record<string, unknown> | undefined {
+	const values = nodeKey(node, "values");
+	return nodeKey(node, "intent") === "annotate" && isPlainObject(values)
+		? values
+		: undefined;
+}
