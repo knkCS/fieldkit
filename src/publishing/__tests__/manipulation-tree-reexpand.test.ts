@@ -12,6 +12,7 @@ import { publishingFieldTypes } from "..";
 import type { ManipulationNode } from "../field-types/manipulation-tree";
 import {
 	mergeReexpansionDiffs,
+	reexpandAll,
 	reexpandManipulationTree,
 	reexpansionChangesNothing,
 } from "../field-types/manipulation-tree-reexpand";
@@ -492,5 +493,46 @@ describe("reexpandManipulationTree", () => {
 			repinned: [],
 			lost: [],
 		});
+	});
+
+	it("re-expands several laws in turn, each reading the tree the last one made", () => {
+		const other: N = {
+			_id: "n-other",
+			id: "other",
+			intent: "include",
+			pin: "other-r1",
+			// p2 is the first law's paragraph, moved here.
+			children: [t("o1"), t("p2", { moved: true })],
+		};
+		const { value, diff } = reexpandAll(
+			[law([t("p1")]), other],
+			[
+				{ rootId: "n-law", toc: toc([c("p1"), c("p2", [], "p2-r2")]) },
+				{
+					rootId: "n-other",
+					toc: { id: "other", pin: "other-r1", children: [c("o1"), c("o2")] },
+				},
+				{ rootId: "n-gone", toc: toc([]) },
+			],
+			counter(),
+		);
+		expect(shape(value)).toEqual([
+			"law",
+			"  p1",
+			"other",
+			"  o1",
+			// After the sibling before it, as the Author left it.
+			"  p2",
+			"  o2",
+		]);
+		// p2 is claimed by its own law once, and kept by the other as an
+		// Author's move: not removed, not added twice.
+		expect(find(value, "n-p2")).toMatchObject({ moved: true, pin: "p2-r2" });
+		expect(diff.added).toEqual([{ _id: "new-1", id: "o2" }]);
+		expect(diff.removed).toEqual([]);
+		expect(diff.repinned).toEqual([
+			{ _id: "n-p2", id: "p2", from: "p2-r1", to: "p2-r2" },
+		]);
+		valid(value);
 	});
 });

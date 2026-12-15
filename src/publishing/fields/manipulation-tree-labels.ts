@@ -180,9 +180,9 @@ export interface ManipulationTreeLabels {
 	reexpandRepinned?: string;
 	/** One re-pinned node; `{name}`, `{from}`, `{to}`. */
 	reexpandRepin?: string;
-	/** The heading of the manipulations losing their target. */
+	/** The heading of the Intents losing their target. */
 	reexpandLost?: string;
-	/** A manipulation lost with its node; `{name}`, `{intent}`. */
+	/** An Intent lost with its node; `{name}`, `{intent}`. */
 	reexpandLostRemoved?: string;
 	/** A left-out node its replacement no longer covers; `{name}`. */
 	reexpandLostUncovered?: string;
@@ -283,7 +283,7 @@ export const DEFAULT_MANIPULATION_TREE_LABELS: Required<ManipulationTreeLabels> 
 		reexpandMoved: "Moved by the table of contents",
 		reexpandRepinned: "Re-pinned",
 		reexpandRepin: "{name}: {from} → {to}",
-		reexpandLost: "Manipulations losing their target",
+		reexpandLost: "Intents losing their target",
 		reexpandLostRemoved: "{name}: {intent}",
 		reexpandLostUncovered: "{name}: no longer covered by its replacement",
 		pinOf: "Release of {name}: {label}",

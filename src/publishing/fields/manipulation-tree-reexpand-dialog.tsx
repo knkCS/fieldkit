@@ -40,7 +40,7 @@ function idsOf(diff: ReexpansionDiff | null): string[] {
 /**
  * Re-Expansion's confirmation (ADR-0033): what re-reading a law's table of
  * contents changes — new, removed, moved and re-pinned nodes, and the
- * manipulations losing their target — before anything does. Confirming
+ * Intents losing their target — before anything does. Confirming
  * applies it; cancelling changes nothing. `diff` is null while the tables of
  * contents are still on their way.
  */

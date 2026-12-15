@@ -122,7 +122,7 @@ the rows in view — are the Reference Tree's.
   pure function (`reexpandManipulationTree`, in
   `field-types/manipulation-tree-reexpand.ts`); a dialog lists the nodes
   that are new, removed, moved by the new table of contents and re-pinned,
-  and every manipulation losing its target, before anything changes.
+  and every Intent losing its target, before anything changes.
   *Apply* writes the tree to the form; *Cancel* changes nothing. Nodes are
   matched within the law by Content id and occurrence; a matched node keeps
   its `_id`, Intent, `mode`, `values`, `covers`, `with`, `origin` and
@@ -131,8 +131,10 @@ the rows in view — are the Reference Tree's.
   as it stands); a vanished node goes and leaves every `covers`. A `moved`
   node keeps its parent and position, and a `manual` node its parent — each
   at the end of its law when that parent is gone. A moved node whose Content
-  the new table of contents does not list is left where it is: it may be
-  another law's. A run a newly visible node interrupts ends before it; the
+  the new table of contents does not list is left where it is, and the
+  dialog does not list it: it may be another law's, and the value does not
+  record which law a node came from. A `manual` node keeps its whole branch —
+  the Content the Author inserted, with its own table of contents. A run a newly visible node interrupts ends before it; the
   nodes cut off stay left out and are listed as losing their replacement.
 
 An insertion strip never adopts the rows below it, so no node already in the

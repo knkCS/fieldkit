@@ -51,9 +51,9 @@ import type {
 	ManipulationTreeSettings,
 } from "../field-types/manipulation-tree";
 import {
-	mergeReexpansionDiffs,
+	type FreshToc,
 	type ReexpansionDiff,
-	reexpandManipulationTree,
+	reexpandAll,
 } from "../field-types/manipulation-tree-reexpand";
 import {
 	fillLabel,
@@ -139,12 +139,6 @@ interface AnnotationSession {
 	initial: Record<string, unknown> | undefined;
 }
 
-/** One document root's fresh table of contents, as `toc` answered it. */
-interface FreshToc {
-	rootId: string;
-	toc: TocNode;
-}
-
 /** The re-expansion dialog while it is open: its title, and — once every
  * table of contents asked for has answered — the tree they make of the value
  * they were applied to, and the diff it shows. A token tells a late answer
@@ -158,27 +152,6 @@ interface ReexpandSession {
 		value: ManipulationNode[];
 		diff: ReexpansionDiff;
 	} | null;
-}
-
-/** Every table of contents applied in turn — each law's re-expansion reads
- * the tree the one before it made — and their diffs as one. */
-function reexpandAll(
-	value: unknown,
-	tocs: readonly FreshToc[],
-): { value: ManipulationNode[]; diff: ReexpansionDiff } {
-	let current: unknown = value;
-	const diffs: ReexpansionDiff[] = [];
-	for (const { rootId, toc } of tocs) {
-		const result = reexpandManipulationTree(current, rootId, toc);
-		// A root removed meanwhile has nothing to re-read into.
-		if (!result) continue;
-		current = result.value;
-		diffs.push(result.diff);
-	}
-	return {
-		value: Array.isArray(current) ? (current as ManipulationNode[]) : [],
-		diff: mergeReexpansionDiffs(diffs),
-	};
 }
 
 /** The label of each leave-out mode's row action. */

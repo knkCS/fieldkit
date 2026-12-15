@@ -52,7 +52,7 @@ export interface ReexpansionDiff {
 	moved: ReexpansionNodeRef[];
 	/** Nodes whose Pin changed. */
 	repinned: ReexpansionRepin[];
-	/** Manipulations that lose their target. */
+	/** Intents an Author set that lose their target. */
 	lost: ReexpansionLoss[];
 }
 
@@ -83,6 +83,36 @@ export function mergeReexpansionDiffs(
 		repinned: diffs.flatMap((d) => d.repinned),
 		lost: diffs.flatMap((d) => d.lost),
 	};
+}
+
+/** One document root's fresh table of contents, as `toc` answered it. */
+export interface FreshToc {
+	rootId: string;
+	toc: TocNode;
+}
+
+/**
+ * Several document roots re-expanded in turn — what the toolbar's "every
+ * law" does: each re-expansion reads the tree the one before it made, so a
+ * node one law claims is not built twice, and the diffs are shown as one. A
+ * root no longer in the tree is skipped: it has nothing to re-read into.
+ */
+export function reexpandAll(
+	value: unknown,
+	tocs: readonly FreshToc[],
+	fresh: () => string = mintId,
+): ReexpansionResult {
+	let current: ManipulationNode[] = Array.isArray(value)
+		? (value as ManipulationNode[])
+		: [];
+	const diffs: ReexpansionDiff[] = [];
+	for (const { rootId, toc } of tocs) {
+		const result = reexpandManipulationTree(current, rootId, toc, fresh);
+		if (!result) continue;
+		current = result.value;
+		diffs.push(result.diff);
+	}
+	return { value: current, diff: mergeReexpansionDiffs(diffs) };
 }
 
 type Node = ManipulationNode;
