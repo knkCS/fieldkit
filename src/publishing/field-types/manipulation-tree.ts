@@ -649,7 +649,8 @@ export function manipulationTreeSettingsRules(
  * control (#486): adding a Content — with its table of contents where the
  * reference Adapter offers `toc` — inserting it at a place and depth, its
  * marks, Pins and delete; {@link ManipulationTreeRead} draws the same tree in
- * read mode. Applying the intents for a Title's output stays contenthub's. A
+ * read mode, and {@link ManipulationTreeSettingsEditor} configures it in the
+ * spec editor's panel (#494). Applying the intents for a Title's output stays contenthub's. A
  * Consumer still attaches its own `fieldComponent` by spreading the plugin
  * (`{ ...manipulationTreePlugin, fieldComponent: Mine }`).
  */
