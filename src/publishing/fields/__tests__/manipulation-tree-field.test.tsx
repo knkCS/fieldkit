@@ -67,6 +67,8 @@ interface RenderOptions {
 	field?: Field;
 	mode?: "edit" | "read";
 	labels?: SpecFormLabels;
+	/** Adapters beside the reference one. */
+	adapters?: Omit<FieldKitAdapters, "reference">;
 }
 
 function renderTree(
@@ -76,13 +78,17 @@ function renderTree(
 		field = treeField(),
 		mode = "edit",
 		labels,
+		adapters,
 	}: RenderOptions = {},
 ) {
 	function Harness() {
 		const methods = useForm({ defaultValues: { [ACCESSOR]: value } });
 		return (
 			<ChakraProvider value={defaultSystem}>
-				<FieldKitProvider plugins={plugins} adapters={{ reference: adapter }}>
+				<FieldKitProvider
+					plugins={plugins}
+					adapters={{ ...adapters, reference: adapter }}
+				>
 					<FormProvider {...methods}>
 						<SpecForm
 							schema={[field]}
@@ -1245,5 +1251,248 @@ describe("ManipulationTreeField replacing", { timeout: 30_000 }, () => {
 		await choose(user, "Grace Hopper", "Replace");
 		const plain = await chooseContent(user, "Ada Lovelace");
 		expect(within(plain).queryByText("Preview")).toBeNull();
+	});
+});
+
+describe("ManipulationTreeField annotating", { timeout: 30_000 }, () => {
+	function textField(name: string, accessor: string): Field {
+		return {
+			field_type: "text",
+			config: {
+				name,
+				api_accessor: accessor,
+				required: false,
+				instructions: "",
+			},
+			settings: {},
+			children: null,
+			system: false,
+		} as Field;
+	}
+
+	const annotationSpec = [
+		textField("Redaktioneller Titel", "redtitel"),
+		textField("Kolumnentitel", "kolumne"),
+	];
+
+	async function choose(
+		user: ReturnType<typeof userEvent.setup>,
+		name: string,
+		action: string,
+	) {
+		await user.click(
+			within(rowOf(name)).getByRole("button", { name: `Actions for ${name}` }),
+		);
+		await user.click(await screen.findByRole("menuitem", { name: action }));
+	}
+
+	async function menuOf(
+		user: ReturnType<typeof userEvent.setup>,
+		name: string,
+	) {
+		await user.click(
+			within(rowOf(name)).getByRole("button", { name: `Actions for ${name}` }),
+		);
+		const items = await screen.findAllByRole("menuitem");
+		const labels = items.map((item) => item.textContent);
+		await user.keyboard("{Escape}");
+		return labels;
+	}
+
+	it("edits a top-level node's Reference Spec values into its values", async () => {
+		const user = userEvent.setup();
+		const field = treeField({ spec: [textField("Verlag", "verlag")] });
+		renderTree(law(), { field });
+		await screen.findByText("Cats of the world");
+		await choose(user, "Cats of the world", "Edit values");
+		const drawer = await screen.findByTestId("reference-values-drawer");
+		await user.type(within(drawer).getByLabelText(/Verlag/), "Beck");
+		await waitFor(() => expect(stored()[0].values).toEqual({ verlag: "Beck" }));
+		expect(validateValue([field], { [ACCESSOR]: stored() }, plugins)).toEqual(
+			[],
+		);
+	});
+
+	it("labels the values action after the linked Reference Spec", async () => {
+		const user = userEvent.setup();
+		const field = treeField({
+			blueprints: [
+				{
+					blueprint: "article",
+					spec_blueprint: "verlegerdaten-r1",
+					spec: [textField("Verlag", "verlag")],
+				},
+			],
+		});
+		renderTree(law(), {
+			field,
+			adapters: {
+				blueprint: {
+					getSchema: async () => [],
+					getData: async () => ({ items: [], total: 0 }),
+					resolve: async ({ ids }) =>
+						ids.map((id) => ({ id, name: "Verlegerdaten" })),
+				},
+			},
+		});
+		await screen.findByText("Cats of the world");
+		await waitFor(async () =>
+			expect(await menuOf(user, "Cats of the world")).toContain(
+				"Edit Verlegerdaten",
+			),
+		);
+		await choose(user, "Cats of the world", "Edit Verlegerdaten");
+		const drawer = await screen.findByTestId("reference-values-drawer");
+		await user.type(within(drawer).getByLabelText(/Verlag/), "Beck");
+		await waitFor(() => expect(stored()[0].values).toEqual({ verlag: "Beck" }));
+	});
+
+	it("annotates a node with editorial details, and clearing them includes it again", async () => {
+		const user = userEvent.setup();
+		renderTree(law(), {
+			field: treeField({ annotation_spec: annotationSpec }),
+		});
+		await screen.findByText("Dogs of the world");
+		await choose(user, "Dogs of the world", "Editorial details");
+		let drawer = await screen.findByTestId("manipulation-annotation-drawer");
+		await user.type(
+			within(drawer).getByLabelText(/Redaktioneller Titel/),
+			"Vorwort",
+		);
+		// Nothing is written before Save: the drawer edits a draft.
+		expect(stored()[0].children?.[0].intent).toBe("include");
+		await user.click(screen.getByRole("button", { name: "Save" }));
+		await waitFor(() =>
+			expect(stored()[0].children?.[0]).toMatchObject({
+				intent: "annotate",
+				values: { redtitel: "Vorwort" },
+			}),
+		);
+		await waitFor(() =>
+			expect(
+				within(rowOf("Dogs of the world")).getByText("Annotated"),
+			).toBeTruthy(),
+		);
+		expect(
+			within(rowOf("Dogs of the world")).getByTestId("manipulation-annotation")
+				.textContent,
+		).toBe("Vorwort");
+
+		await choose(user, "Dogs of the world", "Editorial details");
+		drawer = await screen.findByTestId("manipulation-annotation-drawer");
+		const input = within(drawer).getByLabelText(/Redaktioneller Titel/);
+		expect((input as HTMLInputElement).value).toBe("Vorwort");
+		await user.clear(input);
+		await user.click(screen.getByRole("button", { name: "Save" }));
+		await waitFor(() =>
+			expect(stored()[0].children?.[0]).toEqual({
+				_id: "n-article-2",
+				id: "article-2",
+				origin: "toc",
+				pin: "article-2-r1",
+				intent: "include",
+			}),
+		);
+	});
+
+	it("offers editorial details below the top level only, and none without annotation_spec", async () => {
+		const user = userEvent.setup();
+		const { unmount } = renderTree(law(), {
+			field: treeField({ annotation_spec: annotationSpec }),
+		});
+		await screen.findByText("Dogs of the world");
+		expect(await menuOf(user, "Dogs of the world")).toContain(
+			"Editorial details",
+		);
+		expect(await menuOf(user, "Cats of the world")).not.toContain(
+			"Editorial details",
+		);
+		unmount();
+
+		renderTree(law());
+		await screen.findByText("Dogs of the world");
+		expect(await menuOf(user, "Dogs of the world")).not.toContain(
+			"Editorial details",
+		);
+		// No Reference Spec declared, so no values to edit either.
+		expect(await menuOf(user, "Cats of the world")).not.toContain(
+			"Edit values",
+		);
+	});
+
+	it("annotates nothing on a default it was never given, and clears past a required Field", async () => {
+		const user = userEvent.setup();
+		const flag = {
+			field_type: "boolean",
+			config: {
+				name: "Ohne Seitenzahl",
+				api_accessor: "flag",
+				required: false,
+				instructions: "",
+			},
+			settings: {},
+			children: null,
+			system: false,
+		} as Field;
+		const required = {
+			...textField("Redaktioneller Titel", "redtitel"),
+			config: {
+				...textField("Redaktioneller Titel", "redtitel").config,
+				required: true,
+			},
+		} as Field;
+		const value = law();
+		value[0].children = [
+			node("article-2", {
+				pin: "r",
+				intent: "annotate",
+				values: { redtitel: "Vorwort" },
+			}),
+			node("article-3", { pin: "r" }),
+		];
+		renderTree(value, {
+			field: treeField({ annotation_spec: [required, flag] }),
+		});
+		await screen.findByText("Catalogues explained");
+		// Saving an untouched drawer: the boolean's `false` is its default, not
+		// an annotation (and the required title is not asked for, as nothing is
+		// given).
+		await choose(user, "Catalogues explained", "Editorial details");
+		await screen.findByTestId("manipulation-annotation-drawer");
+		await user.click(screen.getByRole("button", { name: "Save" }));
+		await waitFor(() =>
+			expect(screen.queryByTestId("manipulation-annotation-drawer")).toBeNull(),
+		);
+		expect(stored()[0].children?.[1]).toEqual(node("article-3", { pin: "r" }));
+
+		await choose(user, "Dogs of the world", "Editorial details");
+		const drawer = await screen.findByTestId("manipulation-annotation-drawer");
+		await user.clear(within(drawer).getByLabelText(/Redaktioneller Titel/));
+		await user.click(screen.getByRole("button", { name: "Save" }));
+		await waitFor(() =>
+			expect(stored()[0].children?.[0].intent).toBe("include"),
+		);
+		expect(stored()[0].children?.[0]).not.toHaveProperty("values");
+	});
+
+	it("shows the annotation beside the name in read mode", async () => {
+		const value = law();
+		value[0].children = [
+			node("article-2", {
+				intent: "annotate",
+				pin: "r",
+				values: { redtitel: "Vorwort", kolumne: "Einleitung" },
+			}),
+		];
+		renderTree(value, {
+			mode: "read",
+			field: treeField({ annotation_spec: annotationSpec }),
+		});
+		await screen.findByText("Dogs of the world");
+		const row = rowOf("Dogs of the world");
+		expect(within(row).getByText("Annotated")).toBeTruthy();
+		expect(within(row).getByTestId("manipulation-annotation").textContent).toBe(
+			"Vorwort · Einleitung",
+		);
 	});
 });

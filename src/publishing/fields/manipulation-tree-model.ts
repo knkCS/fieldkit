@@ -9,7 +9,7 @@
 import type { TocNode } from "../../renderer/adapters";
 import type { DepthBounds } from "../../schema/reference-tree";
 import { mintId } from "../../schema/row-ids";
-import { isPlainObject } from "../../schema/unset";
+import { canonicalValue, isPlainObject } from "../../schema/unset";
 import type {
 	ManipulationMode,
 	ManipulationNode,
@@ -858,4 +858,68 @@ export function replacedContents(
 		);
 	}
 	return contents;
+}
+
+/**
+ * Whether a row offers editing its Reference Spec values — the Spec its
+ * target's Blueprint chooses (ADR-0008, amended), a law's `verlegerdaten`
+ * (contenthub ADR 0007): a document root, while it acts as an `include`.
+ * Below the top level a node's own data is its annotation instead
+ * ({@link annotatable}).
+ */
+export function referenceValuesEditable(row: ManipulationRowLike): boolean {
+	return row.depth === 0 && actsAsInclude(row.reference);
+}
+
+/**
+ * Whether a row offers "editorial details" — the Field's `annotation_spec`,
+ * an `annotate` node's values (ADR-0033): a node below the top level the
+ * Title keeps, an `include` or an `annotate`. A node left out or replaced has
+ * nothing printed to annotate; a `childrenOnly` one holds an `include`'s
+ * values, which an annotation would replace. Whether the Field has an
+ * `annotation_spec` at all is the caller's to ask.
+ */
+export function annotatable(row: ManipulationRowLike): boolean {
+	if (row.depth === 0) return false;
+	const intent = nodeKey(row.reference, "intent");
+	return intent === "include" || intent === "annotate";
+}
+
+/**
+ * The stored value with editorial details saved on the node at `path`
+ * (ADR-0033), `values` as the drawer handed them back:
+ *
+ * - at least one value left once Unset is stripped (ADR-0021): the node is
+ *   an `annotate` holding exactly those values — an `include`'s Reference
+ *   Spec values it held before give way, an `annotate` holding the
+ *   annotation Spec's alone;
+ * - none: an `annotate` goes back to an `include` without values, and an
+ *   `include` stays as it was — saving an empty drawer on it annotates
+ *   nothing.
+ */
+export function withAnnotationAt(
+	value: unknown,
+	path: readonly number[],
+	values: Record<string, unknown>,
+): unknown[] {
+	const canonical = canonicalValue(values);
+	return editAt(value, path, (node) => {
+		const { values: _values, intent, ...rest } = node;
+		if (isPlainObject(canonical)) {
+			return { ...rest, intent: "annotate", values: canonical };
+		}
+		if (intent !== "annotate") return node;
+		return { ...rest, intent: "include" };
+	});
+}
+
+/** An `annotate` node's annotation — its values — or `undefined` for any
+ * other node, or one holding none. */
+export function annotationOf(
+	node: object,
+): Record<string, unknown> | undefined {
+	const values = nodeKey(node, "values");
+	return nodeKey(node, "intent") === "annotate" && isPlainObject(values)
+		? values
+		: undefined;
 }

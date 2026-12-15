@@ -7,7 +7,7 @@ import { useFieldTypeLabels } from "../../renderer/field-type-labels";
  * `labels={{ fieldTypes: { manipulation_tree: { gap: "Lücke" } } }}`.
  *
  * `{name}` is the row's Content name, `{label}` a Pin's label, `{count}` a
- * number of nodes. Later slices (annotate, re-expand, outdated, counters)
+ * number of nodes, `{spec}` a Reference Spec's name. Later slices (re-expand, outdated, counters)
  * add their strings here, beside the marks and actions they belong
  * to.
  */
@@ -127,6 +127,23 @@ export interface ManipulationTreeLabels {
 	undoReplacementConfirmMessage?: string;
 	/** The undo confirmation's confirming button. */
 	undoReplacementConfirm?: string;
+	/** The row action on a document root editing its Reference Spec values,
+	 * where the Spec has no name. */
+	editValues?: string;
+	/** The same, named after the linked Reference Spec; `{spec}`. */
+	editNamedValues?: string;
+	/** The values drawer's title; `{spec}` (the Spec's name, or
+	 * `values`), `{name}`. */
+	valuesTitle?: string;
+	/** What `{spec}` reads where the Reference Spec has no name. */
+	values?: string;
+	/** The row action opening a node's editorial details (the Field's
+	 * `annotation_spec`). */
+	editorialDetails?: string;
+	/** The editorial details drawer's title; `{name}`. */
+	editorialDetailsTitle?: string;
+	/** What the editorial details drawer explains. */
+	editorialDetailsHint?: string;
 	/** The switch showing the tree as the Title prints it. */
 	asPrinted?: string;
 	/** The delete confirmation's title; `{name}`. */
@@ -208,6 +225,14 @@ export const DEFAULT_MANIPULATION_TREE_LABELS: Required<ManipulationTreeLabels> 
 		undoReplacementConfirmMessage:
 			"{name} and every node the replacement covers come back into the Title.",
 		undoReplacementConfirm: "Undo replacement",
+		editValues: "Edit values",
+		editNamedValues: "Edit {spec}",
+		valuesTitle: "{spec}: {name}",
+		values: "Values",
+		editorialDetails: "Editorial details",
+		editorialDetailsTitle: "Editorial details: {name}",
+		editorialDetailsHint:
+			"Saved with a value, the node is annotated; with every value cleared, it is not.",
 		asPrinted: "As printed",
 		deleteConfirmTitle: "Delete {name}?",
 		deleteConfirmMessage:

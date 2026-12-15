@@ -22,6 +22,7 @@ import {
 	ManipulationRowContent,
 	useShownManipulationTree,
 } from "./manipulation-tree-row";
+import { annotationFields, annotationText } from "./manipulation-tree-values";
 
 /** Nothing read mode does writes; the tree is handed this for its writes. */
 const IGNORE_WRITES = () => {};
@@ -29,7 +30,8 @@ const IGNORE_WRITES = () => {};
 /**
  * A Manipulation Tree in read mode (ADR-0033): the same tree the editor
  * draws — the same rows, folds, Find and window, the same marks (Intent and
- * mode, `moved`, moved up, Gap, a left-out branch greyed) and the same Pin
+ * mode, `moved`, moved up, Gap, a left-out branch greyed), an annotated
+ * node's annotation beside its name, and the same Pin
  * labels, and the "as printed" switch — with no editing action: no grip, no
  * strip, no menu, no selection, no Pin choice.
  */
@@ -37,8 +39,13 @@ export function ManipulationTreeRead({
 	field,
 	value,
 }: ReadProps<ManipulationTreeSettings>) {
-	const { adapters } = useFieldKit();
+	const { adapters, getAllPlugins } = useFieldKit();
+	const plugins = getAllPlugins();
 	const accessor = field.config.api_accessor;
+	const annotation = useMemo(
+		() => annotationFields(field.settings),
+		[field.settings],
+	);
 	const labels = useManipulationTreeLabels();
 	const rows = useMemo(() => readReferenceTree(value), [value]);
 	const [printed, setPrinted] = useState(false);
@@ -96,6 +103,7 @@ export function ManipulationTreeRead({
 							name={context.defaultContent}
 							marks={manipulationMarks(row.reference, labels, state)}
 							dimmed={state?.dimmed}
+							annotation={annotationText(row.reference, annotation, plugins)}
 						/>
 					);
 				}}

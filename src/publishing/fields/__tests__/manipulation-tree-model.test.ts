@@ -9,6 +9,7 @@ import type { ManipulationNode } from "../../field-types/manipulation-tree";
 import { DEFAULT_MANIPULATION_TREE_LABELS as labels } from "../manipulation-tree-labels";
 import {
 	addedNode,
+	annotatable,
 	asPrinted,
 	coveredNodeIds,
 	extendRun,
@@ -21,12 +22,14 @@ import {
 	manipulationMarks,
 	manipulationRowStates,
 	markMovedAt,
+	referenceValuesEditable,
 	replaceable,
 	replacedContents,
 	replacementOf,
 	selectionRun,
 	shrinkRun,
 	topLevelContentIds,
+	withAnnotationAt,
 	withBroughtBackAt,
 	withLeftOutAt,
 	withoutMovedAt,
@@ -826,6 +829,115 @@ describe("replacing", () => {
 		expect(replacedContents(rows, ["a2", "a3"])).toEqual([
 			{ id: "c-a2" },
 			{ id: "c-a3", pin: "a3-r2" },
+		]);
+	});
+});
+
+describe("annotating", () => {
+	const field = {
+		field_type: "manipulation_tree",
+		config: { name: "T", api_accessor: "t", required: false, instructions: "" },
+		settings: {
+			annotation_spec: [
+				{
+					field_type: "text",
+					config: {
+						name: "Redaktioneller Titel",
+						api_accessor: "redtitel",
+						required: false,
+						instructions: "",
+					},
+					settings: {},
+					children: null,
+					system: false,
+				},
+			],
+		},
+		children: null,
+		system: false,
+	} as unknown as Field;
+	const plugins = [...builtInFieldTypes, ...publishingFieldTypes];
+	const tree = (child: Partial<ManipulationNode> = {}): ManipulationNode[] => [
+		{
+			_id: "r",
+			id: "law",
+			intent: "include",
+			children: [{ _id: "c", id: "para", intent: "include", ...child }],
+		},
+	];
+	const check = (value: unknown) =>
+		validateValue([field], { t: value }, plugins);
+
+	it("sets annotate with the values saved", () => {
+		const next = withAnnotationAt(tree({ origin: "toc" }), [0, 0], {
+			redtitel: "Vorwort",
+		}) as ManipulationNode[];
+		expect(next[0].children?.[0]).toEqual({
+			_id: "c",
+			id: "para",
+			origin: "toc",
+			intent: "annotate",
+			values: { redtitel: "Vorwort" },
+		});
+		expect(check(next)).toEqual([]);
+	});
+
+	it("drops the Unset values it is saved with", () => {
+		const next = withAnnotationAt(tree(), [0, 0], {
+			redtitel: "Vorwort",
+			kolumne: "",
+		}) as ManipulationNode[];
+		expect(next[0].children?.[0].values).toEqual({ redtitel: "Vorwort" });
+	});
+
+	it("sets an annotated node back to include when every value is cleared", () => {
+		const next = withAnnotationAt(
+			tree({ intent: "annotate", values: { redtitel: "Vorwort" } }),
+			[0, 0],
+			{ redtitel: "" },
+		) as ManipulationNode[];
+		expect(next[0].children?.[0]).toEqual({
+			_id: "c",
+			id: "para",
+			intent: "include",
+		});
+		expect(check(next)).toEqual([]);
+	});
+
+	it("leaves an include as it is when saved without values", () => {
+		const before = tree();
+		expect(withAnnotationAt(before, [0, 0], {})).toEqual(before);
+	});
+
+	it("is offered below the top level on a kept node only", () => {
+		const rows = readReferenceTree([
+			...tree(),
+			{
+				_id: "r2",
+				id: "law2",
+				intent: "include",
+				children: [
+					{ _id: "a", id: "x", intent: "annotate", values: { redtitel: "T" } },
+					{ _id: "e", id: "y", intent: "exclude" },
+					{ _id: "o", id: "z", intent: "exclude", mode: "childrenOnly" },
+				],
+			},
+		]);
+		expect(rows.map((row) => annotatable(row))).toEqual([
+			false,
+			true,
+			false,
+			true,
+			false,
+			false,
+		]);
+	});
+
+	it("edits Reference Spec values on a top-level node that acts as an include", () => {
+		const rows = readReferenceTree(tree());
+		expect(rows.map((row) => referenceValuesEditable(row))).toEqual([
+			true,
+			false,
 		]);
 	});
 });

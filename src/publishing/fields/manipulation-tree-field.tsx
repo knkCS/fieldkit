@@ -25,6 +25,7 @@ import {
 	type ReferenceRowContext,
 	ReferenceTree,
 } from "../../renderer/fields/reference-tree";
+import { ReferenceValuesDrawer } from "../../renderer/fields/reference-values-drawer";
 import { useAdapterErrorReporter } from "../../renderer/hooks/use-adapter-error-reporter";
 import { useResolvedContentNames } from "../../renderer/hooks/use-resolved-content-names";
 import { useStableValue } from "../../renderer/hooks/use-stable-value";
@@ -34,11 +35,16 @@ import {
 	referenceItemCap,
 } from "../../schema/field-types/reference";
 import type { FieldProps } from "../../schema/plugin";
-import { referenceBlueprintIds } from "../../schema/reference";
+import {
+	referenceBlueprintIds,
+	referenceSpecFor,
+} from "../../schema/reference";
+import { declaredReferenceFields } from "../../schema/reference-spec";
 import {
 	type ReferenceRow,
 	readReferenceTree,
 } from "../../schema/reference-tree";
+import type { Field } from "../../schema/types";
 import type {
 	ManipulationMode,
 	ManipulationTreeSettings,
@@ -50,6 +56,8 @@ import {
 } from "./manipulation-tree-labels";
 import {
 	addedNode,
+	annotatable,
+	annotationOf,
 	coveredNodeIds,
 	hasAuthoredIntentsBelow,
 	isDeletable,
@@ -60,10 +68,12 @@ import {
 	manipulationMarks,
 	markMovedAt,
 	type ReplacementDraft,
+	referenceValuesEditable,
 	replaceable,
 	replacementOf,
 	selectionRun,
 	topLevelContentIds,
+	withAnnotationAt,
 	withBroughtBackAt,
 	withLeftOutAt,
 	withoutMovedAt,
@@ -81,6 +91,13 @@ import {
 	ManipulationRowSelect,
 	useShownManipulationTree,
 } from "./manipulation-tree-row";
+import {
+	annotationFields,
+	annotationText,
+	linkedSpecName,
+	ManipulationAnnotationDrawer,
+	useLinkedSpecNames,
+} from "./manipulation-tree-values";
 
 /** An action that asks first: what the dialog says, and what to do on yes. */
 interface PendingConfirmation {
@@ -97,6 +114,22 @@ interface ReplaceSession {
 	token: number;
 	initial: ReplacementDraft;
 	previous: string[] | null;
+}
+
+/** The values drawer while it is open on a document root: where the node
+ * is, and the drawer's title. */
+interface ValuesSession {
+	path: readonly number[];
+	id: string;
+	title: string;
+}
+
+/** The editorial details drawer while it is open: where the node is, its
+ * annotation as it stands, and the drawer's title. */
+interface AnnotationSession {
+	path: readonly number[];
+	title: string;
+	initial: Record<string, unknown> | undefined;
 }
 
 /** The label of each leave-out mode's row action. */
@@ -146,12 +179,21 @@ function leaveOutLabel(
  *   marks an `itemOnly` node's children moved up.
  * - **As printed** switches the tree to what the Title prints
  *   ({@link asPrinted}) — a view only, so the tree is not edited while on.
+ * - **Values and annotations** (#490): a document root edits its Reference
+ *   Spec values — the one its target's Blueprint chooses, its action named
+ *   after a linked Spec — in the Reference Tree's values drawer, straight
+ *   into its `values`. A node below it, where the Field has an
+ *   `annotation_spec`, offers "editorial details": a drawer on a draft,
+ *   saved with a value the node is an `annotate`, with none an `include`
+ *   again ({@link withAnnotationAt}). An annotated node shows its
+ *   annotation beside its name.
  */
 export function ManipulationTreeField({
 	field,
 	readOnly,
 }: FieldProps<ManipulationTreeSettings>) {
-	const { adapters } = useFieldKit();
+	const { adapters, getAllPlugins } = useFieldKit();
+	const plugins = getAllPlugins();
 	const { config, settings } = field;
 	const accessor = config.api_accessor;
 	const adapter = adapters.reference;
@@ -168,6 +210,8 @@ export function ManipulationTreeField({
 	const [pending, setPending] = useState<PendingConfirmation | null>(null);
 	const [printed, setPrinted] = useState(false);
 	const [replacing, setReplacing] = useState<ReplaceSession | null>(null);
+	const [filling, setFilling] = useState<ValuesSession | null>(null);
+	const [annotating, setAnnotating] = useState<AnnotationSession | null>(null);
 	// By `_id` (ADR-0023), not by row key: a move renames rows, and the nodes
 	// an Author picked stay picked.
 	const [selected, setSelected] = useState<ReadonlySet<string>>(
@@ -195,10 +239,37 @@ export function ManipulationTreeField({
 		printed,
 	);
 	const covered = useMemo(() => coveredNodeIds(entries), [entries]);
-	const { names, nameState } = useResolvedContentNames(
+	const {
+		names,
+		blueprints: targetBlueprints,
+		nameState,
+	} = useResolvedContentNames(
 		rows.map((row) => row.reference.id),
 		accessor,
 	);
+
+	// A document root's Reference Spec — embedded, or linked for its target's
+	// Blueprint (ADR-0008, amended) — as the Reference Field reads it, and
+	// held per Blueprint, because `NestedItemFields` memoizes the Spec by
+	// identity. Until the target's Blueprint is known a Field that links one
+	// asks for nothing.
+	const specSettings = useStableValue({
+		blueprints: settings?.blueprints,
+		spec: settings?.spec,
+	});
+	const referenceSpecOf = useMemo(() => {
+		const cache = new Map<string, Field[] | undefined>();
+		return (id: string): Field[] | undefined => {
+			const blueprint = targetBlueprints[id];
+			const key = blueprint ?? "";
+			if (!cache.has(key)) {
+				cache.set(key, referenceSpecFor(specSettings, blueprint));
+			}
+			return cache.get(key);
+		};
+	}, [specSettings, targetBlueprints]);
+	const specNames = useLinkedSpecNames(specSettings, accessor);
+	const annotation = useStableValue(annotationFields(settings));
 
 	// Only the top level: a law is not added to a Title twice, while one law's
 	// paragraph may well be placed under another (User Story 5).
@@ -451,6 +522,50 @@ export function ManipulationTreeField({
 							},
 						);
 					}
+					if (referenceValuesEditable(row)) {
+						const spec = referenceSpecOf(row.reference.id);
+						// Only a Spec that asks for something: a drawer saying "no
+						// values" is not an action.
+						if (spec && declaredReferenceFields(spec).length > 0) {
+							const specName = linkedSpecName(
+								specSettings,
+								targetBlueprints[row.reference.id],
+								specNames,
+							);
+							actions.push({
+								value: "edit-values",
+								label: specName
+									? fillLabel(labels.editNamedValues, { spec: specName })
+									: labels.editValues,
+								onSelect: () =>
+									setFilling({
+										path: row.path,
+										id: row.reference.id,
+										title: fillLabel(labels.valuesTitle, {
+											spec: specName ?? labels.values,
+											name: context.name,
+										}),
+									}),
+							});
+						}
+					}
+					if (annotation.length > 0 && annotatable(row)) {
+						actions.push({
+							value: "editorial-details",
+							label: labels.editorialDetails,
+							onSelect: () => {
+								setAnnotating({
+									path: row.path,
+									title: fillLabel(labels.editorialDetailsTitle, {
+										name: context.name,
+									}),
+									// An `include`'s values are its Reference Spec's,
+									// not an annotation to start from.
+									initial: annotationOf(row.reference),
+								});
+							},
+						});
+					}
 					if (options.bringBack) {
 						actions.push({
 							value: "bring-back",
@@ -581,6 +696,11 @@ export function ManipulationTreeField({
 											name={context.defaultContent}
 											marks={manipulationMarks(row.reference, labels, state)}
 											dimmed={state?.dimmed}
+											annotation={annotationText(
+												row.reference,
+												annotation,
+												plugins,
+											)}
 											select={
 												editable && selectable(row) ? (
 													<ManipulationRowSelect
@@ -667,6 +787,39 @@ export function ManipulationTreeField({
 								labels={labels}
 								onClose={() => setReplacing(null)}
 								onSave={(draft) => saveReplacement(draft, replacing.previous)}
+							/>
+						)}
+
+						{editable && filling && (
+							// Keyed by the path, so another node mounts a fresh drawer
+							// rather than one still registered under the last one's
+							// values.
+							<ReferenceValuesDrawer
+								key={filling.path.join(".")}
+								open
+								onClose={() => setFilling(null)}
+								referenceSpec={referenceSpecOf(filling.id) ?? []}
+								accessor={accessor}
+								path={filling.path}
+								name={filling.title}
+							/>
+						)}
+
+						{editable && annotating && (
+							<ManipulationAnnotationDrawer
+								key={annotating.path.join(".")}
+								spec={annotation}
+								initialValues={annotating.initial}
+								title={annotating.title}
+								labels={labels}
+								onClose={() => setAnnotating(null)}
+								onSave={(values) => {
+									const path = annotating.path;
+									setAnnotating(null);
+									formField.onChange(
+										withAnnotationAt(getValues(accessor), path, values),
+									);
+								}}
 							/>
 						)}
 
