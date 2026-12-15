@@ -13,7 +13,7 @@ is the plugin's (`ManipulationNode`); this page is its editor.
 
 <Canvas of={Stories.Edit} />
 
-## What the editor does (#486, #487, #488, #489)
+## What the editor does (#486, #487, #488, #489, #490)
 
 Built on the Reference Tree's control (`ReferenceTree`): its rows, folds,
 insertion strips, Find and window — a tree of 10,000 nodes mounts only
@@ -101,17 +101,31 @@ the rows in view — are the Reference Tree's.
 - **Preview.** Where the reference Adapter offers `previewReplacement`, the
   drawer shows what the host renders for the chosen Content and the Contents
   it stands for; without it, there is no preview step.
+- **A law's values.** A top-level node offers *Edit values* — *Edit
+  Verlegerdaten* where its Blueprint's entry links a Reference Spec and the
+  blueprint Adapter's `resolve` names that Release — when its Reference Spec
+  (the one its target's Blueprint chooses, ADR-0008) asks for anything. The
+  Reference Tree's values drawer writes straight into the node's `values`
+  (#490, contenthub ADR 0007).
+- **Editorial details.** Where the Field has an `annotation_spec`, an
+  `include` or `annotate` node below the top level offers *Editorial
+  details*: a drawer over a draft of the annotation Spec's Fields. Saved with
+  at least one value, the node is `annotate` with exactly those values; with
+  every value cleared, an `annotate` is `include` again. Without an
+  `annotation_spec` the action is not offered. An annotated node shows the
+  *Annotated* mark and its annotation, each value as text, beside its name
+  (#490).
 
 An insertion strip never adopts the rows below it, so no node already in the
 tree changes parent by an insert. Later slices add to the row menu and the
-marks: annotate, re-expand, outdated Pins, counters.
+marks: re-expand, outdated Pins, counters.
 
 ## Read mode
 
 <Canvas of={Stories.Read} />
 
-The same tree with every mark and every Pin label, the *As printed* switch,
-and no editing action.
+The same tree with every mark and every Pin label, an annotated node's
+annotation beside its name, the *As printed* switch, and no editing action.
 
 ## The `toc` Adapter method
 

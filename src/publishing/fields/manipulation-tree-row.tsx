@@ -160,12 +160,13 @@ export function ManipulationMarks({ marks }: { marks: ManipulationMark[] }) {
 ManipulationMarks.displayName = "ManipulationMarks";
 
 /** What a row's content is: its selection box where it has one, its name,
- * then its marks. */
+ * its annotation, then its marks. */
 export function ManipulationRowContent({
 	name,
 	marks,
 	dimmed,
 	select,
+	annotation,
 }: {
 	name: ReactNode;
 	marks: ManipulationMark[];
@@ -174,6 +175,8 @@ export function ManipulationRowContent({
 	dimmed?: boolean;
 	/** The row's selection box, for leaving out several nodes at once. */
 	select?: ReactNode;
+	/** An `annotate` node's annotation as one line, beside the name. */
+	annotation?: string;
 }) {
 	return (
 		<Flex align="center" gap="2" minWidth="0">
@@ -187,6 +190,17 @@ export function ManipulationRowContent({
 				data-testid="manipulation-row-content"
 			>
 				{name}
+				{annotation && (
+					<Text
+						as="span"
+						fontSize="sm"
+						color="fg.muted"
+						truncate
+						data-testid="manipulation-annotation"
+					>
+						{annotation}
+					</Text>
+				)}
 				<ManipulationMarks marks={marks} />
 			</Flex>
 		</Flex>
