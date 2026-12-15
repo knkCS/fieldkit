@@ -673,6 +673,14 @@ export interface ReferenceTreeProps {
 	 * `moved` (ADR-0033), so until its editor does, it offers no drag.
 	 */
 	reorderable?: boolean;
+	/**
+	 * Whether an insertion strip may adopt the rows below it (ADR-0012). On
+	 * unless `false`, which keeps every row already in the tree under the
+	 * parent it has: the strip offers no depth shallower than the row below.
+	 * Off for the Manipulation Tree, where a `toc` node re-parented by hand
+	 * must carry `moved` (ADR-0033) and an insert has no business doing that.
+	 */
+	insertAdopts?: boolean;
 	/** Hands the whole value back; the caller writes it to the form. */
 	onChange: (next: unknown[]) => void;
 	/**
@@ -786,6 +794,7 @@ export function ReferenceTree({
 	hrefFor,
 	readOnly,
 	reorderable = true,
+	insertAdopts = true,
 	onChange,
 	depthCeiling,
 	referenceSpec,
@@ -1263,6 +1272,7 @@ export function ReferenceTree({
 				names={names}
 				indentWidth={INDENT_WIDTH}
 				depthCeiling={depthCeiling}
+				adopting={insertAdopts}
 				disabled={atItemCap ?? false}
 				onInsert={handleInsert}
 				onAnnounce={setInsertPreview}

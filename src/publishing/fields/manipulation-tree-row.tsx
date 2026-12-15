@@ -5,7 +5,8 @@
  * mode, so both show a node the same way (ADR-0033); the editor adds the
  * controls, read mode leaves them out.
  */
-import { Box, Button, Flex, IconButton, Text } from "@chakra-ui/react";
+import { Box, Flex, Text } from "@chakra-ui/react";
+import { Button, IconButton } from "@knkcs/anker/atoms";
 import {
 	Badge,
 	MenuContent,

@@ -39,7 +39,8 @@ the rows in view — are the Reference Tree's.
 - **Marks.** The node's Intent with its mode, *Moved*, and *Gap*. A node the
   Title leaves out is drawn muted.
 
-Rows offer no drag yet: a `toc` node moved by hand must carry `moved`
+An insertion strip never adopts the rows below it, so no node already in the
+tree changes parent. Rows offer no drag yet: a `toc` node moved by hand must carry `moved`
 (ADR-0033), which the move slice brings with reordering. Later slices add to
 the row menu and the marks: leave out, replace, annotate,
 move back, re-expand, outdated Pins, counters.

@@ -5,7 +5,7 @@ import { Modal } from "@knkcs/anker/components";
 import { FormField } from "@knkcs/anker/forms";
 import { Plus } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
-import { useWatch } from "react-hook-form";
+import { useFormContext, useWatch } from "react-hook-form";
 import type { ReferenceItem, TocNode } from "../../renderer/adapters";
 import {
 	FieldLabelRowProvider,
@@ -116,6 +116,7 @@ export function ManipulationTreeField({
 	const expanding = useRef(false);
 
 	const blueprints = useStableValue(referenceBlueprintIds(settings));
+	const { getValues } = useFormContext();
 	const value = useWatch({ name: accessor });
 	const entries: unknown[] = Array.isArray(value) ? value : [];
 	const rows = useMemo(() => readReferenceTree(value), [value]);
@@ -194,7 +195,15 @@ export function ManipulationTreeField({
 							depth: request?.depth ?? 0,
 						});
 						if (request) request.commit(node);
-						else formField.onChange([...entries, node]);
+						else {
+							// Read again after the await: the value the pick was made
+							// against may have moved on while `toc` answered.
+							const current = getValues(accessor);
+							formField.onChange([
+								...(Array.isArray(current) ? current : []),
+								node,
+							]);
+						}
 						closePicker();
 					} finally {
 						expanding.current = false;
@@ -250,6 +259,10 @@ export function ManipulationTreeField({
 								// below another would read as `toc`. The move slice
 								// turns it on with those rules.
 								reorderable={false}
+								// An insert keeps every node under the parent it has:
+								// adopting would re-parent `toc` nodes without `moved`
+								// (ADR-0033), and take them out of their law.
+								insertAdopts={false}
 								onChange={formField.onChange}
 								depthCeiling={depthCeiling}
 								onInsert={setInsertRequest}

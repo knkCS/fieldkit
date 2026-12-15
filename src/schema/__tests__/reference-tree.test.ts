@@ -659,6 +659,30 @@ describe("projectInsertDepth — the neighbours' bounds", () => {
 		).toEqual({ depth: 0, minDepth: 0, maxDepth: 1, adopted: [row("a1", 1)] });
 	});
 
+	it("offers no depth shallower than the row below when it may not adopt", () => {
+		// The Manipulation Tree's case (ADR-0033): between a and a1, the floor is
+		// a1's own depth, so a1 keeps its parent.
+		expect(
+			projectInsertDepth({
+				items,
+				slot: 1,
+				offsetX: 0,
+				indentWidth: INDENT,
+				adopting: false,
+			}),
+		).toEqual({ depth: 1, minDepth: 1, maxDepth: 1, adopted: [] });
+		// Before the next root nothing is adopted either way.
+		expect(
+			projectInsertDepth({
+				items,
+				slot: 2,
+				offsetX: 0,
+				indentWidth: INDENT,
+				adopting: false,
+			}),
+		).toEqual({ depth: 0, minDepth: 0, maxDepth: 2, adopted: [] });
+	});
+
 	it("adopts nothing when it lands at the row below's own depth", () => {
 		expect(
 			projectInsertDepth({

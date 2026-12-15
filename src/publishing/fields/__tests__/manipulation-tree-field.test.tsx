@@ -280,6 +280,34 @@ describe("ManipulationTreeField", () => {
 		expect(children[1]._id).not.toBe(children[0]._id);
 	});
 
+	it("never re-parents a toc node: an insert between two adopts neither", async () => {
+		const user = userEvent.setup();
+		renderTree(law());
+		await screen.findByText("Cats of the world");
+		// Between the law's two paragraphs, pointing at the top level: an
+		// adopting strip would hang the second paragraph under the new node.
+		const strip = screen.queryAllByTestId("reference-insert-strip")[2];
+		fireEvent.mouseMove(strip, { clientX: 0 });
+		expect(strip.getAttribute("data-depth")).toBe("1");
+		expect(strip.getAttribute("aria-label")).not.toMatch(/adopting/);
+		fireEvent.click(strip);
+		await pick(user, "Dogs of the world");
+		await waitFor(() => expect(stored()[0].children).toHaveLength(3));
+		const value = stored();
+		expect(value.map((node) => node.id)).toEqual(["article-1", "author-1"]);
+		const children = value[0].children ?? [];
+		expect(children.map((child) => child.id)).toEqual([
+			"article-2",
+			"article-2",
+			"article-3",
+		]);
+		for (const child of children) {
+			expect(child.children).toBeUndefined();
+			expect(child.moved).toBeUndefined();
+		}
+		expect(children[2]).toMatchObject({ _id: "n-article-3", origin: "manual" });
+	});
+
 	it("inserts a Content with its table of contents at the place and depth chosen", async () => {
 		const user = userEvent.setup();
 		const adapter: ReferenceAdapter = {

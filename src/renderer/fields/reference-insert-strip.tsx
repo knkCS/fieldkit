@@ -84,6 +84,9 @@ export interface ReferenceInsertStripProps {
 	indentWidth: number;
 	/** The deepest depth a Reference may sit at, roots being 0. */
 	depthCeiling?: number;
+	/** Whether an insert may adopt the rows below it — see
+	 * `ReferenceTreeProps.insertAdopts`. On unless `false`. */
+	adopting?: boolean;
 	/** At `max_items`: offered but inert, so the limit is visible rather than
 	 * the affordance silently missing. */
 	disabled?: boolean;
@@ -136,6 +139,7 @@ export function ReferenceInsertStrip({
 	names,
 	indentWidth,
 	depthCeiling,
+	adopting = true,
 	disabled = false,
 	onInsert,
 	onAnnounce,
@@ -220,6 +224,7 @@ export function ReferenceInsertStrip({
 			offsetX: x,
 			indentWidth,
 			depthCeiling,
+			adopting,
 		});
 		const destination = describeInsert(
 			insertRelation(rows, slot, depth),

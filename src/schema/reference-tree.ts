@@ -487,6 +487,13 @@ export interface InsertProjectionInput<
 	 * setting by `referenceDepthCeiling`.
 	 */
 	depthCeiling?: number;
+	/**
+	 * Whether the insert may adopt the rows below it. On unless `false`, which
+	 * floors the depth at the row below's own, so no row already in the tree
+	 * changes parent — what a Manipulation Tree needs, where a `toc` node
+	 * re-parented by hand must carry `moved` (ADR-0033).
+	 */
+	adopting?: boolean;
 }
 
 /**
@@ -513,6 +520,7 @@ export function projectInsertDepth<T extends FlatReference = FlatReference>({
 	offsetX,
 	indentWidth,
 	depthCeiling,
+	adopting = true,
 }: InsertProjectionInput<T>): DepthProjection<T> {
 	const at = Math.max(0, Math.min(slot, items.length));
 	const above = items[at - 1];
@@ -526,8 +534,9 @@ export function projectInsertDepth<T extends FlatReference = FlatReference>({
 	const maxDepth = Math.max(0, Math.min(above ? above.depth + 1 : 0, capped));
 	const minDepth = Math.min(
 		// A Content is picked one at a time and arrives without a branch, so an
-		// insert may always adopt.
-		adoptionFloor({ items, slot: at, adopting: true, depthCeiling }),
+		// insert may adopt — unless the caller says its rows must keep their
+		// parents.
+		adoptionFloor({ items, slot: at, adopting, depthCeiling }),
 		maxDepth,
 	);
 
