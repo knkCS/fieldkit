@@ -415,6 +415,18 @@ describe("reexpandManipulationTree", () => {
 		valid(value);
 	});
 
+	it("keeps a law whose table of contents lists nothing a leaf", () => {
+		const leaf: N = {
+			_id: "n-law",
+			id: "law",
+			intent: "include",
+			pin: "law-r1",
+		};
+		const { value, diff } = run([leaf], toc([]));
+		expect(value).toEqual([leaf]);
+		expect(reexpansionChangesNothing(diff)).toBe(true);
+	});
+
 	it("leaves the other laws as they are", () => {
 		const other = {
 			_id: "n-other",

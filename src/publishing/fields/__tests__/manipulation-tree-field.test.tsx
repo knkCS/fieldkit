@@ -1496,3 +1496,166 @@ describe("ManipulationTreeField annotating", { timeout: 30_000 }, () => {
 		);
 	});
 });
+
+describe("ManipulationTreeField re-expanding", { timeout: 30_000 }, () => {
+	/** A law whose left-out paragraph the new table of contents drops, and
+	 * a section holding a paragraph; a second law beside it. */
+	function before(): ManipulationNode[] {
+		return [
+			node("article-1", {
+				pin: "article-1-r1",
+				children: [
+					node("article-2", {
+						origin: "toc",
+						pin: "article-2-r1",
+						intent: "exclude",
+						mode: "itemWithChildren",
+					}),
+					node("author-2", {
+						origin: "toc",
+						pin: "author-2-r1",
+						children: [
+							node("article-3", { origin: "toc", pin: "article-3-r1" }),
+						],
+					}),
+				],
+			}),
+			node("author-1", { pin: "author-1-r1" }),
+		];
+	}
+
+	/** The new tables of contents: article-2 gone, Grace Hopper re-pinned,
+	 * article-3 moved up beside her, Ada Lovelace new. */
+	function tocAdapter(asked: string[]): ReferenceAdapter {
+		return {
+			...createFakeReferenceAdapter(),
+			toc: async (contentId: string): Promise<TocNode> => {
+				asked.push(contentId);
+				if (contentId !== "article-1") {
+					return { id: contentId, pin: `${contentId}-r1` };
+				}
+				return {
+					id: "article-1",
+					pin: "article-1-r1",
+					children: [
+						{ id: "author-2", pin: "author-2-r9" },
+						{ id: "article-3", pin: "article-3-r1" },
+						{ id: "author-1", pin: "author-1-r1" },
+					],
+				};
+			},
+		};
+	}
+
+	async function reexpandLaw(user: ReturnType<typeof userEvent.setup>) {
+		await screen.findByText("Grace Hopper");
+		await user.click(
+			within(rowOf("Cats of the world")).getByRole("button", {
+				name: "Actions for Cats of the world",
+			}),
+		);
+		await user.click(
+			await screen.findByRole("menuitem", {
+				name: "Re-read table of contents",
+			}),
+		);
+		const dialog = await screen.findByRole("dialog");
+		await within(dialog).findByTestId("manipulation-reexpand-diff");
+		return dialog;
+	}
+
+	it("shows the diff before anything changes; cancelling leaves the value", async () => {
+		const user = userEvent.setup();
+		const asked: string[] = [];
+		renderTree(before(), { adapter: tocAdapter(asked) });
+		const dialog = await reexpandLaw(user);
+		expect(asked).toEqual(["article-1"]);
+		const section = (kind: string) =>
+			within(dialog).getByTestId(`reexpand-${kind}`).textContent;
+		await waitFor(() => expect(section("added")).toContain("Ada Lovelace"));
+		expect(section("removed")).toContain("Dogs of the world");
+		expect(section("moved")).toContain("Catalogues explained");
+		expect(section("repinned")).toContain(
+			"Grace Hopper: author-2-r1 → author-2-r9",
+		);
+		expect(section("lost")).toContain("Dogs of the world: Left out");
+		expect(stored()).toEqual(before());
+
+		await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		expect(stored()).toEqual(before());
+	});
+
+	it("applies the re-expanded tree on confirming, and the result is valid", async () => {
+		const user = userEvent.setup();
+		renderTree(before(), { adapter: tocAdapter([]) });
+		const dialog = await reexpandLaw(user);
+		await user.click(within(dialog).getByRole("button", { name: "Apply" }));
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		const value = stored();
+		expect(
+			value[0].children?.map((each) => [each.id, each.pin, each.intent]),
+		).toEqual([
+			["author-2", "author-2-r9", "include"],
+			["article-3", "article-3-r1", "include"],
+			["author-1", "author-1-r1", "include"],
+		]);
+		expect(value[0].children?.[0]._id).toBe("n-author-2");
+		expect(value[0].children?.[1]._id).toBe("n-article-3");
+		expect(value[0].children?.[2]).toMatchObject({ origin: "toc" });
+		expect(value[1]).toEqual(before()[1]);
+		expect(
+			validateValue([treeField()], { [ACCESSOR]: value }, plugins),
+		).toEqual([]);
+	});
+
+	it("re-reads every law from the toolbar", async () => {
+		const user = userEvent.setup();
+		const asked: string[] = [];
+		renderTree(before(), { adapter: tocAdapter(asked) });
+		await screen.findByText("Grace Hopper");
+		await user.click(
+			screen.getByRole("button", { name: "Re-read all tables of contents" }),
+		);
+		const dialog = await screen.findByRole("dialog");
+		await within(dialog).findByTestId("manipulation-reexpand-diff");
+		expect([...asked].sort()).toEqual(["article-1", "author-1"]);
+		await user.click(within(dialog).getByRole("button", { name: "Apply" }));
+		await waitFor(() => expect(stored()[0].children).toHaveLength(3));
+		// Ada Lovelace's own table of contents lists nothing below her.
+		expect(stored()[1]).toEqual(before()[1]);
+	});
+
+	it("offers no re-reading without toc", async () => {
+		const user = userEvent.setup();
+		renderTree(before());
+		await screen.findByText("Grace Hopper");
+		expect(
+			screen.queryByRole("button", { name: "Re-read all tables of contents" }),
+		).toBeNull();
+		await user.click(
+			within(rowOf("Cats of the world")).getByRole("button", {
+				name: "Actions for Cats of the world",
+			}),
+		);
+		await screen.findByRole("menuitem", { name: "Delete" });
+		expect(
+			screen.queryByRole("menuitem", { name: "Re-read table of contents" }),
+		).toBeNull();
+	});
+
+	it("offers re-reading on a law only, not on a node below it", async () => {
+		const user = userEvent.setup();
+		renderTree(before(), { adapter: tocAdapter([]) });
+		await screen.findByText("Grace Hopper");
+		await user.click(
+			within(rowOf("Grace Hopper")).getByRole("button", {
+				name: "Actions for Grace Hopper",
+			}),
+		);
+		await screen.findByRole("menuitem", { name: "Leave out" });
+		expect(
+			screen.queryByRole("menuitem", { name: "Re-read table of contents" }),
+		).toBeNull();
+	});
+});

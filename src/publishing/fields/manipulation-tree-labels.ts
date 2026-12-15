@@ -7,9 +7,10 @@ import { useFieldTypeLabels } from "../../renderer/field-type-labels";
  * `labels={{ fieldTypes: { manipulation_tree: { gap: "Lücke" } } }}`.
  *
  * `{name}` is the row's Content name, `{label}` a Pin's label, `{count}` a
- * number of nodes, `{spec}` a Reference Spec's name. Later slices (re-expand, outdated, counters)
- * add their strings here, beside the marks and actions they belong
- * to.
+ * number of nodes, `{spec}` a Reference Spec's name, `{from}` and `{to}` a
+ * node's Pin before and after a re-expansion, `{intent}` an Intent's mark.
+ * Later slices (outdated, counters) add their strings here, beside the marks
+ * and actions they belong to.
  */
 export interface ManipulationTreeLabels {
 	/** The Add control, which opens the picker and appends a top-level node. */
@@ -154,6 +155,37 @@ export interface ManipulationTreeLabels {
 	deleteConfirm?: string;
 	/** The confirmation's cancelling button. */
 	cancel?: string;
+	/** The row action re-reading a document root's table of contents. */
+	reexpand?: string;
+	/** The toolbar action re-reading every document root's table of
+	 * contents. */
+	reexpandAll?: string;
+	/** The re-expansion dialog's title for one law; `{name}`. */
+	reexpandTitle?: string;
+	/** The re-expansion dialog's title for every law. */
+	reexpandAllTitle?: string;
+	/** What the dialog says while the tables of contents are read. */
+	reexpandLoading?: string;
+	/** What the dialog says when re-reading changes nothing. */
+	reexpandNothing?: string;
+	/** The dialog's confirming button. */
+	reexpandConfirm?: string;
+	/** The heading of the nodes the new table of contents brings. */
+	reexpandAdded?: string;
+	/** The heading of the nodes it no longer lists. */
+	reexpandRemoved?: string;
+	/** The heading of the nodes it puts elsewhere. */
+	reexpandMoved?: string;
+	/** The heading of the nodes whose Pin changes. */
+	reexpandRepinned?: string;
+	/** One re-pinned node; `{name}`, `{from}`, `{to}`. */
+	reexpandRepin?: string;
+	/** The heading of the manipulations losing their target. */
+	reexpandLost?: string;
+	/** A manipulation lost with its node; `{name}`, `{intent}`. */
+	reexpandLostRemoved?: string;
+	/** A left-out node its replacement no longer covers; `{name}`. */
+	reexpandLostUncovered?: string;
 	/** The accessible name of a node's Pin control; `{name}`, `{label}`. */
 	pinOf?: string;
 	/** A node's Pin control while it has no Pin; `{name}`. */
@@ -239,6 +271,21 @@ export const DEFAULT_MANIPULATION_TREE_LABELS: Required<ManipulationTreeLabels> 
 			"Nodes below {name} are left out, replaced or annotated. Deleting it loses them.",
 		deleteConfirm: "Delete",
 		cancel: "Cancel",
+		reexpand: "Re-read table of contents",
+		reexpandAll: "Re-read all tables of contents",
+		reexpandTitle: "Re-read the table of contents of {name}",
+		reexpandAllTitle: "Re-read all tables of contents",
+		reexpandLoading: "Reading the table of contents…",
+		reexpandNothing: "Re-reading changes nothing.",
+		reexpandConfirm: "Apply",
+		reexpandAdded: "New",
+		reexpandRemoved: "Removed",
+		reexpandMoved: "Moved by the table of contents",
+		reexpandRepinned: "Re-pinned",
+		reexpandRepin: "{name}: {from} → {to}",
+		reexpandLost: "Manipulations losing their target",
+		reexpandLostRemoved: "{name}: {intent}",
+		reexpandLostUncovered: "{name}: no longer covered by its replacement",
 		pinOf: "Release of {name}: {label}",
 		choosePin: "Choose a release for {name}",
 		pinTargetsLoading: "Loading releases…",

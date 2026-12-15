@@ -322,7 +322,9 @@ export function reexpandManipulationTree(
 	const nextRoot = retained(root, rootPin);
 	repin(root, rootPin);
 	byId.set(nextRoot._id, nextRoot);
-	nextRoot.children = buildChildren(toc.children, nextRoot._id);
+	const rootChildren = buildChildren(toc.children, nextRoot._id);
+	// A law without a table of contents stays a leaf, as it was stored.
+	if (rootChildren.length > 0) nextRoot.children = rootChildren;
 
 	// Nodes the table of contents does not place: an Author's moved nodes,
 	// manual ones, and moved nodes of other laws — built now, placed below.
