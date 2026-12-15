@@ -33,6 +33,9 @@ export interface ManipulationTreeLabels {
 	modeChildrenOnly?: string;
 	/** The mark of a `toc` node moved by hand. */
 	moved?: string;
+	/** The mark of a child of an `itemOnly` `exclude`: printed in its
+	 * parent's place. */
+	movedUp?: string;
 	/** The accessible name of a row's action menu; `{name}`. */
 	rowActions?: string;
 	/** The row action taking `moved` off a moved node. */
@@ -70,6 +73,7 @@ export const DEFAULT_MANIPULATION_TREE_LABELS: Required<ManipulationTreeLabels> 
 		modeItemOnly: "this node only",
 		modeChildrenOnly: "its children",
 		moved: "Moved",
+		movedUp: "Moved up",
 		rowActions: "Actions for {name}",
 		backToOriginalPlace: "Back to original place",
 		delete: "Delete",

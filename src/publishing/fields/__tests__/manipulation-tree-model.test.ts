@@ -5,13 +5,20 @@ import type { ManipulationNode } from "../../field-types/manipulation-tree";
 import { DEFAULT_MANIPULATION_TREE_LABELS as labels } from "../manipulation-tree-labels";
 import {
 	addedNode,
+	asPrinted,
+	coveredNodeIds,
 	hasAuthoredIntentsBelow,
 	isDeletable,
+	leaveOutOptions,
 	leftOut,
+	losesValues,
 	manipulationDropBounds,
 	manipulationMarks,
+	manipulationRowStates,
 	markMovedAt,
 	topLevelContentIds,
+	withBroughtBackAt,
+	withLeftOutAt,
 	withoutMovedAt,
 	withPinAt,
 } from "../manipulation-tree-model";
@@ -243,5 +250,274 @@ describe("moves", () => {
 			intent: "include",
 			origin: "toc",
 		});
+	});
+});
+
+describe("leaving out", () => {
+	function tree(): ManipulationNode[] {
+		return [
+			{
+				_id: "law",
+				id: "law",
+				intent: "include",
+				children: [
+					{
+						_id: "s1",
+						id: "s1",
+						intent: "include",
+						origin: "toc",
+						children: [
+							{ _id: "p1", id: "p1", intent: "include", origin: "toc" },
+						],
+					},
+					{
+						_id: "p2",
+						id: "p2",
+						intent: "annotate",
+						values: { redtitel: "Mine" },
+					},
+				],
+			},
+		];
+	}
+
+	it("offers the three modes on a node with children, one on a leaf, none on a root", () => {
+		const rows = readReferenceTree(tree());
+		const covered = new Set<string>();
+		expect(leaveOutOptions(rows[0], covered)).toEqual({
+			modes: [],
+			bringBack: false,
+		});
+		expect(leaveOutOptions(rows[1], covered)).toEqual({
+			modes: ["itemWithChildren", "itemOnly", "childrenOnly"],
+			bringBack: false,
+		});
+		expect(leaveOutOptions(rows[2], covered)).toEqual({
+			modes: ["itemWithChildren"],
+			bringBack: false,
+		});
+	});
+
+	it("offers bringing back and the other modes on a left-out node", () => {
+		const value = withLeftOutAt(tree(), [[0, 0]], "itemOnly");
+		const rows = readReferenceTree(value);
+		expect(leaveOutOptions(rows[1], new Set())).toEqual({
+			modes: ["itemWithChildren", "childrenOnly"],
+			bringBack: true,
+		});
+	});
+
+	it("offers nothing on a covered node or a replaced one: that is the replacement's", () => {
+		const rows = readReferenceTree([
+			{
+				_id: "law",
+				id: "law",
+				intent: "include",
+				children: [
+					{
+						_id: "a",
+						id: "a",
+						intent: "replace",
+						with: { id: "na" },
+						covers: ["b"],
+					},
+					{ _id: "b", id: "b", intent: "exclude", mode: "itemWithChildren" },
+				],
+			},
+		]);
+		const covered = coveredNodeIds(rows.map((row) => row.reference));
+		expect(covered).toEqual(new Set(["b"]));
+		expect(leaveOutOptions(rows[1], covered)).toEqual({
+			modes: [],
+			bringBack: false,
+		});
+		expect(leaveOutOptions(rows[2], covered)).toEqual({
+			modes: [],
+			bringBack: false,
+		});
+	});
+
+	it("sets intent and mode on every node named, dropping values a mode cannot hold", () => {
+		const value = withLeftOutAt(
+			tree(),
+			[
+				[0, 0],
+				[0, 1],
+			],
+			"itemWithChildren",
+		) as ManipulationNode[];
+		const [s1, p2] = value[0].children ?? [];
+		expect(s1).toMatchObject({ intent: "exclude", mode: "itemWithChildren" });
+		expect(s1.children?.[0].intent).toBe("include");
+		expect(p2).toEqual({
+			_id: "p2",
+			id: "p2",
+			intent: "exclude",
+			mode: "itemWithChildren",
+		});
+	});
+
+	it("keeps an include's values when only its children are left out", () => {
+		const start = tree();
+		const s1 = start[0].children?.[0] as ManipulationNode;
+		s1.values = { note: "kept" };
+		const value = withLeftOutAt(start, [[0, 0]], "childrenOnly");
+		expect((value as ManipulationNode[])[0].children?.[0]).toMatchObject({
+			intent: "exclude",
+			mode: "childrenOnly",
+			values: { note: "kept" },
+		});
+	});
+
+	it("tells when leaving out loses values", () => {
+		const [, , , p2] = readReferenceTree(tree()).map((row) => row.reference);
+		expect(losesValues(p2, "childrenOnly")).toBe(true);
+		const include = { intent: "include", values: { a: 1 } };
+		expect(losesValues(include, "itemOnly")).toBe(true);
+		expect(losesValues(include, "childrenOnly")).toBe(false);
+		expect(losesValues({ intent: "include" }, "itemOnly")).toBe(false);
+		expect(losesValues({ intent: "include", values: {} }, "itemOnly")).toBe(
+			false,
+		);
+	});
+
+	it("brings a node back as an include without mode", () => {
+		const out = withLeftOutAt(tree(), [[0, 0]], "itemOnly");
+		const back = withBroughtBackAt(out, [0, 0]) as ManipulationNode[];
+		expect(back).toEqual(tree());
+	});
+
+	it("keeps a childrenOnly node's values when it is brought back", () => {
+		const start = tree();
+		(start[0].children?.[0] as ManipulationNode).values = { note: "kept" };
+		const out = withLeftOutAt(start, [[0, 0]], "childrenOnly");
+		expect(withBroughtBackAt(out, [0, 0])).toEqual(start);
+	});
+});
+
+describe("row states", () => {
+	function states(value: ManipulationNode[]) {
+		const rows = readReferenceTree(value);
+		const answered = manipulationRowStates(rows);
+		return rows.map((row, index) => [row.reference.id, answered[index]]);
+	}
+	const leaf = (id: string, extra: Partial<ManipulationNode> = {}) =>
+		({ _id: id, id, intent: "include", ...extra }) as ManipulationNode;
+
+	it("greys a left-out node and its branch", () => {
+		expect(
+			states([
+				leaf("law", {
+					children: [
+						leaf("s", {
+							intent: "exclude",
+							mode: "itemWithChildren",
+							children: [leaf("p")],
+						}),
+						leaf("q"),
+					],
+				}),
+			]),
+		).toEqual([
+			["law", { dimmed: false, movedUp: false }],
+			["s", { dimmed: true, movedUp: false }],
+			["p", { dimmed: true, movedUp: false }],
+			["q", { dimmed: false, movedUp: false }],
+		]);
+	});
+
+	it("marks an itemOnly node's children moved up, and greys only it", () => {
+		expect(
+			states([
+				leaf("law", {
+					children: [
+						leaf("s", {
+							intent: "exclude",
+							mode: "itemOnly",
+							children: [leaf("p", { children: [leaf("x")] })],
+						}),
+					],
+				}),
+			]),
+		).toEqual([
+			["law", { dimmed: false, movedUp: false }],
+			["s", { dimmed: true, movedUp: false }],
+			["p", { dimmed: false, movedUp: true }],
+			["x", { dimmed: false, movedUp: false }],
+		]);
+	});
+
+	it("keeps a childrenOnly node normal and greys its branch", () => {
+		expect(
+			states([
+				leaf("law", {
+					children: [
+						leaf("s", {
+							intent: "exclude",
+							mode: "childrenOnly",
+							children: [leaf("p", { children: [leaf("x")] })],
+						}),
+					],
+				}),
+			]),
+		).toEqual([
+			["law", { dimmed: false, movedUp: false }],
+			["s", { dimmed: false, movedUp: false }],
+			["p", { dimmed: true, movedUp: false }],
+			["x", { dimmed: true, movedUp: false }],
+		]);
+	});
+
+	it("shows the moved-up mark beside the node's others", () => {
+		expect(
+			manipulationMarks({ intent: "include", pin: "r" }, labels, {
+				movedUp: true,
+			}),
+		).toEqual([{ kind: "movedUp", label: "Moved up" }]);
+	});
+});
+
+describe("as printed", () => {
+	const n = (id: string, extra: Partial<ManipulationNode> = {}) =>
+		({ _id: id, id, intent: "include", ...extra }) as ManipulationNode;
+
+	it("hides left-out nodes and puts an itemOnly node's children in its place", () => {
+		const value = [
+			n("law", {
+				children: [
+					n("a", { intent: "exclude", children: [n("a1")] }),
+					n("b", {
+						intent: "exclude",
+						mode: "itemOnly",
+						children: [
+							n("b1"),
+							n("b2", { intent: "exclude", mode: "itemWithChildren" }),
+							n("b3", { intent: "exclude", mode: "itemOnly", children: [n("b31")] }),
+						],
+					}),
+					n("c", {
+						intent: "exclude",
+						mode: "childrenOnly",
+						children: [n("c1")],
+					}),
+					n("d"),
+				],
+			}),
+		];
+		expect(asPrinted(value)).toEqual([
+			n("law", {
+				children: [
+					n("b1"),
+					n("b31"),
+					n("c", { intent: "exclude", mode: "childrenOnly" }),
+					n("d"),
+				],
+			}),
+		]);
+	});
+
+	it("keeps entries that are not nodes out of it", () => {
+		expect(asPrinted([null, "x", n("a")])).toEqual([n("a")]);
+		expect(asPrinted(undefined)).toEqual([]);
 	});
 });

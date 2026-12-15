@@ -11,6 +11,7 @@ import type { DepthBounds } from "../../schema/reference-tree";
 import { mintId } from "../../schema/row-ids";
 import { isPlainObject } from "../../schema/unset";
 import type {
+	ManipulationMode,
 	ManipulationNode,
 	ManipulationOrigin,
 } from "../field-types/manipulation-tree";
@@ -138,7 +139,7 @@ export function hasAuthoredIntentsBelow(
 /** One mark a row shows. `kind` is stable, for a test and a Consumer's
  * styling (`data-mark`); `label` is what an Author reads. */
 export interface ManipulationMark {
-	kind: "gap" | "exclude" | "replace" | "annotate" | "moved";
+	kind: "gap" | "exclude" | "replace" | "annotate" | "moved" | "movedUp";
 	label: string;
 }
 
@@ -151,6 +152,7 @@ export interface ManipulationMark {
 export function manipulationMarks(
 	node: object,
 	labels: Required<ManipulationTreeLabels>,
+	state?: Pick<ManipulationRowState, "movedUp">,
 ): ManipulationMark[] {
 	const marks: ManipulationMark[] = [];
 	const intent = nodeKey(node, "intent");
@@ -170,6 +172,9 @@ export function manipulationMarks(
 	}
 	if (isMoved(node)) {
 		marks.push({ kind: "moved", label: labels.moved });
+	}
+	if (state?.movedUp) {
+		marks.push({ kind: "movedUp", label: labels.movedUp });
 	}
 	const pin = nodeKey(node, "pin");
 	if (typeof pin !== "string" || pin === "") {
@@ -277,4 +282,228 @@ export function withoutMovedAt(
 /** Whether a node carries `moved` — what offers "back to original place". */
 export function isMoved(node: object): boolean {
 	return nodeKey(node, "moved") === true;
+}
+
+/** The modes in the order a node's menu offers them (ADR-0033). */
+const LEAVE_OUT_MODES: readonly ManipulationMode[] = [
+	"itemWithChildren",
+	"itemOnly",
+	"childrenOnly",
+];
+
+/** What a row's menu offers for leaving out: the modes it may be left out in
+ * — or switched to, when it is left out already — and whether it may be
+ * brought back. */
+export interface LeaveOutOptions {
+	modes: ManipulationMode[];
+	bringBack: boolean;
+}
+
+/**
+ * What leaving out offers on a row (ADR-0033):
+ *
+ * - a document root nothing — a law the Title does not want is deleted, and
+ *   leaving out its every node is "leave out its children" on each;
+ * - an `include` or `annotate` below it every mode, or only
+ *   `itemWithChildren` on a leaf, where the other two would mean the same or
+ *   nothing;
+ * - an `exclude` the modes it is not in, and bringing it back;
+ * - a `replace`, and an `exclude` a replacement covers, nothing: undoing or
+ *   changing those is the replacement's, and an edit here would break the
+ *   run its `covers` states.
+ *
+ * `covered` is {@link coveredNodeIds} of the value.
+ */
+export function leaveOutOptions(
+	row: ManipulationRowLike & { height: number },
+	covered: ReadonlySet<string>,
+): LeaveOutOptions {
+	const none: LeaveOutOptions = { modes: [], bringBack: false };
+	if (row.depth === 0) return none;
+	const node = row.reference;
+	const intent = nodeKey(node, "intent");
+	const offered = row.height > 0 ? LEAVE_OUT_MODES : LEAVE_OUT_MODES.slice(0, 1);
+	if (intent === "include" || intent === "annotate") {
+		return { modes: [...offered], bringBack: false };
+	}
+	if (intent === "exclude") {
+		const id = nodeKey(node, "_id");
+		if (typeof id === "string" && covered.has(id)) return none;
+		const mode = nodeKey(node, "mode") ?? "itemWithChildren";
+		return {
+			modes: offered.filter((each) => each !== mode),
+			bringBack: true,
+		};
+	}
+	return none;
+}
+
+/** The `_id`s every `replace` of the nodes given covers — read off the nodes
+ * themselves, wherever they sit, so a flat row list and a tree both do. */
+export function coveredNodeIds(nodes: readonly unknown[]): Set<string> {
+	const covered = new Set<string>();
+	const walk = (entries: readonly unknown[]) => {
+		for (const node of entries) {
+			if (!isPlainObject(node)) continue;
+			if (node.intent === "replace" && Array.isArray(node.covers)) {
+				for (const id of node.covers) {
+					if (typeof id === "string") covered.add(id);
+				}
+			}
+			if (Array.isArray(node.children)) walk(node.children);
+		}
+	};
+	walk(nodes);
+	return covered;
+}
+
+function hasValues(node: object): boolean {
+	const values = nodeKey(node, "values");
+	return isPlainObject(values) && Object.keys(values).length > 0;
+}
+
+/**
+ * Whether leaving a node out in `mode` loses the `values` it holds, so the
+ * editor asks first (User Story 23). Only a `childrenOnly` node keeps values,
+ * and then an `include`'s — the Reference Spec's — alone: an `annotate`
+ * node's follow the annotation Spec, which a left-out node has no place for.
+ */
+export function losesValues(node: object, mode: ManipulationMode): boolean {
+	if (!hasValues(node)) return false;
+	if (mode !== "childrenOnly") return true;
+	return !actsAsInclude(node);
+}
+
+/** An `include`, or a node a `childrenOnly` keeps as one: whose `values`, if
+ * any, are the Reference Spec's. */
+function actsAsInclude(node: object): boolean {
+	const intent = nodeKey(node, "intent");
+	return (
+		intent === "include" ||
+		((intent === "exclude" || intent === "replace") &&
+			nodeKey(node, "mode") === "childrenOnly")
+	);
+}
+
+/**
+ * The stored value with every node at `paths` left out in `mode` — `intent:
+ * exclude` and `mode` stated, `itemWithChildren` included, so the value says
+ * what the Author chose. Values the mode cannot hold go
+ * ({@link losesValues}); the editor has asked by then.
+ */
+export function withLeftOutAt(
+	value: unknown,
+	paths: readonly (readonly number[])[],
+	mode: ManipulationMode,
+): unknown[] {
+	let next: unknown[] = Array.isArray(value) ? value : [];
+	for (const path of paths) {
+		next = editAt(next, path, (node) => {
+			const { values, mode: _mode, intent: _intent, ...rest } = node;
+			const left: Record<string, unknown> = { ...rest, intent: "exclude", mode };
+			if (values !== undefined && !losesValues(node, mode)) left.values = values;
+			return left;
+		});
+	}
+	return next;
+}
+
+/**
+ * The stored value with the node at `path` brought back: an `include`, its
+ * `mode` gone. A `childrenOnly` node's values are an `include`'s already, so
+ * they stay; any other left-out node holds none.
+ */
+export function withBroughtBackAt(
+	value: unknown,
+	path: readonly number[],
+): unknown[] {
+	return editAt(value, path, (node) => {
+		const { values, mode: _mode, intent: _intent, ...rest } = node;
+		const back: Record<string, unknown> = { ...rest, intent: "include" };
+		if (values !== undefined && actsAsInclude(node)) back.values = values;
+		return back;
+	});
+}
+
+/** How a row is drawn beyond its own marks: what its ancestors do to it. */
+export interface ManipulationRowState {
+	/** Greyed out: the Title leaves it out — by its own Intent, or by an
+	 * ancestor's that takes its branch (User Story 10). */
+	dimmed: boolean;
+	/** A child of an `itemOnly` `exclude`: printed one level up, in its
+	 * parent's place. */
+	movedUp: boolean;
+}
+
+/** Whether a node takes its branch out of the print: an `exclude` or
+ * `replace` in any mode but `itemOnly`. */
+function takesBranch(node: object): boolean {
+	const intent = nodeKey(node, "intent");
+	return (
+		(intent === "exclude" || intent === "replace") &&
+		nodeKey(node, "mode") !== "itemOnly"
+	);
+}
+
+/**
+ * Each row's {@link ManipulationRowState}, `rows` being the depth-first flat
+ * list: greyed when it is {@link leftOut} itself or below a node that takes
+ * its branch — `itemWithChildren`, or `childrenOnly`, which keeps the node
+ * itself normal — and marked moved up when its parent is an `itemOnly`
+ * `exclude` (ADR-0033). One pass, so a 10,000-row tree costs one walk.
+ */
+export function manipulationRowStates(
+	rows: readonly ManipulationRowLike[],
+): ManipulationRowState[] {
+	// The ancestors of the current row, nearest last.
+	const stack: { depth: number; node: object; dims: boolean }[] = [];
+	return rows.map((row) => {
+		while (stack.length > 0 && stack[stack.length - 1].depth >= row.depth) {
+			stack.pop();
+		}
+		const parent = stack[stack.length - 1];
+		const inherited = parent?.dims ?? false;
+		const dimmed = inherited || leftOut(row.reference);
+		const movedUp =
+			!dimmed &&
+			parent !== undefined &&
+			nodeKey(parent.node, "intent") === "exclude" &&
+			nodeKey(parent.node, "mode") === "itemOnly";
+		stack.push({
+			depth: row.depth,
+			node: row.reference,
+			dims: inherited || takesBranch(row.reference),
+		});
+		return { dimmed, movedUp };
+	});
+}
+
+/**
+ * The tree as the Title prints it (User Story 31): an `exclude` with its
+ * branch gone, an `itemOnly` `exclude`'s children in its place, a
+ * `childrenOnly` node without its children. A `replace` stays where it is —
+ * what prints in its place is its `with` — its branch going as its mode says.
+ * Entries that are no node are left out. A view only: nothing is written
+ * from it.
+ */
+export function asPrinted(value: unknown): unknown[] {
+	if (!Array.isArray(value)) return [];
+	const printed: unknown[] = [];
+	for (const entry of value) {
+		if (!isPlainObject(entry)) continue;
+		const { children, ...node } = entry;
+		const intent = node.intent;
+		const mode = node.mode ?? "itemWithChildren";
+		if (intent === "exclude" && mode === "itemOnly") {
+			printed.push(...asPrinted(children));
+			continue;
+		}
+		if (intent === "exclude" && mode === "itemWithChildren") continue;
+		const kept =
+			(intent === "exclude" || intent === "replace") && mode !== "itemOnly"
+				? []
+				: asPrinted(children);
+		printed.push(kept.length > 0 ? { ...node, children: kept } : node);
+	}
+	return printed;
 }
