@@ -425,6 +425,37 @@ ADR-0031): a Reference's name renders as a real link — in read mode, the
 form's Reference Tree and beside a Single Reference's select — wherever it
 answers an address; without it, or for `undefined`/`null`/`""`, the name stays
 text. See "Linking a reference to its content" in the README.
+The `reference` Adapter's optional `toc(contentId)` (#486, ADR-0033): a
+Content and its whole table of contents as a tree of `TocNode`s
+(`{id, pin?, children?}`), pinned by the host — what a Manipulation Tree
+expands an added Content into, every node `include` with `origin: toc`, a
+node without a Pin a Gap. Without it a Content is added as one node.
+`SpecForm`'s `labels.fieldTypes` (#486): a field type's own strings, keyed by
+its id (`{ manipulation_tree: { gap: "Lücke" } }`), read by a plugin's
+component with `useFieldTypeLabels` from `/renderer`. `ReferenceTree`'s
+`ReferenceRowContext` gains `remove()`, `ReferenceTree` a `reorderable`
+prop (default `true`; `false` hides the grips) and an `insertAdopts` prop
+(default `true`; `false` keeps every row under its parent, as
+`projectInsertDepth`'s new `adopting: false` does), and an insert request's
+`commit` keeps a Reference's `children` as its branch.
+
+### `@knkcs/fieldkit/publishing`: the Manipulation Tree is editable (#486)
+
+`manipulation_tree` no longer shows its value as JSON: its `fieldComponent` is
+`ManipulationTreeField`, an editable tree on the Reference Tree's control, and
+read mode draws `ManipulationTreeRead`. Adding a Content (the Add control, or
+an insertion strip at that place and depth) offers Contents of the Field's
+`blueprints` that are not already at the top level, and expands it through
+the Adapter's `toc` where it has one. Each node shows its Intent and mode,
+*Moved* and *Gap* marks, and its Pin's label from `listPinTargets` (asked for
+`"release"`), which it changes. A top-level or `origin: manual` node can be
+deleted — confirmed when nodes below are left out, replaced or annotated —
+and a `toc` node cannot. An insert never re-parents a node already in the
+tree, and rows offer no drag yet: both would move a `toc` node without
+`moved`.
+A Consumer that attached its own `fieldComponent` keeps it; `UnportedField`
+stays exported for the types still without a UI. Strings come through
+`labels.fieldTypes.manipulation_tree` (`DEFAULT_MANIPULATION_TREE_LABELS`).
 
 ### `@knkcs/fieldkit/rich-text` (#278)
 

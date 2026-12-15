@@ -105,6 +105,24 @@ export interface PinTarget {
 	description?: string;
 }
 
+/**
+ * One Content of a table of contents, as the reference Adapter's `toc`
+ * answers it: the Content, the Pin the host chose for it, and the Contents
+ * below it in the order the table of contents lists them.
+ *
+ * Shaped like a Manipulation Tree's node without its Intent (ADR-0033):
+ * fieldkit turns each one into an `include` node of `origin: toc`, Pin as
+ * returned. `pin` absent is a **Gap** — nothing to pin to on the date the host
+ * expanded at — not an error.
+ */
+export interface TocNode {
+	/** The Content's id. */
+	id: string;
+	/** The Release the host pinned it to; absent for a Gap. */
+	pin?: string;
+	children?: TocNode[];
+}
+
 export interface MediaItem {
 	id: string;
 	filename: string;
@@ -366,6 +384,24 @@ export interface FieldKitAdapters {
 		 * to answer leaves it out.
 		 */
 		hrefFor?: (id: string) => string | null | undefined;
+		/**
+		 * One Content and its whole table of contents, as a tree of
+		 * {@link TocNode}s whose root is the Content itself — each node pinned
+		 * by the host's own rule (contenthub: the Release In Force on the
+		 * Change Set's date), a node without a Pin being a Gap.
+		 *
+		 * Asked by the Manipulation Tree (`@knkcs/fieldkit/publishing`, ADR-0033)
+		 * when an Author adds a Content: the node arrives with its table of
+		 * contents below it, every node `intent: include` and `origin: toc`.
+		 * Nothing else asks it.
+		 *
+		 * **Optional** (ADR-0009). Without it an added Content arrives as one
+		 * node, pinned as the picker chose — a Consumer with no tables of
+		 * contents gets that rather than an error, and the absence is not
+		 * reported through `onError`. A call that rejects is reported, and the
+		 * Content is added as one node all the same.
+		 */
+		toc?: (contentId: string) => Promise<TocNode>;
 	};
 	media?: {
 		/**

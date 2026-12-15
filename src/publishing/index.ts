@@ -8,9 +8,10 @@
 // shipped as `@knkcs/fieldkit/publishing/catalogue.json` and embedded by the
 // Go package `github.com/knkcs/fieldkit/go/publishing`.
 //
-// Their editing UI is optional until it is ported: a Consumer attaches its
-// own by spreading a plugin — `{ ...manipulationTreePlugin, fieldComponent:
-// Mine }` — and passing that instead.
+// Their editing UI is optional until it is ported (the Manipulation Tree's
+// is: ManipulationTreeField, #486): a Consumer attaches its own by spreading a
+// plugin — `{ ...outlineTreePlugin, fieldComponent: Mine }` — and passing that
+// instead.
 
 import type { FieldTypePlugin } from "../schema/plugin";
 import { manipulationTreePlugin } from "./field-types/manipulation-tree";
@@ -62,6 +63,12 @@ export {
 	tiOverlayEntrySchema,
 	tiOverlayPlugin,
 } from "./field-types/ti-overlay";
+export { ManipulationTreeField } from "./fields/manipulation-tree-field";
+export {
+	DEFAULT_MANIPULATION_TREE_LABELS,
+	type ManipulationTreeLabels,
+} from "./fields/manipulation-tree-labels";
+export { ManipulationTreeRead } from "./fields/manipulation-tree-read";
 export { OutlineTreeCell, OutlineTreeField } from "./fields/outline-tree-view";
 export { UnportedField } from "./fields/unported-field";
 export {

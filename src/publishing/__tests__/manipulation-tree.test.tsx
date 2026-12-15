@@ -253,16 +253,17 @@ describe("manipulation_tree", () => {
 		expect(copy.with).toEqual({ id: "na1" });
 	});
 
-	it("renders its value read-only until its UI is ported", () => {
+	it("renders as a tree, saying so when no reference Adapter is configured", () => {
+		// The editor itself is tested in fields/__tests__/manipulation-tree-field;
+		// here, only that the plugin no longer shows its value as JSON (#486).
 		const value = [{ _id: "n1", id: "c1", intent: "include" }];
 		render(
 			<Wrapper list={plugins} values={{ title: value }}>
 				<FieldRenderer schema={[tree()]} />
 			</Wrapper>,
 		);
-		const box = screen.getByRole("textbox") as HTMLTextAreaElement;
-		expect(box.readOnly).toBe(true);
-		expect(JSON.parse(box.value)).toEqual(value);
+		expect(screen.queryByRole("textbox")).toBeNull();
+		expect(screen.getByText("Reference adapter not configured")).toBeTruthy();
 	});
 
 	it("renders a Consumer's own field component attached to the plugin", () => {

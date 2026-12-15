@@ -38,7 +38,14 @@ behaves identically to `FieldRenderer`.
 
 `SpecFormLabels` fields (`defaultTab`, `searchPlaceholder`, `searchLabel`,
 `noResults`, `optionalMarker`, `tabErrors`, `tabErrorsOne`, `unsavedChanges`,
-`booleanYes`, `booleanNo`) are all optional and merge over `DEFAULT_LABELS`.
+`booleanYes`, `booleanNo`, `fieldTypes`) are all optional and merge over `DEFAULT_LABELS`.
+
+`fieldTypes` carries a field type's own strings, keyed by the type's id —
+`{ manipulation_tree: { gap: "Lücke" } }` — to that type's components in both
+modes, unread by SpecForm; each type names its keys and English defaults
+(`DEFAULT_MANIPULATION_TREE_LABELS`, say), and a plugin of a Consumer's own
+reads its strings with `useFieldTypeLabels(typeId, defaults)` from
+`/renderer`.
 
 | Label | Default | Description |
 |-------|---------|--------------|

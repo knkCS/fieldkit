@@ -52,6 +52,7 @@ import type {
 } from "../../schema/reference-tree";
 import {
 	allReferenceFolds,
+	flattenReferences,
 	foldsToReveal,
 	initialReferenceFolds,
 	moveReferenceBranch,
@@ -118,6 +119,13 @@ export interface ReferenceRowContext {
 	defaultContent: ReactNode;
 	/** The row's own actions: the values button and Remove, as it offers them. */
 	defaultActions: ReactNode;
+	/**
+	 * Removes the row and its branch, as the default Remove does — for a
+	 * caller drawing its own actions that decides when a row may go, and asks
+	 * first where it must (the Manipulation Tree's delete, ADR-0033). The
+	 * folds and the Reveal's mark follow the rows left behind.
+	 */
+	remove: () => void;
 }
 
 /**
@@ -596,7 +604,12 @@ export interface ReferenceInsertRequest {
 	 * one phrasing free to disagree with the one an Author already read.
 	 */
 	destination: string;
-	/** Puts a Reference there, and hands the whole next value to `onChange`. */
+	/**
+	 * Puts a Reference there, and hands the whole next value to `onChange`.
+	 * Its `children`, where it carries any, arrive with it as its branch —
+	 * what a Manipulation Tree's node expanded from a table of contents brings
+	 * (ADR-0033); a Reference Field's new Reference carries none.
+	 */
 	commit: (reference: Reference) => void;
 }
 
@@ -651,6 +664,23 @@ export interface ReferenceTreeProps {
 	 */
 	hrefFor?: ReferenceHrefFor;
 	readOnly?: boolean;
+	/**
+	 * Whether rows offer their grip — reordering by pointer and keyboard. On
+	 * unless set to `false`; a read-only tree offers none either way.
+	 *
+	 * Off for a control built on this one whose moves carry rules the tree
+	 * does not know yet: the Manipulation Tree marks a moved `toc` node
+	 * `moved` (ADR-0033), so until its editor does, it offers no drag.
+	 */
+	reorderable?: boolean;
+	/**
+	 * Whether an insertion strip may adopt the rows below it (ADR-0012). On
+	 * unless `false`, which keeps every row already in the tree under the
+	 * parent it has: the strip offers no depth shallower than the row below.
+	 * Off for the Manipulation Tree, where a `toc` node re-parented by hand
+	 * must carry `moved` (ADR-0033) and an insert has no business doing that.
+	 */
+	insertAdopts?: boolean;
 	/** Hands the whole value back; the caller writes it to the form. */
 	onChange: (next: unknown[]) => void;
 	/**
@@ -763,6 +793,8 @@ export function ReferenceTree({
 	names,
 	hrefFor,
 	readOnly,
+	reorderable = true,
+	insertAdopts = true,
 	onChange,
 	depthCeiling,
 	referenceSpec,
@@ -1030,13 +1062,27 @@ export function ReferenceTree({
 	function insertReference(slot: number, depth: number, reference: Reference) {
 		const at = Math.max(0, Math.min(slot, rows.length));
 		const placed = spliceReference({ items: rows, reference, slot: at, depth });
-		const next = writeReferenceTree(value, nestReferences(placed));
-		// `placed` and the rows the new value reads back as are both depth-first
+		// A Reference arriving with a branch of its own — a Manipulation Tree's
+		// node with its table of contents (ADR-0033) — keeps it: the branch is
+		// spliced in right after it, each row at its depth below the new one,
+		// so it nests under it and adopts nothing a bare insert would not.
+		const branch = flattenReferences(reference.children ?? []).map((entry) => ({
+			reference: entry.reference,
+			depth: placed[at].depth + 1 + entry.depth,
+		}));
+		const items =
+			branch.length > 0
+				? [...placed.slice(0, at + 1), ...branch, ...placed.slice(at + 1)]
+				: placed;
+		const next = writeReferenceTree(value, nestReferences(items));
+		// `items` and the rows the new value reads back as are both depth-first
 		// over the same tree, so an index means the same row in either.
 		const nextRows = readReferenceTree(next);
 		const before = [
 			...rows.slice(0, at),
-			{ key: ARRIVING_ROW },
+			...Array.from({ length: 1 + branch.length }, () => ({
+				key: ARRIVING_ROW,
+			})),
 			...rows.slice(at),
 		];
 		const carried = carryCollapsed(before, nextRows, collapsed);
@@ -1226,6 +1272,7 @@ export function ReferenceTree({
 				names={names}
 				indentWidth={INDENT_WIDTH}
 				depthCeiling={depthCeiling}
+				adopting={insertAdopts}
 				disabled={atItemCap ?? false}
 				onInsert={handleInsert}
 				onAnnounce={setInsertPreview}
@@ -1299,6 +1346,7 @@ export function ReferenceTree({
 									adopted={pending?.adopted.has(row.key) ?? false}
 									collapsed={collapsed.has(row.key)}
 									readOnly={readOnly ?? false}
+									reorderable={reorderable}
 									valuesAsked={askedFor(row.reference).length}
 									valuesFilled={countFilledValues(
 										askedFor(row.reference),
@@ -1374,6 +1422,8 @@ interface ReferenceTreeRowItemProps {
 	revealed: boolean;
 	collapsed: boolean;
 	readOnly: boolean;
+	/** Whether the row offers its grip — see `ReferenceTreeProps`. */
+	reorderable: boolean;
 	/** How many Fields this Reference's Reference Spec asks for. Zero puts no
 	 * affordance on the row at all. */
 	valuesAsked: number;
@@ -1396,6 +1446,7 @@ function ReferenceTreeRowItem({
 	revealed,
 	collapsed,
 	readOnly,
+	reorderable,
 	valuesAsked,
 	valuesFilled,
 	onToggle,
@@ -1498,6 +1549,7 @@ function ReferenceTreeRowItem({
 		readOnly,
 		defaultContent,
 		defaultActions,
+		remove: onRemove,
 	};
 
 	return (
@@ -1592,7 +1644,7 @@ function ReferenceTreeRowItem({
 			aria-current={revealed ? "true" : undefined}
 		>
 			<Flex align="center" gap="1" minWidth="0">
-				{!readOnly && (
+				{!readOnly && reorderable && (
 					<IconButton
 						aria-label={`Reorder ${name}`}
 						size="xs"

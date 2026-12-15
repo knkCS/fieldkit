@@ -25,6 +25,7 @@ export type {
 	ResolvedChoice,
 	ResolvedMediaItem,
 	TextTypeSummary,
+	TocNode,
 } from "./adapters";
 export type { FieldComponentProps } from "./field-component";
 export { FieldComponent } from "./field-component";
@@ -32,6 +33,13 @@ export { FieldErrorBoundary } from "./field-error-boundary";
 export type { FieldRendererProps } from "./field-renderer";
 // Components
 export { FieldRenderer } from "./field-renderer";
+// A field type's own strings, from SpecForm's `labels.fieldTypes`: a Consumer's
+// plugin reads its own with `useFieldTypeLabels(typeId, defaults)`.
+export {
+	type FieldTypeLabels,
+	FieldTypeLabelsProvider,
+	useFieldTypeLabels,
+} from "./field-type-labels";
 // Read mode's "nothing to show" em dash, for a Consumer writing a plugin's
 // `readComponent` (see `ReadProps` in `/schema`): read mode renders this for
 // an empty value before any plugin is consulted, and a read component
