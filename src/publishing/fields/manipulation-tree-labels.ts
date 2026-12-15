@@ -9,8 +9,8 @@ import { useFieldTypeLabels } from "../../renderer/field-type-labels";
  * `{name}` is the row's Content name, `{label}` a Pin's label, `{count}` a
  * number of nodes, `{spec}` a Reference Spec's name, `{from}` and `{to}` a
  * node's Pin before and after a re-expansion, `{intent}` an Intent's mark.
- * Later slices (counters) add their strings here, beside the marks
- * and actions they belong to.
+ * Each slice adds its strings here, beside the marks and actions they
+ * belong to.
  */
 export interface ManipulationTreeLabels {
 	/** The Add control, which opens the picker and appends a top-level node. */
@@ -192,8 +192,20 @@ export interface ManipulationTreeLabels {
 	/** The mark of a node whose Pin the host finds outdated (the reference
 	 * Adapter's `outdatedPins`). */
 	outdated?: string;
-	/** The toolbar's count of nodes with a newer release; `{count}`. */
+	/** The counter of nodes with a newer release; `{count}`. */
 	outdatedCount?: string;
+	/** The accessible name of the counters above the tree, which filter it. */
+	counters?: string;
+	/** The counter of left-out nodes; `{count}`. */
+	countExcluded?: string;
+	/** The counter of replaced nodes; `{count}`. */
+	countReplaced?: string;
+	/** The counter of annotated nodes; `{count}`. */
+	countAnnotated?: string;
+	/** The counter of Gaps; `{count}`. */
+	countGap?: string;
+	/** What a counter's filter shows when it counts no node any more. */
+	filterEmpty?: string;
 	/** The toolbar action raising every outdated Pin to the one proposed. */
 	raiseAll?: string;
 	/** The accessible name of a node's Pin control; `{name}`, `{label}`. */
@@ -299,6 +311,12 @@ export const DEFAULT_MANIPULATION_TREE_LABELS: Required<ManipulationTreeLabels> 
 		reexpandUnlisted: "Moved here by hand, not in the table of contents (kept)",
 		outdated: "Newer release",
 		outdatedCount: "{count} with a newer release",
+		counters: "Manipulations",
+		countExcluded: "{count} left out",
+		countReplaced: "{count} replaced",
+		countAnnotated: "{count} annotated",
+		countGap: "{count} with a Gap",
+		filterEmpty: "No node is counted here any more.",
 		raiseAll: "Raise all",
 		pinOf: "Release of {name}: {label}",
 		choosePin: "Choose a release for {name}",

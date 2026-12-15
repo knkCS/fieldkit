@@ -15,11 +15,16 @@ import type { ReadProps } from "../../schema/plugin";
 import { readReferenceTree } from "../../schema/reference-tree";
 import type { ManipulationTreeSettings } from "../field-types/manipulation-tree";
 import { useManipulationTreeLabels } from "./manipulation-tree-labels";
-import { isOutdatedPin, manipulationMarks } from "./manipulation-tree-model";
+import {
+	isOutdatedPin,
+	type ManipulationCounter,
+	manipulationMarks,
+} from "./manipulation-tree-model";
 import { useOutdatedPins } from "./manipulation-tree-outdated";
 import {
 	AsPrintedSwitch,
-	ManipulationOutdatedCount,
+	ManipulationCounters,
+	ManipulationFilterEmpty,
 	ManipulationPin,
 	ManipulationRowContent,
 	useShownManipulationTree,
@@ -34,7 +39,8 @@ const IGNORE_WRITES = () => {};
  * draws — the same rows, folds, Find and window, the same marks (Intent and
  * mode, `moved`, moved up, Gap, a newer release, a left-out branch greyed),
  * an annotated node's annotation beside its name, the same Pin labels, and
- * the "as printed" switch — with no editing action: no grip, no strip, no
+ * the "as printed" switch, the counters and their filter — with no editing
+ * action: no grip, no strip, no
  * menu, no selection, no Pin choice, no "raise all".
  */
 export function ManipulationTreeRead({
@@ -51,36 +57,61 @@ export function ManipulationTreeRead({
 	const labels = useManipulationTreeLabels();
 	const rows = useMemo(() => readReferenceTree(value), [value]);
 	const [printed, setPrinted] = useState(false);
-	const { shownValue, shown, stateAt } = useShownManipulationTree(
+	const [filter, setFilter] = useState<ManipulationCounter | null>(null);
+	const outdated = useOutdatedPins(rows, accessor);
+	const { shownValue, shown, stateAt, counts } = useShownManipulationTree(
 		rows,
 		value,
 		printed,
+		filter,
+		outdated,
 	);
 	const { names, nameState } = useResolvedContentNames(
 		rows.map((row) => row.reference.id),
 		accessor,
 	);
-	const outdated = useOutdatedPins(rows, accessor);
-	const outdatedCount = useMemo(
-		() => rows.filter((row) => isOutdatedPin(outdated, row.reference)).length,
-		[rows, outdated],
-	);
 	const find = useReferenceFindShortcut();
 	const [reveal, setReveal] = useState<ReferenceReveal | null>(null);
+	// As the editor: a counter's filter and "as printed" are two views, never
+	// both at once, and a Reveal belongs to the tree it was asked of.
+	const showOnly = (next: ManipulationCounter | null) => {
+		setFilter(next);
+		if (next !== null) setPrinted(false);
+		setReveal(null);
+	};
+	const showPrinted = (on: boolean) => {
+		setPrinted(on);
+		if (on) showOnly(null);
+	};
 
 	return (
 		<Box onKeyDown={find.onKeyDown}>
 			{rows.length > 0 && (
+				<ManipulationCounters
+					counts={counts}
+					outdatedOffered={outdated !== null}
+					filter={filter}
+					onFilter={showOnly}
+					labels={labels}
+				/>
+			)}
+			{rows.length > 0 && (
 				<Flex align="center" gap="3" mb="1" wrap="wrap">
 					<AsPrintedSwitch
 						checked={printed}
-						onChange={setPrinted}
+						onChange={showPrinted}
 						labels={labels}
 					/>
-					<ManipulationOutdatedCount count={outdatedCount} labels={labels} />
 				</Flex>
 			)}
+			{filter !== null && shown.length === 0 && (
+				<ManipulationFilterEmpty labels={labels} />
+			)}
 			<ReferenceTree
+				// Mounted afresh for each filter, and opened unfolded on one: see
+				// the editor.
+				key={filter ?? "all"}
+				opensFolded={filter === null}
 				rows={shown}
 				value={shownValue}
 				names={names}
@@ -91,7 +122,7 @@ export function ManipulationTreeRead({
 				label={field.config.name}
 				labelActions={
 					<ReferenceFind
-						rows={rows}
+						rows={shown}
 						names={names}
 						nameState={nameState}
 						searchRef={find.searchRef}

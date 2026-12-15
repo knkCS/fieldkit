@@ -71,6 +71,7 @@ import {
 	isOutdatedPin,
 	leaveOutOptions,
 	losesValues,
+	type ManipulationCounter,
 	manipulationDropBounds,
 	manipulationMarks,
 	markMovedAt,
@@ -94,7 +95,8 @@ import { ManipulationReexpandDialog } from "./manipulation-tree-reexpand-dialog"
 import { ManipulationReplaceDrawer } from "./manipulation-tree-replace-drawer";
 import {
 	AsPrintedSwitch,
-	ManipulationOutdatedCount,
+	ManipulationCounters,
+	ManipulationFilterEmpty,
 	ManipulationPin,
 	type ManipulationRowAction,
 	ManipulationRowContent,
@@ -223,6 +225,11 @@ function leaveOutLabel(
  *   the toolbar counts them and offers "raise all", writing each proposed
  *   Pin into the form value ({@link withPinsRaised}) — an unsaved change,
  *   saved with the form like any other.
+ * - **Counters** (#493): above the tree, how many nodes are left out,
+ *   replaced, annotated, Gaps and outdated ({@link manipulationCounts}); a
+ *   counter filters the tree to its nodes and their ancestors
+ *   ({@link filteredManipulationRows}), again shows the whole tree. Find
+ *   searches what the tree shows, so its Reveal lands in a filtered tree too.
  */
 export function ManipulationTreeField({
 	field,
@@ -245,6 +252,10 @@ export function ManipulationTreeField({
 	const [reveal, setReveal] = useState<ReferenceReveal | null>(null);
 	const [pending, setPending] = useState<PendingConfirmation | null>(null);
 	const [printed, setPrinted] = useState(false);
+	// The counter whose nodes the tree is narrowed to, or null for the whole
+	// tree (User Story 30). A view, like "as printed", and never both: the
+	// printed tree has no left-out node left to count.
+	const [filter, setFilter] = useState<ManipulationCounter | null>(null);
 	const [replacing, setReplacing] = useState<ReplaceSession | null>(null);
 	const [filling, setFilling] = useState<ValuesSession | null>(null);
 	const [annotating, setAnnotating] = useState<AnnotationSession | null>(null);
@@ -271,17 +282,15 @@ export function ManipulationTreeField({
 	const value = useWatch({ name: accessor });
 	const entries: unknown[] = Array.isArray(value) ? value : [];
 	const rows = useMemo(() => readReferenceTree(value), [value]);
-	const { shownValue, shown, stateAt } = useShownManipulationTree(
+	const outdated = useOutdatedPins(rows, accessor);
+	const { shownValue, shown, stateAt, counts } = useShownManipulationTree(
 		rows,
 		value,
 		printed,
+		filter,
+		outdated,
 	);
 	const covered = useMemo(() => coveredNodeIds(entries), [entries]);
-	const outdated = useOutdatedPins(rows, accessor);
-	const outdatedCount = useMemo(
-		() => rows.filter((row) => isOutdatedPin(outdated, row.reference)).length,
-		[rows, outdated],
-	);
 	const {
 		names,
 		blueprints: targetBlueprints,
@@ -347,6 +356,22 @@ export function ManipulationTreeField({
 	const toc = adapter.toc;
 	// Editing the printed view would write a tree that is not the value.
 	const editable = !readOnly && !printed;
+	// A filtered tree is missing rows, so nothing that writes the tree from
+	// its rows — a drag, an insert, a delete — is offered on it; an action on
+	// one node (leave out, bring back, replace, a Pin) still is: a filtered
+	// row keeps the path of the node it stands for.
+	const filtered = filter !== null;
+	const showOnly = (next: ManipulationCounter | null) => {
+		setFilter(next);
+		if (next !== null) setPrinted(false);
+		// A Reveal belongs to the tree it was asked of; the filtered tree is
+		// mounted afresh and must not land on it again.
+		setReveal(null);
+	};
+	const showPrinted = (on: boolean) => {
+		setPrinted(on);
+		if (on) showOnly(null);
+	};
 	const optionsOf = (row: ReferenceRow) => leaveOutOptions(row, covered);
 	const selectable = (row: ReferenceRow) => {
 		const options = optionsOf(row);
@@ -668,7 +693,7 @@ export function ManipulationTreeField({
 								),
 						});
 					}
-					if (isDeletable(row)) {
+					if (isDeletable(row) && !filtered) {
 						actions.push({
 							value: "delete",
 							label: labels.delete,
@@ -688,10 +713,20 @@ export function ManipulationTreeField({
 						)}
 
 						{rows.length > 0 && (
+							<ManipulationCounters
+								counts={counts}
+								outdatedOffered={outdated !== null}
+								filter={filter}
+								onFilter={showOnly}
+								labels={labels}
+							/>
+						)}
+
+						{rows.length > 0 && (
 							<Flex align="center" gap="3" mb="1" wrap="wrap">
 								<AsPrintedSwitch
 									checked={printed}
-									onChange={setPrinted}
+									onChange={showPrinted}
 									labels={labels}
 								/>
 								{editable && toc && roots.length > 0 && (
@@ -707,11 +742,7 @@ export function ManipulationTreeField({
 										{labels.reexpandAll}
 									</Button>
 								)}
-								<ManipulationOutdatedCount
-									count={outdatedCount}
-									labels={labels}
-								/>
-								{editable && outdated && outdatedCount > 0 && (
+								{editable && outdated && counts.outdated > 0 && (
 									<Button
 										size="xs"
 										variant="outline"
@@ -766,8 +797,19 @@ export function ManipulationTreeField({
 							</Flex>
 						)}
 
+						{filtered && shown.length === 0 && (
+							<ManipulationFilterEmpty labels={labels} />
+						)}
+
 						<FieldLabelRowProvider row={labelRow.row}>
 							<ReferenceTree
+								// Mounted afresh for each filter: its folds are kept by
+								// row, and a filter changes which rows there are. A
+								// filtered tree opens unfolded — the nodes counted are
+								// the answer, and folding them away would hide it.
+								key={filter ?? "all"}
+								opensFolded={!filtered}
+								reorderable={!filtered}
 								rows={shown}
 								value={printed ? shownValue : entries}
 								names={names}
@@ -786,13 +828,15 @@ export function ManipulationTreeField({
 									)
 								}
 								depthCeiling={depthCeiling}
-								onInsert={setInsertRequest}
+								onInsert={filtered ? undefined : setInsertRequest}
 								atItemCap={atCap}
 								reveal={reveal}
 								label={config.name}
 								labelActions={
 									<ReferenceFind
-										rows={rows}
+										// What the tree shows — filtered, or as printed — so
+										// a match is a row the Reveal can land on.
+										rows={shown}
 										names={names}
 										nameState={nameState}
 										searchRef={find.searchRef}

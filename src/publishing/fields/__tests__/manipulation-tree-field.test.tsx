@@ -1774,3 +1774,237 @@ describe("ManipulationTreeField outdated Pins", { timeout: 30_000 }, () => {
 		expect(asked.map((batch) => batch.length)).toEqual([100, 100, 50]);
 	});
 });
+
+describe("ManipulationTreeField counters and filter", {
+	timeout: 30_000,
+}, () => {
+	/** One law holding a node of each kind, the outdated one a second law:
+	 * Dogs of the world left out with its paragraph, Grace Hopper replaced
+	 * with a covered node after it, Catalogues explained annotated, a Gap. */
+	function manipulated(): ManipulationNode[] {
+		return [
+			node("article-1", {
+				pin: "article-1-r2",
+				children: [
+					node("article-2", {
+						origin: "toc",
+						pin: "article-2-r1",
+						intent: "exclude",
+						mode: "itemWithChildren",
+						children: [node("article-4", { origin: "toc", pin: "r" })],
+					}),
+					node("author-2", {
+						origin: "toc",
+						pin: "r",
+						intent: "replace",
+						mode: "itemWithChildren",
+						with: { id: "author-3", pin: "r" },
+						covers: ["n-article-5"],
+					}),
+					node("article-5", {
+						origin: "toc",
+						pin: "r",
+						intent: "exclude",
+						mode: "itemWithChildren",
+					}),
+					node("article-3", {
+						origin: "toc",
+						pin: "r",
+						intent: "annotate",
+						values: { headline: "Editorial" },
+					}),
+					node("article-6", { origin: "toc" }),
+				],
+			}),
+			node("author-1", { pin: "author-1-r2" }),
+		];
+	}
+
+	const catalogue = [
+		...fakeCatalogue(6).map((content, index) => ({
+			...content,
+			display_name: [
+				"Cats of the world",
+				"Dogs of the world",
+				"Catalogues explained",
+				"Puppies",
+				"Kittens",
+				"Hamsters",
+			][index],
+		})),
+		{
+			id: "author-1",
+			display_name: "Ada Lovelace",
+			blueprint_id: "author",
+			status: "published",
+		},
+		{
+			id: "author-2",
+			display_name: "Grace Hopper",
+			blueprint_id: "author",
+			status: "published",
+		},
+		{
+			id: "author-3",
+			display_name: "NA-Vermerk",
+			blueprint_id: "author",
+			status: "published",
+		},
+	];
+
+	function adapter(): ReferenceAdapter {
+		return {
+			...createFakeReferenceAdapter({ contents: catalogue }),
+			outdatedPins: async (targets) =>
+				targets.flatMap((target) =>
+					target.pin === "author-1-r2"
+						? [{ ...target, proposed: "author-1-r3" }]
+						: [],
+				),
+		};
+	}
+
+	function counterButton(name: RegExp): HTMLElement {
+		return within(
+			screen.getByRole("group", { name: "Manipulations" }),
+		).getByRole("button", { name });
+	}
+
+	function shownNames(): string[] {
+		return rows().map(
+			(row) => within(row).getByTestId("reference-row-name").textContent ?? "",
+		);
+	}
+
+	it.each([
+		"edit",
+		"read",
+	] as const)("counts each kind of manipulated node (%s)", async (mode) => {
+		renderTree(manipulated(), { adapter: adapter(), mode });
+		await screen.findByText("Hamsters");
+		expect(counterButton(/left out/).textContent).toBe("2 left out");
+		expect(counterButton(/replaced/).textContent).toBe("1 replaced");
+		expect(counterButton(/annotated/).textContent).toBe("1 annotated");
+		expect(counterButton(/Gap/).textContent).toBe("1 with a Gap");
+		await waitFor(() =>
+			expect(counterButton(/newer release/).textContent).toBe(
+				"1 with a newer release",
+			),
+		);
+	});
+
+	it("offers no outdated counter without outdatedPins", async () => {
+		renderTree(manipulated(), {
+			adapter: createFakeReferenceAdapter({ contents: catalogue }),
+		});
+		await screen.findByText("Hamsters");
+		expect(counterButton(/left out/)).toBeTruthy();
+		expect(screen.queryByText(/with a newer release/)).toBeNull();
+	});
+
+	it.each([
+		"edit",
+		"read",
+	] as const)("filters to the counted nodes and their ancestors, and back (%s)", async (mode) => {
+		const user = userEvent.setup();
+		renderTree(manipulated(), { adapter: adapter(), mode });
+		await screen.findByText("Hamsters");
+		const all = shownNames();
+		expect(all).toHaveLength(8);
+
+		const leftOut = counterButton(/left out/);
+		await user.click(leftOut);
+		await waitFor(() =>
+			expect(shownNames()).toEqual([
+				"Cats of the world",
+				"Dogs of the world",
+				"Kittens",
+			]),
+		);
+		expect(leftOut.getAttribute("aria-pressed")).toBe("true");
+
+		// Another counter swaps the filter.
+		await user.click(counterButton(/Gap/));
+		await waitFor(() =>
+			expect(shownNames()).toEqual(["Cats of the world", "Hamsters"]),
+		);
+		await waitFor(() =>
+			expect(counterButton(/newer release/).textContent).toBe(
+				"1 with a newer release",
+			),
+		);
+		await user.click(counterButton(/newer release/));
+		await waitFor(() => expect(shownNames()).toEqual(["Ada Lovelace"]));
+
+		// The same counter again: the whole tree.
+		await user.click(counterButton(/newer release/));
+		await waitFor(() => expect(shownNames()).toEqual(all));
+		expect(counterButton(/newer release/).getAttribute("aria-pressed")).toBe(
+			"false",
+		);
+	});
+
+	it("acts on a filtered node and keeps the tree from being moved", async () => {
+		const user = userEvent.setup();
+		renderTree(manipulated(), { adapter: adapter() });
+		await screen.findByText("Hamsters");
+		await user.click(counterButton(/left out/));
+		await waitFor(() => expect(shownNames()).toHaveLength(3));
+		// A filtered tree is no place to drag or insert: rows are missing.
+		expect(screen.queryAllByRole("button", { name: /^Reorder/ })).toEqual([]);
+		await chooseRowAction(user, "Dogs of the world", "Bring back");
+		await waitFor(() =>
+			expect(stored()[0].children?.[0]).toMatchObject({ intent: "include" }),
+		);
+		expect(stored()[0].children?.[0].mode).toBeUndefined();
+		await waitFor(() =>
+			expect(shownNames()).toEqual(["Cats of the world", "Kittens"]),
+		);
+		expect(counterButton(/left out/).textContent).toBe("1 left out");
+	});
+
+	it("finds a node by name in a folded tree and reveals it", async () => {
+		// Past the collapse threshold, so the tree opens folded.
+		const many = fakeCatalogue(30);
+		const value = [
+			node("article-1", {
+				pin: "r",
+				children: many
+					.slice(1)
+					.map((content) => node(content.id, { origin: "toc", pin: "r" })),
+			}),
+		];
+		renderTree(value, {
+			adapter: createFakeReferenceAdapter({ contents: many }),
+		});
+		await screen.findByText("Content 1");
+		expect(screen.queryByText("Content 27")).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "Find a Reference" }));
+		const input = await screen.findByRole("searchbox", {
+			name: "Find a Reference",
+		});
+		fireEvent.change(input, { target: { value: "Content 27" } });
+		await waitFor(() =>
+			expect(rowOf("Content 27").getAttribute("data-revealed")).toBe("true"),
+		);
+	});
+
+	it("finds a node by name inside a filtered tree, among what it shows", async () => {
+		const user = userEvent.setup();
+		renderTree(manipulated(), { adapter: adapter() });
+		await screen.findByText("Hamsters");
+		await user.click(counterButton(/left out/));
+		await waitFor(() => expect(shownNames()).toHaveLength(3));
+		fireEvent.click(screen.getByRole("button", { name: "Find a Reference" }));
+		const input = await screen.findByRole("searchbox", {
+			name: "Find a Reference",
+		});
+		fireEvent.change(input, { target: { value: "Kittens" } });
+		await waitFor(() =>
+			expect(rowOf("Kittens").getAttribute("data-revealed")).toBe("true"),
+		);
+		// Hamsters is not in the filter: Find does not claim it.
+		fireEvent.change(input, { target: { value: "Hamsters" } });
+		await screen.findByText("No matches");
+	});
+});

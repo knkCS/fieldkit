@@ -11,14 +11,18 @@ import {
 	addedNode,
 	annotatable,
 	asPrinted,
+	countedBy,
 	coveredNodeIds,
 	extendRun,
+	filteredManipulationRows,
 	hasAuthoredIntentsBelow,
 	isDeletable,
 	isOutdatedPin,
 	leaveOutOptions,
 	leftOut,
 	losesValues,
+	MANIPULATION_COUNTERS,
+	manipulationCounts,
 	manipulationDropBounds,
 	manipulationMarks,
 	manipulationRowStates,
@@ -1012,5 +1016,120 @@ describe("outdated Pins", () => {
 				outdated: true,
 			}),
 		).toEqual([{ kind: "outdated", label: labels.outdated }]);
+	});
+});
+
+describe("counters and filter", () => {
+	const tree: ManipulationNode[] = [
+		{
+			_id: "a",
+			id: "law",
+			intent: "include",
+			pin: "law-r1",
+			children: [
+				{
+					_id: "b",
+					id: "sec",
+					intent: "exclude",
+					pin: "sec-r1",
+					children: [{ _id: "c", id: "para", intent: "include", pin: "p" }],
+				},
+				{
+					_id: "d",
+					id: "para",
+					intent: "replace",
+					pin: "para-r1",
+					with: { id: "na", pin: "na-r1" },
+					covers: ["e"],
+				},
+				{
+					_id: "e",
+					id: "para",
+					intent: "exclude",
+					mode: "itemWithChildren",
+					pin: "para-r2",
+				},
+				{
+					_id: "f",
+					id: "sec",
+					intent: "include",
+					pin: "sec-r1",
+					children: [
+						{
+							_id: "g",
+							id: "para",
+							intent: "annotate",
+							pin: "p",
+							values: { title: "T" },
+						},
+						{ _id: "h", id: "gap", intent: "include" },
+					],
+				},
+			],
+		},
+		{ _id: "i", id: "other", intent: "include", pin: "old" },
+	];
+	const outdated = new Map([[outdatedPinKey("other", "old"), "new"]]);
+
+	it("counts each kind as the rows mark it", () => {
+		expect(manipulationCounts(readReferenceTree(tree), outdated)).toEqual({
+			exclude: 2,
+			replace: 1,
+			annotate: 1,
+			gap: 1,
+			outdated: 1,
+		});
+		expect(MANIPULATION_COUNTERS).toEqual([
+			"exclude",
+			"replace",
+			"annotate",
+			"gap",
+			"outdated",
+		]);
+	});
+
+	it("counts no outdated node without outdatedPins", () => {
+		expect(manipulationCounts(readReferenceTree(tree), null).outdated).toBe(0);
+	});
+
+	it("counts a node by its own mark, never by an ancestor's", () => {
+		const rows = readReferenceTree(tree);
+		// Below a left-out section, greyed but not itself left out.
+		const para = rows.find((row) => row.reference._id === "c");
+		expect(para && countedBy("exclude", para.reference, null)).toBe(false);
+		expect(countedBy("gap", { id: "x", pin: "" }, null)).toBe(true);
+	});
+
+	it("keeps the counted rows and their ancestors, in tree order", () => {
+		const rows = readReferenceTree(tree);
+		const ids = (kept: typeof rows) => kept.map((row) => row.reference._id);
+		const keep = (counter: (typeof MANIPULATION_COUNTERS)[number]) =>
+			filteredManipulationRows(rows, (row) =>
+				countedBy(counter, row.reference, outdated),
+			);
+		expect(ids(keep("exclude"))).toEqual(["a", "b", "e"]);
+		expect(ids(keep("annotate"))).toEqual(["a", "f", "g"]);
+		expect(ids(keep("gap"))).toEqual(["a", "f", "h"]);
+		expect(ids(keep("outdated"))).toEqual(["i"]);
+	});
+
+	it("keeps each row's key and path, and measures its branch in what is kept", () => {
+		const rows = readReferenceTree(tree);
+		const kept = filteredManipulationRows(
+			rows,
+			(row) => row.reference._id === "b",
+		);
+		expect(kept.map((row) => [row.key, row.height])).toEqual([
+			["0", 1],
+			// The section's paragraph is not kept: nothing left to fold.
+			["0.0", 0],
+		]);
+		expect(kept[1].path).toEqual([0, 0]);
+	});
+
+	it("keeps nothing when nothing is counted", () => {
+		expect(
+			filteredManipulationRows(readReferenceTree(tree), () => false),
+		).toEqual([]);
 	});
 });

@@ -7,7 +7,7 @@
  * tested as data.
  */
 import type { ContentPin, TocNode } from "../../renderer/adapters";
-import type { DepthBounds } from "../../schema/reference-tree";
+import type { DepthBounds, FlatReference } from "../../schema/reference-tree";
 import { mintId } from "../../schema/row-ids";
 import { canonicalValue, isPlainObject } from "../../schema/unset";
 import type {
@@ -188,8 +188,7 @@ export function manipulationMarks(
 	if (state?.movedUp) {
 		marks.push({ kind: "movedUp", label: labels.movedUp });
 	}
-	const pin = nodeKey(node, "pin");
-	if (typeof pin !== "string" || pin === "") {
+	if (isGap(node)) {
 		marks.push({ kind: "gap", label: labels.gap });
 	}
 	if (state?.outdated) {
@@ -1012,4 +1011,127 @@ export function annotationOf(
 	return nodeKey(node, "intent") === "annotate" && isPlainObject(values)
 		? values
 		: undefined;
+}
+
+/** Whether a node is a Gap: it holds no Pin — nothing was In Force to pin it
+ * to (User Story 3). */
+export function isGap(node: object): boolean {
+	const pin = nodeKey(node, "pin");
+	return typeof pin !== "string" || pin === "";
+}
+
+/**
+ * What a counter above the tree counts (User Story 30, core's "Operationen"
+ * view): the left-out, replaced, annotated, Gap and outdated nodes — each the
+ * mark of the same kind a row shows ({@link manipulationMarks}).
+ */
+export type ManipulationCounter =
+	| "exclude"
+	| "replace"
+	| "annotate"
+	| "gap"
+	| "outdated";
+
+/** The counters, in the order the tree shows them. */
+export const MANIPULATION_COUNTERS: readonly ManipulationCounter[] = [
+	"exclude",
+	"replace",
+	"annotate",
+	"gap",
+	"outdated",
+];
+
+/**
+ * Whether `counter` counts a node: by the node's own mark, never by an
+ * ancestor's — a paragraph inside a left-out section is greyed, not left out
+ * itself, and counting it would make one Intent a hundred. A replacement's
+ * covered nodes are `exclude`s (ADR-0033) and count as left out, as their
+ * marks say. `outdated` is what the reference Adapter's `outdatedPins`
+ * answered, `null` without it.
+ */
+export function countedBy(
+	counter: ManipulationCounter,
+	node: object,
+	outdated: ReadonlyMap<string, string> | null,
+): boolean {
+	switch (counter) {
+		case "gap":
+			return isGap(node);
+		case "outdated":
+			return isOutdatedPin(outdated, node);
+		default:
+			return nodeKey(node, "intent") === counter;
+	}
+}
+
+/** How many nodes each counter counts, in one walk of the rows. */
+export function manipulationCounts(
+	rows: readonly ManipulationRowLike[],
+	outdated: ReadonlyMap<string, string> | null,
+): Record<ManipulationCounter, number> {
+	const counts: Record<ManipulationCounter, number> = {
+		exclude: 0,
+		replace: 0,
+		annotate: 0,
+		gap: 0,
+		outdated: 0,
+	};
+	for (const row of rows) {
+		for (const counter of MANIPULATION_COUNTERS) {
+			if (countedBy(counter, row.reference, outdated)) counts[counter] += 1;
+		}
+	}
+	return counts;
+}
+
+/**
+ * The rows a counter's filter shows: every row `keep` answers for, and the
+ * ancestors that place it — nothing else, in tree order. A row keeps its
+ * `key` and `path`, so an action on it edits the stored value where the row
+ * sits; its `height` is measured again in what is kept, so a row whose branch
+ * was filtered away offers nothing to fold.
+ *
+ * One walk with the ancestors on a stack: a kept row keeps its ancestors up
+ * to the first one already kept, which keeps the rest.
+ */
+export function filteredManipulationRows<
+	T extends Pick<FlatReference, "depth" | "height">,
+>(rows: readonly T[], keep: (row: T) => boolean): T[] {
+	const kept = new Array<boolean>(rows.length).fill(false);
+	const stack: number[] = [];
+	rows.forEach((row, index) => {
+		while (
+			stack.length > 0 &&
+			rows[stack[stack.length - 1]].depth >= row.depth
+		) {
+			stack.pop();
+		}
+		if (keep(row)) {
+			kept[index] = true;
+			for (let at = stack.length - 1; at >= 0 && !kept[stack[at]]; at--) {
+				kept[stack[at]] = true;
+			}
+		}
+		stack.push(index);
+	});
+	const shown = rows.filter((_, index) => kept[index]);
+	// Heights in what is kept: each row raises its ancestors' to its depth
+	// below them.
+	const heights = shown.map(() => 0);
+	const above: number[] = [];
+	shown.forEach((row, index) => {
+		while (
+			above.length > 0 &&
+			shown[above[above.length - 1]].depth >= row.depth
+		) {
+			above.pop();
+		}
+		for (const at of above) {
+			heights[at] = Math.max(heights[at], row.depth - shown[at].depth);
+		}
+		above.push(index);
+	});
+	return shown.map((row, index) =>
+		row.height === heights[index] ? row : { ...row, height: heights[index] },
+	);
 }
