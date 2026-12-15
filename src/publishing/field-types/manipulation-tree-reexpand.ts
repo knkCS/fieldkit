@@ -286,6 +286,12 @@ export function reexpandManipulationTree(
 	for (const top of tops) if (top !== root) walkOutside(top);
 
 	// Matching: the n-th old toc node naming a Content to the n-th new one.
+	// The law's own nodes count first, in reading order, then those moved
+	// under other laws: the value does not say which occurrence a moved node
+	// was, and reading order across laws would not either (a law placed
+	// after this one comes later whatever its node was). With a Content
+	// listed twice and the first moved away, the two swap — still a valid
+	// value, and pinned by a test.
 	const candidates = new Map<string, OldEntry>();
 	const seenOld = new Map<string, number>();
 	for (const entry of entries) {

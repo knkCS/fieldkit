@@ -211,7 +211,8 @@ function leaveOutLabel(
  *   annotation beside its name.
  * - **Re-Expansion** (#491): where the Adapter offers `toc`, a document root
  *   offers "re-read table of contents" and the toolbar re-reads every root.
- *   {@link reexpandManipulationTree} makes the tree and its diff, which a
+ *   {@link reexpandAll} (one {@link reexpandManipulationTree} per root)
+ *   makes the tree and its diff, which a
  *   dialog shows; confirming writes the tree, cancelling nothing.
  */
 export function ManipulationTreeField({

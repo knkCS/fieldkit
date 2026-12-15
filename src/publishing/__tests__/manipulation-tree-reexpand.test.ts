@@ -535,4 +535,23 @@ describe("reexpandManipulationTree", () => {
 		]);
 		valid(value);
 	});
+
+	it("counts a law's own occurrences of a Content before those moved under another law", () => {
+		const other: N = {
+			_id: "n-other",
+			id: "other",
+			intent: "include",
+			children: [t("x", { _id: "x-moved", moved: true, intent: "exclude" })],
+		};
+		const { value, diff } = run(
+			[law([t("x", { _id: "x-here" })]), other],
+			toc([c("x", [], "x-a"), c("x", [], "x-b")]),
+		);
+		// x-here is occurrence 0 and x-moved occurrence 1, whichever the
+		// Author moved: the value does not record it.
+		expect(find(value, "x-here")).toMatchObject({ pin: "x-a" });
+		expect(find(value, "x-moved")).toMatchObject({ pin: "x-b", moved: true });
+		expect(diff.added).toEqual([]);
+		valid(value);
+	});
 });
