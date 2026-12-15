@@ -492,7 +492,11 @@ describe("as printed", () => {
 						children: [
 							n("b1"),
 							n("b2", { intent: "exclude", mode: "itemWithChildren" }),
-							n("b3", { intent: "exclude", mode: "itemOnly", children: [n("b31")] }),
+							n("b3", {
+								intent: "exclude",
+								mode: "itemOnly",
+								children: [n("b31")],
+							}),
 						],
 					}),
 					n("c", {

@@ -1,5 +1,5 @@
 // src/publishing/fields/manipulation-tree-field.tsx
-import { Box, Text } from "@chakra-ui/react";
+import { Box, Flex, Text } from "@chakra-ui/react";
 import { Button } from "@knkcs/anker/atoms";
 import { Modal } from "@knkcs/anker/components";
 import { FormField } from "@knkcs/anker/forms";
@@ -39,7 +39,10 @@ import {
 	type ReferenceRow,
 	readReferenceTree,
 } from "../../schema/reference-tree";
-import type { ManipulationTreeSettings } from "../field-types/manipulation-tree";
+import type {
+	ManipulationMode,
+	ManipulationTreeSettings,
+} from "../field-types/manipulation-tree";
 import {
 	fillLabel,
 	type ManipulationTreeLabels,
@@ -47,28 +50,48 @@ import {
 } from "./manipulation-tree-labels";
 import {
 	addedNode,
+	asPrinted,
+	coveredNodeIds,
 	hasAuthoredIntentsBelow,
 	isDeletable,
 	isMoved,
-	leftOut,
+	leaveOutOptions,
+	losesValues,
 	manipulationDropBounds,
 	manipulationMarks,
+	manipulationRowStates,
 	markMovedAt,
 	topLevelContentIds,
+	withBroughtBackAt,
+	withLeftOutAt,
 	withoutMovedAt,
 	withPinAt,
 } from "./manipulation-tree-model";
 import {
+	AsPrintedSwitch,
 	ManipulationPin,
 	type ManipulationRowAction,
 	ManipulationRowContent,
 	ManipulationRowMenu,
+	ManipulationRowSelect,
 } from "./manipulation-tree-row";
 
-/** A delete that asks first: the row's name and the removal to perform. */
-interface PendingDelete {
-	name: string;
-	remove: () => void;
+/** An action that asks first: what the dialog says, and what to do on yes. */
+interface PendingConfirmation {
+	title: string;
+	message: string;
+	confirmLabel: string;
+	apply: () => void;
+}
+
+/** The label of each leave-out mode's row action. */
+function leaveOutLabel(
+	mode: ManipulationMode,
+	labels: Required<ManipulationTreeLabels>,
+): string {
+	if (mode === "itemOnly") return labels.leaveOutItemOnly;
+	if (mode === "childrenOnly") return labels.leaveOutChildrenOnly;
+	return labels.leaveOut;
 }
 
 /**
@@ -98,6 +121,16 @@ interface PendingDelete {
  * - **Delete** is offered on a top-level and an `origin: manual` node only —
  *   a `toc` node is left out, never deleted — and asks first when nodes below
  *   carry an Intent an Author set (`exclude`, `replace`, `annotate`).
+ * - **Leaving out** (#488) is a row action in three modes —
+ *   `itemWithChildren`, `itemOnly`, `childrenOnly` — on every node below the
+ *   top level ({@link leaveOutOptions}), and "bring back" on a left-out one.
+ *   Several nodes are selected by their boxes and left out with their
+ *   branches in one action. Where leaving out would lose a node's `values`,
+ *   it asks first. A left-out node stays in the tree, greyed out with its
+ *   mode; {@link manipulationRowStates} greys a branch it takes along and
+ *   marks an `itemOnly` node's children moved up.
+ * - **As printed** switches the tree to what the Title prints
+ *   ({@link asPrinted}) — a view only, so the tree is not edited while on.
  */
 export function ManipulationTreeField({
 	field,
@@ -117,8 +150,12 @@ export function ManipulationTreeField({
 	const [insertRequest, setInsertRequest] =
 		useState<ReferenceInsertRequest | null>(null);
 	const [reveal, setReveal] = useState<ReferenceReveal | null>(null);
-	const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(
-		null,
+	const [pending, setPending] = useState<PendingConfirmation | null>(null);
+	const [printed, setPrinted] = useState(false);
+	// By `_id` (ADR-0023), not by row key: a move renames rows, and the nodes
+	// an Author picked stay picked.
+	const [selected, setSelected] = useState<ReadonlySet<string>>(
+		() => new Set(),
 	);
 	// A pick whose table of contents is still on its way: a second pick in
 	// the meantime would land a second node in a place the first one moved.
@@ -129,6 +166,16 @@ export function ManipulationTreeField({
 	const value = useWatch({ name: accessor });
 	const entries: unknown[] = Array.isArray(value) ? value : [];
 	const rows = useMemo(() => readReferenceTree(value), [value]);
+	const shown = useMemo(
+		() => (printed ? readReferenceTree(asPrinted(value)) : rows),
+		[printed, value, rows],
+	);
+	const states = useMemo(() => manipulationRowStates(shown), [shown]);
+	const stateAt = useMemo(
+		() => new Map(shown.map((row, index) => [row.key, states[index]])),
+		[shown, states],
+	);
+	const covered = useMemo(() => coveredNodeIds(entries), [entries]);
 	const { names, nameState } = useResolvedContentNames(
 		rows.map((row) => row.reference.id),
 		accessor,
@@ -165,6 +212,18 @@ export function ManipulationTreeField({
 		);
 	}
 	const toc = adapter.toc;
+	// Editing the printed view would write a tree that is not the value.
+	const editable = !readOnly && !printed;
+	const optionsOf = (row: ReferenceRow) => leaveOutOptions(row, covered);
+	const selectable = (row: ReferenceRow) => {
+		const options = optionsOf(row);
+		return !options.bringBack && options.modes.length > 0;
+	};
+	const selection = rows.filter(
+		(row) => selected.has(row.reference._id) && selectable(row),
+	);
+	const nameOf = (row: ReferenceRow) =>
+		names[row.reference.id] ?? row.reference.id;
 
 	return (
 		<FormField
@@ -225,18 +284,71 @@ export function ManipulationTreeField({
 					remove: () => void,
 				) {
 					if (hasAuthoredIntentsBelow(rows, rows.indexOf(row))) {
-						setPendingDelete({ name, remove });
+						setPending({
+							title: fillLabel(labels.deleteConfirmTitle, { name }),
+							message: fillLabel(labels.deleteConfirmMessage, { name }),
+							confirmLabel: labels.deleteConfirm,
+							apply: remove,
+						});
 					} else {
 						remove();
 					}
+				}
+
+				/** Leaves out the rows given in `mode`, in one change, asking
+				 * first where a node's values would be lost. */
+				function requestLeaveOut(
+					targets: readonly ReferenceRow[],
+					mode: ManipulationMode,
+				) {
+					const apply = () => {
+						formField.onChange(
+							withLeftOutAt(
+								getValues(accessor),
+								targets.map((row) => row.path),
+								mode,
+							),
+						);
+						setSelected(new Set());
+					};
+					const losing = targets.filter((row) =>
+						losesValues(row.reference, mode),
+					);
+					if (losing.length === 0) {
+						apply();
+						return;
+					}
+					const name = losing.map(nameOf).join(", ");
+					setPending({
+						title: fillLabel(labels.leaveOutConfirmTitle, { name }),
+						message: fillLabel(labels.leaveOutConfirmMessage, { name }),
+						confirmLabel: labels.leaveOutConfirm,
+						apply,
+					});
 				}
 
 				function rowActions(
 					row: ReferenceRow,
 					context: ReferenceRowContext,
 				): ManipulationRowAction[] {
-					if (readOnly) return [];
+					if (!editable) return [];
 					const actions: ManipulationRowAction[] = [];
+					const options = optionsOf(row);
+					for (const mode of options.modes) {
+						actions.push({
+							value: `leave-out-${mode}`,
+							label: leaveOutLabel(mode, labels),
+							onSelect: () => requestLeaveOut([row], mode),
+						});
+					}
+					if (options.bringBack) {
+						actions.push({
+							value: "bring-back",
+							label: labels.bringBack,
+							onSelect: () =>
+								formField.onChange(withBroughtBackAt(entries, row.path)),
+						});
+					}
 					if (isMoved(row.reference)) {
 						actions.push({
 							value: "back-to-original-place",
@@ -264,13 +376,45 @@ export function ManipulationTreeField({
 							</Text>
 						)}
 
+						{rows.length > 0 && (
+							<Flex align="center" gap="3" mb="1" wrap="wrap">
+								<AsPrintedSwitch
+									checked={printed}
+									onChange={setPrinted}
+									labels={labels}
+								/>
+								{editable && selection.length > 0 && (
+									<>
+										<Button
+											size="xs"
+											variant="outline"
+											onClick={() =>
+												requestLeaveOut(selection, "itemWithChildren")
+											}
+										>
+											{fillLabel(labels.leaveOutSelected, {
+												count: String(selection.length),
+											})}
+										</Button>
+										<Button
+											size="xs"
+											variant="ghost"
+											onClick={() => setSelected(new Set())}
+										>
+											{labels.clearSelection}
+										</Button>
+									</>
+								)}
+							</Flex>
+						)}
+
 						<FieldLabelRowProvider row={labelRow.row}>
 							<ReferenceTree
-								rows={rows}
-								value={entries}
+								rows={shown}
+								value={printed ? asPrinted(entries) : entries}
 								names={names}
 								hrefFor={adapter.hrefFor}
-								readOnly={readOnly}
+								readOnly={!editable}
 								// A document root dragged below another would read as a
 								// `toc` node of that law: roots stay at the top level.
 								dropDepthBounds={manipulationDropBounds}
@@ -303,13 +447,34 @@ export function ManipulationTreeField({
 										}
 									/>
 								}
-								renderRowContent={(row, context) => (
-									<ManipulationRowContent
-										name={context.defaultContent}
-										marks={manipulationMarks(row.reference, labels)}
-										dimmed={leftOut(row.reference)}
-									/>
-								)}
+								renderRowContent={(row, context) => {
+									const state = stateAt.get(row.key);
+									const id = row.reference._id;
+									return (
+										<ManipulationRowContent
+											name={context.defaultContent}
+											marks={manipulationMarks(row.reference, labels, state)}
+											dimmed={state?.dimmed}
+											select={
+												editable && selectable(row) ? (
+													<ManipulationRowSelect
+														name={context.name}
+														checked={selected.has(id)}
+														labels={labels}
+														onChange={(checked) =>
+															setSelected((last) => {
+																const next = new Set(last);
+																if (checked) next.add(id);
+																else next.delete(id);
+																return next;
+															})
+														}
+													/>
+												) : undefined
+											}
+										/>
+									);
+								}}
 								renderRowActions={(row, context) => (
 									<>
 										<ManipulationPin
@@ -364,10 +529,10 @@ export function ManipulationTreeField({
 							/>
 						)}
 
-						<DeleteConfirmation
-							pending={pendingDelete}
+						<Confirmation
+							pending={pending}
 							labels={labels}
-							onClose={() => setPendingDelete(null)}
+							onClose={() => setPending(null)}
 						/>
 					</Box>
 				);
@@ -377,33 +542,31 @@ export function ManipulationTreeField({
 }
 ManipulationTreeField.displayName = "ManipulationTreeField";
 
-/** Asks before a delete would lose the Intents an Author set below the node. */
-function DeleteConfirmation({
+/** Asks before an action would lose an Author's work: a delete with
+ * Intents below, leaving out a node with values. */
+function Confirmation({
 	pending,
 	labels,
 	onClose,
 }: {
-	pending: PendingDelete | null;
+	pending: PendingConfirmation | null;
 	labels: Required<ManipulationTreeLabels>;
 	onClose: () => void;
 }) {
-	const name = pending?.name ?? "";
 	return (
 		<Modal
 			open={pending !== null}
 			onClose={onClose}
-			header={fillLabel(labels.deleteConfirmTitle, { name })}
-			saveLabel={labels.deleteConfirm}
+			header={pending?.title ?? ""}
+			saveLabel={pending?.confirmLabel}
 			cancelLabel={labels.cancel}
 			onSave={() => {
-				pending?.remove();
+				pending?.apply();
 				onClose();
 			}}
 		>
-			<Text fontSize="sm">
-				{fillLabel(labels.deleteConfirmMessage, { name })}
-			</Text>
+			<Text fontSize="sm">{pending?.message}</Text>
 		</Modal>
 	);
 }
-DeleteConfirmation.displayName = "DeleteConfirmation";
+Confirmation.displayName = "Confirmation";

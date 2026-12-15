@@ -322,7 +322,8 @@ export function leaveOutOptions(
 	if (row.depth === 0) return none;
 	const node = row.reference;
 	const intent = nodeKey(node, "intent");
-	const offered = row.height > 0 ? LEAVE_OUT_MODES : LEAVE_OUT_MODES.slice(0, 1);
+	const offered =
+		row.height > 0 ? LEAVE_OUT_MODES : LEAVE_OUT_MODES.slice(0, 1);
 	if (intent === "include" || intent === "annotate") {
 		return { modes: [...offered], bringBack: false };
 	}
@@ -400,8 +401,13 @@ export function withLeftOutAt(
 	for (const path of paths) {
 		next = editAt(next, path, (node) => {
 			const { values, mode: _mode, intent: _intent, ...rest } = node;
-			const left: Record<string, unknown> = { ...rest, intent: "exclude", mode };
-			if (values !== undefined && !losesValues(node, mode)) left.values = values;
+			const left: Record<string, unknown> = {
+				...rest,
+				intent: "exclude",
+				mode,
+			};
+			if (values !== undefined && !losesValues(node, mode))
+				left.values = values;
 			return left;
 		});
 	}

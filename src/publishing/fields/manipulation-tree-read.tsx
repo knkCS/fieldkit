@@ -15,8 +15,13 @@ import type { ReadProps } from "../../schema/plugin";
 import { readReferenceTree } from "../../schema/reference-tree";
 import type { ManipulationTreeSettings } from "../field-types/manipulation-tree";
 import { useManipulationTreeLabels } from "./manipulation-tree-labels";
-import { leftOut, manipulationMarks } from "./manipulation-tree-model";
 import {
+	asPrinted,
+	manipulationMarks,
+	manipulationRowStates,
+} from "./manipulation-tree-model";
+import {
+	AsPrintedSwitch,
 	ManipulationPin,
 	ManipulationRowContent,
 } from "./manipulation-tree-row";
@@ -27,8 +32,9 @@ const IGNORE_WRITES = () => {};
 /**
  * A Manipulation Tree in read mode (ADR-0033): the same tree the editor
  * draws — the same rows, folds, Find and window, the same marks (Intent and
- * mode, `moved`, Gap) and the same Pin labels — with no editing action: no
- * grip, no strip, no menu, no Pin choice.
+ * mode, `moved`, moved up, Gap, a left-out branch greyed) and the same Pin
+ * labels, and the "as printed" switch — with no editing action: no grip, no
+ * strip, no menu, no selection, no Pin choice.
  */
 export function ManipulationTreeRead({
 	field,
@@ -38,6 +44,20 @@ export function ManipulationTreeRead({
 	const accessor = field.config.api_accessor;
 	const labels = useManipulationTreeLabels();
 	const rows = useMemo(() => readReferenceTree(value), [value]);
+	const [printed, setPrinted] = useState(false);
+	const shownValue = useMemo(
+		() => (printed ? asPrinted(value) : value),
+		[printed, value],
+	);
+	const shown = useMemo(
+		() => (printed ? readReferenceTree(shownValue) : rows),
+		[printed, shownValue, rows],
+	);
+	const states = useMemo(() => manipulationRowStates(shown), [shown]);
+	const stateAt = useMemo(
+		() => new Map(shown.map((row, index) => [row.key, states[index]])),
+		[shown, states],
+	);
 	const { names, nameState } = useResolvedContentNames(
 		rows.map((row) => row.reference.id),
 		accessor,
@@ -47,9 +67,18 @@ export function ManipulationTreeRead({
 
 	return (
 		<Box onKeyDown={find.onKeyDown}>
+			{rows.length > 0 && (
+				<Box mb="1">
+					<AsPrintedSwitch
+						checked={printed}
+						onChange={setPrinted}
+						labels={labels}
+					/>
+				</Box>
+			)}
 			<ReferenceTree
-				rows={rows}
-				value={value}
+				rows={shown}
+				value={shownValue}
 				names={names}
 				hrefFor={adapters.reference?.hrefFor}
 				readOnly
@@ -71,13 +100,16 @@ export function ManipulationTreeRead({
 						}
 					/>
 				}
-				renderRowContent={(row, context) => (
-					<ManipulationRowContent
-						name={context.defaultContent}
-						marks={manipulationMarks(row.reference, labels)}
-						dimmed={leftOut(row.reference)}
-					/>
-				)}
+				renderRowContent={(row, context) => {
+					const state = stateAt.get(row.key);
+					return (
+						<ManipulationRowContent
+							name={context.defaultContent}
+							marks={manipulationMarks(row.reference, labels, state)}
+							dimmed={state?.dimmed}
+						/>
+					);
+				}}
 				renderRowActions={(row, context) => (
 					<ManipulationPin
 						contentId={row.reference.id}
