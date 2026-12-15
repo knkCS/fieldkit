@@ -20,7 +20,11 @@ const title: Field = {
 		required: false,
 		instructions: "The laws this Title holds, and what it does with them",
 	},
-	settings: { blueprints: [{ blueprint: "article" }], pin_mode: "release" },
+	settings: {
+		blueprints: [{ blueprint: "article" }],
+		pin_mode: "release",
+		replacement_blueprints: ["author"],
+	},
 	children: null,
 	system: false,
 };
@@ -59,7 +63,8 @@ const composition: ManipulationNode[] = [
 	},
 ];
 
-/** A host that expands a Content into two paragraphs, the second a Gap. */
+/** A host that expands a Content into two paragraphs, the second a Gap, and
+ * renders a replacement's preview as an NA-Vermerk would read. */
 function withToc(): NonNullable<FieldKitAdapters["reference"]> {
 	return {
 		...createFakeReferenceAdapter(),
@@ -68,6 +73,8 @@ function withToc(): NonNullable<FieldKitAdapters["reference"]> {
 			pin: `${contentId}-r2`,
 			children: [{ id: "author-1", pin: "author-1-r1" }, { id: "author-2" }],
 		}),
+		previewReplacement: async ({ covers }) =>
+			`${covers.map((each) => each.id).join(", ")}: (weggefallen)`,
 	};
 }
 

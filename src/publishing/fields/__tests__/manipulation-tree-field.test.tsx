@@ -25,6 +25,7 @@ import {
 } from "../../../renderer/spec-form/spec-form";
 import { builtInFieldTypes } from "../../../schema/field-types";
 import type { Field } from "../../../schema/types";
+import { validateValue } from "../../../schema/validate-value";
 import {
 	createFakeReferenceAdapter,
 	fakeCatalogue,
@@ -954,5 +955,295 @@ describe("ManipulationTreeField leaving out", { timeout: 20_000 }, () => {
 		await user.click(screen.getByRole("checkbox", { name: "As printed" }));
 		await waitFor(() => expect(rows()).toHaveLength(4));
 		expect(screen.queryByText("Dogs of the world")).toBeNull();
+	});
+});
+
+describe("ManipulationTreeField replacing", { timeout: 30_000 }, () => {
+	/** A law: a section (Dogs) holding a paragraph (Catalogues), then a
+	 * paragraph (Grace). */
+	function law(edit: Record<string, Partial<ManipulationNode>> = {}) {
+		return [
+			node("article-1", {
+				pin: "article-1-r2",
+				children: [
+					node("article-2", {
+						origin: "toc",
+						pin: "article-2-r1",
+						children: [
+							node("article-3", { origin: "toc", pin: "r", ...edit.c }),
+						],
+						...edit.b,
+					}),
+					node("author-2", { origin: "toc", pin: "r", ...edit.d }),
+				],
+			}),
+		];
+	}
+
+	const field = treeField({ replacement_blueprints: ["author"] });
+
+	async function choose(
+		user: ReturnType<typeof userEvent.setup>,
+		name: string,
+		action: string,
+	) {
+		await user.click(
+			within(rowOf(name)).getByRole("button", { name: `Actions for ${name}` }),
+		);
+		await user.click(await screen.findByRole("menuitem", { name: action }));
+	}
+
+	async function chooseContent(
+		user: ReturnType<typeof userEvent.setup>,
+		name: string,
+	) {
+		const drawer = await screen.findByTestId("manipulation-replace-drawer");
+		await user.click(
+			within(drawer).getByRole("button", {
+				name: /Choose content|Change content/,
+			}),
+		);
+		const picker = await screen.findByTestId("reference-picker");
+		await user.click(await within(picker).findByText(name));
+		const step = await screen.findByTestId("reference-picker-pin-step");
+		await user.click(
+			await within(step).findByRole("button", { name: /Spring release/ }),
+		);
+		return await screen.findByTestId("manipulation-replace-drawer");
+	}
+
+	/** The drawer's Save, in its footer: outside the body the test id marks. */
+	function saveButton(drawer: HTMLElement) {
+		const dialog = drawer.closest<HTMLElement>("[role=dialog]") ?? drawer;
+		return within(dialog).getByRole("button", { name: "Save" });
+	}
+
+	it("offers only the replacement Blueprints, Save disabled until a Content is chosen", async () => {
+		const user = userEvent.setup();
+		const adapter = createFakeReferenceAdapter();
+		renderTree(law(), { adapter, field });
+		await screen.findByText("Grace Hopper");
+		await choose(user, "Grace Hopper", "Replace");
+		const drawer = await screen.findByTestId("manipulation-replace-drawer");
+		expect(saveButton(drawer)).toBeDisabled();
+		// A leaf offers no mode.
+		expect(
+			within(drawer).queryByRole("button", { name: "This node only" }),
+		).toBeNull();
+		const again = await chooseContent(user, "Ada Lovelace");
+		const query = adapter.searches[adapter.searches.length - 1];
+		expect(query.blueprintIds).toEqual(["author"]);
+		expect(query.generatedOnly).toBeUndefined();
+		expect(within(again).getByText("Ada Lovelace")).toBeTruthy();
+		expect(saveButton(again)).not.toBeDisabled();
+		await user.click(saveButton(again));
+		await waitFor(() =>
+			expect(stored()[0].children?.[1]).toEqual({
+				_id: "n-author-2",
+				id: "author-2",
+				origin: "toc",
+				pin: "r",
+				intent: "replace",
+				mode: "itemWithChildren",
+				with: { id: "author-1", pin: "author-1-r2" },
+			}),
+		);
+		expect(within(rowOf("Grace Hopper")).getByText("Replaced")).toBeTruthy();
+	});
+
+	it("offers the three modes on a node with children, and saves the one chosen", async () => {
+		const user = userEvent.setup();
+		renderTree(law(), { field });
+		await screen.findByText("Dogs of the world");
+		await choose(user, "Dogs of the world", "Replace");
+		const drawer = await chooseContent(user, "Grace Hopper");
+		for (const mode of [
+			"This node and its children",
+			"This node only",
+			"Its children only",
+		]) {
+			expect(within(drawer).getByRole("button", { name: mode })).toBeTruthy();
+		}
+		await user.click(
+			within(drawer).getByRole("button", { name: "Its children only" }),
+		);
+		await user.click(saveButton(drawer));
+		await waitFor(() =>
+			expect(stored()[0].children?.[0]).toMatchObject({
+				intent: "replace",
+				mode: "childrenOnly",
+				with: { id: "author-2", pin: "author-2-r2" },
+			}),
+		);
+	});
+
+	it("replaces a contiguous selection as one replace with covers", async () => {
+		const user = userEvent.setup();
+		const adapter = createFakeReferenceAdapter();
+		renderTree(law(), { adapter, field });
+		await screen.findByText("Grace Hopper");
+		fireEvent.click(
+			screen.getByRole("checkbox", { name: "Select Catalogues explained" }),
+		);
+		fireEvent.click(
+			screen.getByRole("checkbox", { name: "Select Grace Hopper" }),
+		);
+		await user.click(
+			await screen.findByRole("button", { name: "Replace 2 selected" }),
+		);
+		const drawer = await chooseContent(user, "Ada Lovelace");
+		expect(adapter.searches[adapter.searches.length - 1].generatedOnly).toBe(
+			true,
+		);
+		expect(
+			within(drawer).queryByRole("button", { name: "This node only" }),
+		).toBeNull();
+		await user.click(saveButton(drawer));
+		await waitFor(() =>
+			expect(stored()[0].children?.[0].children?.[0]).toMatchObject({
+				_id: "n-article-3",
+				intent: "replace",
+				mode: "itemWithChildren",
+				with: { id: "author-1", pin: "author-1-r2" },
+				covers: ["n-author-2"],
+			}),
+		);
+		expect(stored()[0].children?.[1]).toMatchObject({
+			intent: "exclude",
+			mode: "itemWithChildren",
+		});
+		expect(validateValue([field], { [ACCESSOR]: stored() }, plugins)).toEqual(
+			[],
+		);
+	});
+
+	it("offers no run replace for a selection that is not contiguous", async () => {
+		renderTree(law(), { field });
+		await screen.findByText("Grace Hopper");
+		fireEvent.click(
+			screen.getByRole("checkbox", { name: "Select Dogs of the world" }),
+		);
+		fireEvent.click(
+			screen.getByRole("checkbox", { name: "Select Catalogues explained" }),
+		);
+		await screen.findByRole("button", { name: "Leave out 2 selected" });
+		expect(screen.queryByRole("button", { name: /Replace 2/ })).toBeNull();
+	});
+
+	it("edits a replacement: swaps its Content and extends and shrinks what it covers", async () => {
+		const user = userEvent.setup();
+		renderTree(
+			law({
+				c: {
+					intent: "replace",
+					mode: "itemWithChildren",
+					with: { id: "author-1" },
+				},
+			}),
+			{ field },
+		);
+		await screen.findByText("Grace Hopper");
+		await choose(user, "Catalogues explained", "Edit replacement");
+		let drawer = await screen.findByTestId("manipulation-replace-drawer");
+		await within(drawer).findByText("Ada Lovelace");
+		// Below Catalogues, past Dogs' end, comes Grace.
+		await user.click(
+			within(drawer).getByRole("button", { name: "Extend below" }),
+		);
+		expect(
+			within(drawer).getByRole("button", { name: "Extend above" }),
+		).toBeDisabled();
+		drawer = await chooseContent(user, "Grace Hopper");
+		await user.click(saveButton(drawer));
+		await waitFor(() =>
+			expect(stored()[0].children?.[0].children?.[0]).toMatchObject({
+				intent: "replace",
+				with: { id: "author-2", pin: "author-2-r2" },
+				covers: ["n-author-2"],
+			}),
+		);
+		expect(stored()[0].children?.[1].intent).toBe("exclude");
+
+		// Edited again from the covered node: shrink it back.
+		await choose(user, "Grace Hopper", "Edit replacement");
+		drawer = await screen.findByTestId("manipulation-replace-drawer");
+		await user.click(
+			within(drawer).getByRole("button", { name: "Shrink from below" }),
+		);
+		await user.click(saveButton(drawer));
+		await waitFor(() =>
+			expect(stored()[0].children?.[1].intent).toBe("include"),
+		);
+		expect(stored()[0].children?.[0].children?.[0]).not.toHaveProperty(
+			"covers",
+		);
+	});
+
+	it("undoes a replacement after a confirmation", async () => {
+		const user = userEvent.setup();
+		renderTree(
+			law({
+				c: {
+					intent: "replace",
+					mode: "itemWithChildren",
+					with: { id: "author-1" },
+					covers: ["n-author-2"],
+				},
+				d: { intent: "exclude", mode: "itemWithChildren" },
+			}),
+			{ field },
+		);
+		await screen.findByText("Grace Hopper");
+		const before = stored();
+		await choose(user, "Catalogues explained", "Undo replacement");
+		const dialog = await screen.findByRole("dialog");
+		await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		expect(stored()).toEqual(before);
+
+		await choose(user, "Grace Hopper", "Undo replacement");
+		const again = await screen.findByRole("dialog");
+		await user.click(
+			within(again).getByRole("button", { name: "Undo replacement" }),
+		);
+		await waitFor(() =>
+			expect(stored()[0].children?.[0].children?.[0]).toEqual({
+				_id: "n-article-3",
+				id: "article-3",
+				origin: "toc",
+				pin: "r",
+				intent: "include",
+			}),
+		);
+		expect(stored()[0].children?.[1].intent).toBe("include");
+		expect(stored()[0].children?.[1]).not.toHaveProperty("mode");
+	});
+
+	it("shows the Adapter's preview of the replacement, and no preview step without it", async () => {
+		const user = userEvent.setup();
+		const asked: unknown[] = [];
+		const adapter: ReferenceAdapter = {
+			...createFakeReferenceAdapter(),
+			previewReplacement: async (request) => {
+				asked.push(request);
+				return `NA: ${request.covers.map((each) => each.id).join(", ")}`;
+			},
+		};
+		const { unmount } = renderTree(law(), { adapter, field });
+		await screen.findByText("Grace Hopper");
+		await choose(user, "Grace Hopper", "Replace");
+		const drawer = await chooseContent(user, "Ada Lovelace");
+		await within(drawer).findByText("NA: author-2");
+		expect(asked[asked.length - 1]).toEqual({
+			with: { id: "author-1", pin: "author-1-r2" },
+			covers: [{ id: "author-2", pin: "r" }],
+		});
+		unmount();
+
+		renderTree(law(), { field });
+		await screen.findByText("Grace Hopper");
+		await choose(user, "Grace Hopper", "Replace");
+		const plain = await chooseContent(user, "Ada Lovelace");
+		expect(within(plain).queryByText("Preview")).toBeNull();
 	});
 });

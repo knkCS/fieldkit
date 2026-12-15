@@ -430,6 +430,15 @@ Content and its whole table of contents as a tree of `TocNode`s
 (`{id, pin?, children?}`), pinned by the host — what a Manipulation Tree
 expands an added Content into, every node `include` with `origin: toc`, a
 node without a Pin a Gap. Without it a Content is added as one node.
+The `reference` Adapter's optional `previewReplacement({with, covers})`
+(#489, ADR-0033): the text a host renders for a replacement — `with` the
+Content replacing, `covers` the Contents it stands for in reading order, each
+a `PinnedContent` (`{id, pin?}`; the request is `ReplacementPreviewRequest`)
+— shown as the Manipulation Tree's replace drawer's preview; without it the
+drawer has no preview step. `ReferenceSearchQuery` gains an optional
+`generatedOnly` (#489), sent `true` when that drawer picks the one Content
+replacing a run of nodes: a host that can tell generated Contents offers only
+those, one that cannot ignores it.
 `SpecForm`'s `labels.fieldTypes` (#486): a field type's own strings, keyed by
 its id (`{ manipulation_tree: { gap: "Lücke" } }`), read by a plugin's
 component with `useFieldTypeLabels` from `/renderer`. `ReferenceTree`'s
@@ -453,6 +462,12 @@ deleted — confirmed when nodes below are left out, replaced or annotated —
 and a `toc` node cannot. An insert never re-parents a node already in the
 tree, and rows offer no drag yet: both would move a `toc` node without
 `moved`.
+Since #489 a node, or a contiguous selection of nodes, is replaced through a
+drawer: a Content from the Field's `replacement_blueprints` (Save disabled
+until one is chosen), a mode for one node with children, and — a run — one
+`replace` with `covers` and the others `exclude`/`itemWithChildren`. A
+replacement is edited (its Content swapped, its run extended or shrunk by the
+neighbouring row, also across a parent's end) and undone after a confirmation.
 A Consumer that attached its own `fieldComponent` keeps it; `UnportedField`
 stays exported for the types still without a UI. Strings come through
 `labels.fieldTypes.manipulation_tree` (`DEFAULT_MANIPULATION_TREE_LABELS`).

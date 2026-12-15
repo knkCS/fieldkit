@@ -59,12 +59,19 @@ import {
 	manipulationDropBounds,
 	manipulationMarks,
 	markMovedAt,
+	type ReplacementDraft,
+	replaceable,
+	replacementOf,
+	selectionRun,
 	topLevelContentIds,
 	withBroughtBackAt,
 	withLeftOutAt,
 	withoutMovedAt,
+	withoutReplacement,
 	withPinAt,
+	withReplacement,
 } from "./manipulation-tree-model";
+import { ManipulationReplaceDrawer } from "./manipulation-tree-replace-drawer";
 import {
 	AsPrintedSwitch,
 	ManipulationPin,
@@ -81,6 +88,15 @@ interface PendingConfirmation {
 	message: string;
 	confirmLabel: string;
 	apply: () => void;
+}
+
+/** The replace drawer while it is open: the replacement it starts from, the
+ * run as it stood in the value when it edits one, and a token that remounts
+ * it fresh for each opening. */
+interface ReplaceSession {
+	token: number;
+	initial: ReplacementDraft;
+	previous: string[] | null;
 }
 
 /** The label of each leave-out mode's row action. */
@@ -151,6 +167,7 @@ export function ManipulationTreeField({
 	const [reveal, setReveal] = useState<ReferenceReveal | null>(null);
 	const [pending, setPending] = useState<PendingConfirmation | null>(null);
 	const [printed, setPrinted] = useState(false);
+	const [replacing, setReplacing] = useState<ReplaceSession | null>(null);
 	// By `_id` (ADR-0023), not by row key: a move renames rows, and the nodes
 	// an Author picked stay picked.
 	const [selected, setSelected] = useState<ReadonlySet<string>>(
@@ -161,6 +178,13 @@ export function ManipulationTreeField({
 	const expanding = useRef(false);
 
 	const blueprints = useStableValue(referenceBlueprintIds(settings));
+	const replacementBlueprints = useStableValue(
+		Array.isArray(settings?.replacement_blueprints)
+			? settings.replacement_blueprints.filter(
+					(id): id is string => typeof id === "string",
+				)
+			: [],
+	);
 	const { getValues } = useFormContext();
 	const value = useWatch({ name: accessor });
 	const entries: unknown[] = Array.isArray(value) ? value : [];
@@ -219,6 +243,18 @@ export function ManipulationTreeField({
 	);
 	const nameOf = (row: ReferenceRow) =>
 		names[row.reference.id] ?? row.reference.id;
+	// The run the selection forms, if it forms one: what "Replace selected"
+	// replaces by one Content (ADR-0033).
+	const selectedRun = selectionRun(
+		rows,
+		new Set(selection.map((row) => row.reference._id)),
+	);
+	const openReplace = (initial: ReplacementDraft, previous: string[] | null) =>
+		setReplacing((last) => ({
+			token: (last?.token ?? 0) + 1,
+			initial,
+			previous,
+		}));
 
 	return (
 		<FormField
@@ -324,6 +360,57 @@ export function ManipulationTreeField({
 					});
 				}
 
+				/** Writes a replacement, asking first where a node of it would
+				 * lose its values. */
+				function saveReplacement(
+					draft: ReplacementDraft,
+					previous: string[] | null,
+				) {
+					setReplacing(null);
+					const apply = () => {
+						formField.onChange(
+							withReplacement(getValues(accessor), draft, previous ?? []),
+						);
+						setSelected(new Set());
+					};
+					const run = draft.ids.length > 1;
+					const losing = rows.filter((row) => {
+						const at = draft.ids.indexOf(row.reference._id);
+						if (at < 0) return false;
+						// Only a lone replace keeps the mode chosen; a run's nodes
+						// all take their branches with them.
+						const mode = at === 0 && !run ? draft.mode : "itemWithChildren";
+						return losesValues(row.reference, mode);
+					});
+					if (losing.length === 0) {
+						apply();
+						return;
+					}
+					const name = losing.map(nameOf).join(", ");
+					setPending({
+						title: fillLabel(labels.replaceConfirmTitle, { name }),
+						message: fillLabel(labels.replaceConfirmMessage, { name }),
+						confirmLabel: labels.replaceConfirm,
+						apply,
+					});
+				}
+
+				function requestUndoReplacement(draft: ReplacementDraft) {
+					const first = rows.find((row) => row.reference._id === draft.ids[0]);
+					const name = first ? nameOf(first) : draft.ids[0];
+					setPending({
+						title: fillLabel(labels.undoReplacementConfirmTitle, { name }),
+						message: fillLabel(labels.undoReplacementConfirmMessage, {
+							name,
+						}),
+						confirmLabel: labels.undoReplacementConfirm,
+						apply: () =>
+							formField.onChange(
+								withoutReplacement(getValues(accessor), draft.ids),
+							),
+					});
+				}
+
 				function rowActions(
 					row: ReferenceRow,
 					context: ReferenceRowContext,
@@ -337,6 +424,32 @@ export function ManipulationTreeField({
 							label: leaveOutLabel(mode, labels),
 							onSelect: () => requestLeaveOut([row], mode),
 						});
+					}
+					if (replaceable(row)) {
+						actions.push({
+							value: "replace",
+							label: labels.replace,
+							onSelect: () =>
+								openReplace(
+									{ ids: [row.reference._id], mode: "itemWithChildren" },
+									null,
+								),
+						});
+					}
+					const replacement = replacementOf(rows, row.reference._id);
+					if (replacement) {
+						actions.push(
+							{
+								value: "edit-replacement",
+								label: labels.editReplacement,
+								onSelect: () => openReplace(replacement, replacement.ids),
+							},
+							{
+								value: "undo-replacement",
+								label: labels.undoReplacement,
+								onSelect: () => requestUndoReplacement(replacement),
+							},
+						);
 					}
 					if (options.bringBack) {
 						actions.push({
@@ -393,6 +506,22 @@ export function ManipulationTreeField({
 												count: String(selection.length),
 											})}
 										</Button>
+										{selectedRun && (
+											<Button
+												size="xs"
+												variant="outline"
+												onClick={() =>
+													openReplace(
+														{ ids: selectedRun, mode: "itemWithChildren" },
+														null,
+													)
+												}
+											>
+												{fillLabel(labels.replaceSelected, {
+													count: String(selectedRun.length),
+												})}
+											</Button>
+										)}
 										<Button
 											size="xs"
 											variant="ghost"
@@ -523,6 +652,21 @@ export function ManipulationTreeField({
 								pinMode={toc ? "none" : settings?.pin_mode}
 								destination={destination}
 								title={labels.pickerTitle}
+							/>
+						)}
+
+						{editable && replacing && (
+							<ManipulationReplaceDrawer
+								key={replacing.token}
+								initial={replacing.initial}
+								editing={replacing.previous !== null}
+								rows={rows}
+								names={names}
+								replacementBlueprints={replacementBlueprints}
+								fieldId={accessor}
+								labels={labels}
+								onClose={() => setReplacing(null)}
+								onSave={(draft) => saveReplacement(draft, replacing.previous)}
 							/>
 						)}
 

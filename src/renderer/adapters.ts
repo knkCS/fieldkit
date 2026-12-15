@@ -73,6 +73,17 @@ export interface ReferenceSearchQuery {
 	 * twice, and nothing here refuses such a value.
 	 */
 	excludeIds?: string[];
+	/**
+	 * Sent `true` by the Manipulation Tree (`@knkcs/fieldkit/publishing`,
+	 * ADR-0033) when it picks the one Content replacing a run of nodes — an
+	 * NA-Vermerk, which a host generates. A host that can tell generated
+	 * Contents offers only those; one that cannot ignores it and offers what it
+	 * would otherwise. Absent everywhere else.
+	 *
+	 * **Optional, and additive**, on the terms of `excludeIds`: ignoring it is a
+	 * valid implementation (ADR-0009), and fieldkit filters nothing by it.
+	 */
+	generatedOnly?: boolean;
 	/** 1-based. */
 	page: number;
 	page_size: number;
@@ -121,6 +132,19 @@ export interface TocNode {
 	/** The Release the host pinned it to; absent for a Gap. */
 	pin?: string;
 	children?: TocNode[];
+}
+
+/** A Content and the Pin it is named at, as a replacement names one. */
+export interface PinnedContent {
+	id: string;
+	pin?: string;
+}
+
+/** What the reference Adapter's `previewReplacement` is asked to render: the
+ * Content replacing, and the Contents it stands for in reading order. */
+export interface ReplacementPreviewRequest {
+	with: PinnedContent;
+	covers: PinnedContent[];
 }
 
 export interface MediaItem {
@@ -402,6 +426,28 @@ export interface FieldKitAdapters {
 		 * Content is added as one node all the same.
 		 */
 		toc?: (contentId: string) => Promise<TocNode>;
+		/**
+		 * What a replacement prints, rendered by the host — shown in the
+		 * Manipulation Tree's replace drawer (`@knkcs/fieldkit/publishing`,
+		 * ADR-0033) as its preview step, so an Author sees the NA-Vermerk before
+		 * saving it.
+		 *
+		 * Asked with the Content chosen to replace (`with`, its Pin where one
+		 * was chosen) and the Contents it stands for (`covers`) in reading
+		 * order — the replaced node first, then every node of its run — each
+		 * with its Pin. Contents, not the tree's `_id`s: a host renders from
+		 * what it holds. Asked again whenever the choice or the run changes;
+		 * an answer that is no longer the latest is dropped.
+		 *
+		 * Answers plain text, shown as it is (line breaks kept), never as HTML.
+		 *
+		 * **Optional** (ADR-0009). Without it the drawer has no preview step —
+		 * a configuration, not reported through `onError`. A call that rejects
+		 * is reported, and the drawer saves all the same.
+		 */
+		previewReplacement?: (
+			request: ReplacementPreviewRequest,
+		) => Promise<string>;
 	};
 	media?: {
 		/**
