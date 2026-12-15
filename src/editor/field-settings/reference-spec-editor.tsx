@@ -26,6 +26,21 @@ export interface ReferenceSpecEditorProps {
 	/** Opens the panel's drill-in on one of its Fields. Absent on the same
 	 * terms as `plugins`, and then a Field cannot be configured from here. */
 	onDrillIn?: (settingsKey: string, accessor: string) => void;
+	/** The settings key the list lives under: what the lock is read for and
+	 * the drill-in asked for. `spec` by default; a Manipulation Tree's
+	 * node-level Reference Spec passes `annotation_spec` — a second list of
+	 * Fields in the same `reference_spec` Position, edited the same way. */
+	settingsKey?: string;
+	/** The list's heading. */
+	label?: string;
+	/** What an empty list says. */
+	emptyMessage?: string;
+	/** The add button's accessible name — distinct per list when one panel
+	 * holds two. */
+	addLabel?: string;
+	/** Prefix of the test ids: the editor itself, `-row-<accessor>` and
+	 * `-edit-<accessor>`. */
+	testId?: string;
 }
 
 /**
@@ -50,13 +65,18 @@ export function ReferenceSpecEditor({
 	onChange,
 	plugins,
 	onDrillIn,
+	settingsKey = REFERENCE_SPEC_SETTINGS_KEY,
+	label = "Reference Spec",
+	emptyMessage = "No fields. A reference carries nothing about the pointing.",
+	addLabel = "Add field",
+	testId = "reference-spec",
 }: ReferenceSpecEditorProps) {
 	// The Reference Spec is one settings key like any other, so freezing it
 	// freezes the whole list — adding, removing and configuring a Field all
 	// write `settings.spec` (ADR-0011). Drilling in is disabled with the rest:
 	// the panel refuses the write anyway, and an Edit button that opens an
 	// editor whose every change is silently dropped is worse than none.
-	const lock = useSettingLock(REFERENCE_SPEC_SETTINGS_KEY);
+	const lock = useSettingLock(settingsKey);
 
 	// A hand-written Spec may hold anything, so a stray entry costs itself and
 	// not the panel. It is also what gets written back on an edit — an entry
@@ -72,7 +92,7 @@ export function ReferenceSpecEditor({
 		onChange([...declared, created]);
 		// Straight into the drill-in: a fresh Field is named "Number" with a
 		// generated Accessor, and neither is what the Author meant.
-		onDrillIn?.(REFERENCE_SPEC_SETTINGS_KEY, created.config.api_accessor);
+		onDrillIn?.(settingsKey, created.config.api_accessor);
 	}
 
 	function removeField(accessor: string) {
@@ -80,10 +100,10 @@ export function ReferenceSpecEditor({
 	}
 
 	return (
-		<Box data-testid="reference-spec-editor">
+		<Box data-testid={`${testId}-editor`}>
 			<Flex align="center" justify="space-between" mb="1">
 				<Text as="span" fontSize="xs" fontWeight="medium" color="fg.muted">
-					Reference Spec
+					{label}
 				</Text>
 				{plugins && (
 					<TypePickerPopover
@@ -93,7 +113,7 @@ export function ReferenceSpecEditor({
 						position="reference_spec"
 						currentSpec={declared}
 						onPick={addField}
-						triggerLabel="Add field"
+						triggerLabel={addLabel}
 						disabled={lock.locked}
 					/>
 				)}
@@ -103,7 +123,7 @@ export function ReferenceSpecEditor({
 
 			{declared.length === 0 ? (
 				<Text fontSize="xs" color="fg.muted">
-					No fields. A reference carries nothing about the pointing.
+					{emptyMessage}
 				</Text>
 			) : (
 				declared.map((specField) => (
@@ -113,7 +133,7 @@ export function ReferenceSpecEditor({
 						justify="space-between"
 						gap="1"
 						py="1"
-						data-testid={`reference-spec-row-${specField.config.api_accessor}`}
+						data-testid={`${testId}-row-${specField.config.api_accessor}`}
 					>
 						<Box minWidth="0">
 							<Text fontSize="sm">
@@ -129,13 +149,10 @@ export function ReferenceSpecEditor({
 								size="xs"
 								variant="ghost"
 								onClick={() =>
-									onDrillIn?.(
-										REFERENCE_SPEC_SETTINGS_KEY,
-										specField.config.api_accessor,
-									)
+									onDrillIn?.(settingsKey, specField.config.api_accessor)
 								}
 								disabled={!onDrillIn || lock.locked}
-								data-testid={`reference-spec-edit-${specField.config.api_accessor}`}
+								data-testid={`${testId}-edit-${specField.config.api_accessor}`}
 							>
 								Edit
 							</Button>

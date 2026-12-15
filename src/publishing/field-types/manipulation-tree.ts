@@ -8,6 +8,7 @@ import {
 	type ZodTypeAny,
 	z,
 } from "zod";
+import { ManipulationTreeSettingsEditor } from "../../editor/field-settings/manipulation-tree-settings";
 import {
 	referenceDepthCeiling,
 	referenceItemCap,
@@ -713,6 +714,9 @@ export const manipulationTreePlugin: FieldTypePlugin<ManipulationTreeSettings> =
 		edges: (_field, value) => manipulationTreeEdges(value),
 		records: manipulationTreeRecords,
 		settingsRules: manipulationTreeSettingsRules,
+		// A Reference Field's settings editor and the tree's two settings
+		// beside it (configure-a-manipulation-tree-field).
+		settingsComponent: ManipulationTreeSettingsEditor,
 		heldSpecs: manipulationTreeHeldSpecs,
 
 		consumers: ["blueprint"],
