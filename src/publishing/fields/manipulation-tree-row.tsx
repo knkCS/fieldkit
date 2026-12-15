@@ -17,18 +17,54 @@ import {
 	Switch,
 } from "@knkcs/anker/primitives";
 import { ChevronDown, Ellipsis } from "lucide-react";
-import { type ReactNode, useEffect, useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useMemo, useState } from "react";
 import type { PinTarget } from "../../renderer/adapters";
 import { useAdapterErrorReporter } from "../../renderer/hooks/use-adapter-error-reporter";
 import { useFieldKit } from "../../renderer/provider";
 import {
+	type ReferenceRow,
+	readReferenceTree,
+} from "../../schema/reference-tree";
+import {
 	fillLabel,
 	type ManipulationTreeLabels,
 } from "./manipulation-tree-labels";
-import type {
-	ManipulationMark,
-	ManipulationRowState,
+import {
+	asPrinted,
+	type ManipulationMark,
+	type ManipulationRowState,
+	manipulationRowStates,
 } from "./manipulation-tree-model";
+
+/**
+ * What the tree shows, for the editor and read mode alike: the rows and value
+ * as stored, or — "as printed" on — as the Title prints them ({@link
+ * asPrinted}), and each shown row's {@link ManipulationRowState} by row key.
+ * Memoised on the value, so a 10,000-node tree is walked once per change.
+ */
+export function useShownManipulationTree(
+	rows: readonly ReferenceRow[],
+	value: unknown,
+	printed: boolean,
+): {
+	shownValue: unknown;
+	shown: readonly ReferenceRow[];
+	stateAt: ReadonlyMap<string, ManipulationRowState>;
+} {
+	const shownValue = useMemo(
+		() => (printed ? asPrinted(value) : value),
+		[printed, value],
+	);
+	const shown = useMemo(
+		() => (printed ? readReferenceTree(shownValue) : rows),
+		[printed, shownValue, rows],
+	);
+	const stateAt = useMemo(() => {
+		const states = manipulationRowStates(shown);
+		return new Map(shown.map((row, index) => [row.key, states[index]]));
+	}, [shown]);
+	return { shownValue, shown, stateAt };
+}
 
 /**
  * Each Adapter's answers to `listPinTargets`, per Content: asked once, however
@@ -135,7 +171,7 @@ export function ManipulationRowContent({
 	marks: ManipulationMark[];
 	/** A node the Title leaves out — itself, or with an ancestor's branch —
 	 * drawn muted (User Story 10). */
-	dimmed?: ManipulationRowState["dimmed"];
+	dimmed?: boolean;
 	/** The row's selection box, for leaving out several nodes at once. */
 	select?: ReactNode;
 }) {

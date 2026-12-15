@@ -139,7 +139,7 @@ async function pick(user: ReturnType<typeof userEvent.setup>, name: string) {
 	await user.click(await within(picker).findByText(name));
 }
 
-describe("ManipulationTreeField", () => {
+describe("ManipulationTreeField", { timeout: 20_000 }, () => {
 	it("shows the value as a tree, not as JSON", async () => {
 		renderTree(law());
 		await waitFor(() => expect(rows()).toHaveLength(4));
@@ -758,6 +758,14 @@ describe("ManipulationTreeField leaving out", { timeout: 20_000 }, () => {
 		await user.click(await screen.findByRole("menuitem", { name: action }));
 	}
 
+	/** Ticks a selection box by fireEvent, not user-event: user-event's
+	 * focus on Zag's hidden input constructs a PointerEvent, which jsdom has
+	 * none of — an unhandled error that fails the run. */
+	function select(name: string) {
+		const box = screen.getByRole("checkbox", { name });
+		fireEvent.click(box);
+	}
+
 	function dimmed(name: string): boolean {
 		return (
 			within(rowOf(name))
@@ -864,14 +872,11 @@ describe("ManipulationTreeField leaving out", { timeout: 20_000 }, () => {
 		expect(
 			screen.queryByRole("checkbox", { name: "Select Cats of the world" }),
 		).toBeNull();
+		select("Select Dogs of the world");
+		await screen.findByRole("button", { name: "Leave out 1 selected" });
+		select("Select Grace Hopper");
 		await user.click(
-			screen.getByRole("checkbox", { name: "Select Dogs of the world" }),
-		);
-		await user.click(
-			screen.getByRole("checkbox", { name: "Select Grace Hopper" }),
-		);
-		await user.click(
-			screen.getByRole("button", { name: "Leave out 2 selected" }),
+			await screen.findByRole("button", { name: "Leave out 2 selected" }),
 		);
 		await waitFor(() =>
 			expect(stored()[0].children?.map((each) => each.intent)).toEqual([

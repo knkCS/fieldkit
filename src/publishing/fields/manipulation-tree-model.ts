@@ -490,7 +490,9 @@ export function manipulationRowStates(
  * `childrenOnly` node without its children. A `replace` stays where it is —
  * what prints in its place is its `with` — its branch going as its mode says.
  * Entries that are no node are left out. A view only: nothing is written
- * from it.
+ * from it, and it is no rendering — applying the Intents for print stays
+ * contenthub's and the template service's (ADR-0033); this shows the
+ * structure an Author asked for.
  */
 export function asPrinted(value: unknown): unknown[] {
 	if (!Array.isArray(value)) return [];
@@ -505,10 +507,7 @@ export function asPrinted(value: unknown): unknown[] {
 			continue;
 		}
 		if (intent === "exclude" && mode === "itemWithChildren") continue;
-		const kept =
-			(intent === "exclude" || intent === "replace") && mode !== "itemOnly"
-				? []
-				: asPrinted(children);
+		const kept = takesBranch(entry) ? [] : asPrinted(children);
 		printed.push(kept.length > 0 ? { ...node, children: kept } : node);
 	}
 	return printed;

@@ -50,7 +50,6 @@ import {
 } from "./manipulation-tree-labels";
 import {
 	addedNode,
-	asPrinted,
 	coveredNodeIds,
 	hasAuthoredIntentsBelow,
 	isDeletable,
@@ -59,7 +58,6 @@ import {
 	losesValues,
 	manipulationDropBounds,
 	manipulationMarks,
-	manipulationRowStates,
 	markMovedAt,
 	topLevelContentIds,
 	withBroughtBackAt,
@@ -74,6 +72,7 @@ import {
 	ManipulationRowContent,
 	ManipulationRowMenu,
 	ManipulationRowSelect,
+	useShownManipulationTree,
 } from "./manipulation-tree-row";
 
 /** An action that asks first: what the dialog says, and what to do on yes. */
@@ -166,14 +165,10 @@ export function ManipulationTreeField({
 	const value = useWatch({ name: accessor });
 	const entries: unknown[] = Array.isArray(value) ? value : [];
 	const rows = useMemo(() => readReferenceTree(value), [value]);
-	const shown = useMemo(
-		() => (printed ? readReferenceTree(asPrinted(value)) : rows),
-		[printed, value, rows],
-	);
-	const states = useMemo(() => manipulationRowStates(shown), [shown]);
-	const stateAt = useMemo(
-		() => new Map(shown.map((row, index) => [row.key, states[index]])),
-		[shown, states],
+	const { shownValue, shown, stateAt } = useShownManipulationTree(
+		rows,
+		value,
+		printed,
 	);
 	const covered = useMemo(() => coveredNodeIds(entries), [entries]);
 	const { names, nameState } = useResolvedContentNames(
@@ -302,6 +297,8 @@ export function ManipulationTreeField({
 					mode: ManipulationMode,
 				) {
 					const apply = () => {
+						// Read when applied, not when asked: a confirmation applies
+						// later, and the value may have moved on meanwhile.
 						formField.onChange(
 							withLeftOutAt(
 								getValues(accessor),
@@ -411,7 +408,7 @@ export function ManipulationTreeField({
 						<FieldLabelRowProvider row={labelRow.row}>
 							<ReferenceTree
 								rows={shown}
-								value={printed ? asPrinted(entries) : entries}
+								value={printed ? shownValue : entries}
 								names={names}
 								hrefFor={adapter.hrefFor}
 								readOnly={!editable}

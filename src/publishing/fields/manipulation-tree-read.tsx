@@ -15,15 +15,12 @@ import type { ReadProps } from "../../schema/plugin";
 import { readReferenceTree } from "../../schema/reference-tree";
 import type { ManipulationTreeSettings } from "../field-types/manipulation-tree";
 import { useManipulationTreeLabels } from "./manipulation-tree-labels";
-import {
-	asPrinted,
-	manipulationMarks,
-	manipulationRowStates,
-} from "./manipulation-tree-model";
+import { manipulationMarks } from "./manipulation-tree-model";
 import {
 	AsPrintedSwitch,
 	ManipulationPin,
 	ManipulationRowContent,
+	useShownManipulationTree,
 } from "./manipulation-tree-row";
 
 /** Nothing read mode does writes; the tree is handed this for its writes. */
@@ -45,18 +42,10 @@ export function ManipulationTreeRead({
 	const labels = useManipulationTreeLabels();
 	const rows = useMemo(() => readReferenceTree(value), [value]);
 	const [printed, setPrinted] = useState(false);
-	const shownValue = useMemo(
-		() => (printed ? asPrinted(value) : value),
-		[printed, value],
-	);
-	const shown = useMemo(
-		() => (printed ? readReferenceTree(shownValue) : rows),
-		[printed, shownValue, rows],
-	);
-	const states = useMemo(() => manipulationRowStates(shown), [shown]);
-	const stateAt = useMemo(
-		() => new Map(shown.map((row, index) => [row.key, states[index]])),
-		[shown, states],
+	const { shownValue, shown, stateAt } = useShownManipulationTree(
+		rows,
+		value,
+		printed,
 	);
 	const { names, nameState } = useResolvedContentNames(
 		rows.map((row) => row.reference.id),
