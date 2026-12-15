@@ -540,10 +540,12 @@ function idOf(node: object): string | undefined {
  * Whether "Replace" is offered on a row: a node below the top level — a law
  * the Title does not want is deleted — that the Title includes, as an
  * `include` or an `annotate`. A node left out or replaced already is
- * brought back, or its replacement edited, first.
+ * brought back, or its replacement edited, first; and a node inside a
+ * left-out branch (`dimmed`, {@link manipulationRowStates}) is not offered:
+ * its replacement would go with the branch and never print.
  */
-export function replaceable(row: ManipulationRowLike): boolean {
-	if (row.depth === 0) return false;
+export function replaceable(row: ManipulationRowLike, dimmed = false): boolean {
+	if (row.depth === 0 || dimmed) return false;
 	const intent = nodeKey(row.reference, "intent");
 	return intent === "include" || intent === "annotate";
 }
@@ -601,7 +603,7 @@ export function selectionRun(
 	const states = manipulationRowStates(rows);
 	for (let k = 0; k < members.length; k++) {
 		const index = members[k];
-		if (!replaceable(rows[index])) return null;
+		if (!replaceable(rows[index], states[index].dimmed)) return null;
 		const next = members[k + 1];
 		if (next === undefined) break;
 		const end = pastBranch(rows, index);
@@ -669,7 +671,9 @@ export function replacementOf(
  * of a branch above, when there is one, so a run grows across a parent's end
  * either way. Never an ancestor of the run, which would take the run into its
  * own branch, nor a law, nor a node that is not a plain `include`
- * ({@link joinable}).
+ * ({@link joinable}), nor one inside a left-out branch: taken in above, it
+ * would become the `replace`, which that branch takes out of the print, and
+ * the run would print nothing in its place.
  */
 export function extendRun(
 	rows: readonly RunRow[],
@@ -681,8 +685,11 @@ export function extendRun(
 	if (side === "below") {
 		const last = at.get(ids[ids.length - 1]);
 		if (last === undefined) return null;
-		const candidate = rows[pastBranch(rows, last)];
-		if (!candidate || !joinable(candidate)) return null;
+		const index = pastBranch(rows, last);
+		const candidate = rows[index];
+		if (!candidate || !joinable(candidate) || dimmedAt(rows, index)) {
+			return null;
+		}
 		return [...ids, idOf(candidate.reference) as string];
 	}
 	const first = at.get(ids[0]);
@@ -690,8 +697,22 @@ export function extendRun(
 	const candidate = rows[first - 1];
 	// The row right before a node is its parent, or the end of a branch
 	// beside it: shallower means the parent.
-	if (candidate.depth < rows[first].depth || !joinable(candidate)) return null;
+	if (
+		candidate.depth < rows[first].depth ||
+		!joinable(candidate) ||
+		dimmedAt(rows, first - 1)
+	) {
+		return null;
+	}
 	return [idOf(candidate.reference) as string, ...ids];
+}
+
+/** Whether the row at `index` sits inside a left-out branch. */
+function dimmedAt(
+	rows: readonly ManipulationRowLike[],
+	index: number,
+): boolean {
+	return manipulationRowStates(rows)[index]?.dimmed ?? false;
 }
 
 /** The run without its first or last node; null where only one is left —

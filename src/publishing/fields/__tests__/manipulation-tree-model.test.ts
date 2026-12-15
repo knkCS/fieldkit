@@ -733,6 +733,21 @@ describe("replacing", () => {
 			expect(extendRun(readReferenceTree(valued), ["a2"], "below")).toBeNull();
 		});
 
+		it("never takes in a node inside a left-out branch", () => {
+			const value = title({
+				a1: { intent: "exclude", mode: "itemWithChildren" },
+			});
+			const left = readReferenceTree(value);
+			expect(extendRun(left, ["a2"], "above")).toBeNull();
+			expect(selectionRun(left, new Set(["a1y", "a2"]))).toBeNull();
+			const states = manipulationRowStates(left);
+			expect(
+				left
+					.filter((row, index) => replaceable(row, states[index].dimmed))
+					.map((row) => row.reference._id),
+			).toEqual(["a2", "a3", "b1", "b2"]);
+		});
+
 		it("shrinks by the first or last node, never to nothing", () => {
 			expect(shrinkRun(["a2", "a3", "b2"], "above")).toEqual(["a3", "b2"]);
 			expect(shrinkRun(["a2", "a3", "b2"], "below")).toEqual(["a2", "a3"]);

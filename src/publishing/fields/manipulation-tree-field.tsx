@@ -425,7 +425,7 @@ export function ManipulationTreeField({
 							onSelect: () => requestLeaveOut([row], mode),
 						});
 					}
-					if (replaceable(row)) {
+					if (replaceable(row, stateAt.get(row.key)?.dimmed)) {
 						actions.push({
 							value: "replace",
 							label: labels.replace,
