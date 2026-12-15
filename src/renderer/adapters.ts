@@ -417,13 +417,16 @@ export interface FieldKitAdapters {
 		 * Asked by the Manipulation Tree (`@knkcs/fieldkit/publishing`, ADR-0033)
 		 * when an Author adds a Content: the node arrives with its table of
 		 * contents below it, every node `intent: include` and `origin: toc`.
-		 * Nothing else asks it.
+		 * It asks again to re-read a document root's table of contents
+		 * (Re-Expansion), once per top-level node, showing the Author what
+		 * changes before it applies. Nothing else asks it.
 		 *
 		 * **Optional** (ADR-0009). Without it an added Content arrives as one
 		 * node, pinned as the picker chose — a Consumer with no tables of
 		 * contents gets that rather than an error, and the absence is not
 		 * reported through `onError`. A call that rejects is reported, and the
-		 * Content is added as one node all the same.
+		 * Content is added as one node all the same; a rejected re-read is
+		 * reported and changes nothing.
 		 */
 		toc?: (contentId: string) => Promise<TocNode>;
 		/**

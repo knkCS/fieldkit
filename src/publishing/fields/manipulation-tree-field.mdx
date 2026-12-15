@@ -115,10 +115,33 @@ the rows in view — are the Reference Tree's.
   `annotation_spec` the action is not offered. An annotated node shows the
   *Annotated* mark and its annotation, each value as text, beside its name
   (#490).
+- **Re-Expansion.** Where the reference Adapter offers `toc`, a top-level
+  node offers *Re-read table of contents*, and the toolbar *Re-read all
+  tables of contents* for every top-level node at once (#491, ADR-0033).
+  Each root's table of contents is asked again and read into the tree by a
+  pure function (`reexpandManipulationTree`, in
+  `field-types/manipulation-tree-reexpand.ts`); a dialog lists the nodes
+  that are new, removed, moved by the new table of contents and re-pinned,
+  and every Intent losing its target, before anything changes.
+  *Apply* writes the tree to the form; *Cancel* changes nothing. Nodes are
+  matched within the law by Content id and occurrence; a matched node keeps
+  its `_id`, Intent, `mode`, `values`, `covers`, `with`, `origin` and
+  `moved` and takes the new Pin; a new node is an `include` of
+  `origin: toc` (left out by a `childrenOnly` or `itemWithChildren` parent
+  as it stands); a vanished node goes and leaves every `covers`. A `moved`
+  node keeps its parent and position, and a `manual` node its parent — each
+  at the end of its law when that parent is gone. A moved node whose Content
+  the new table of contents does not list is left where it is — it may be
+  another law's, and the value does not record which law a node came from —
+  and the dialog lists it as kept, so the Author can tell. A `manual` node keeps its whole branch —
+  the Content the Author inserted, with its own table of contents. A run a
+  newly visible node interrupts ends before it, and the nodes a vanished
+  replacement covered lose it; either way they stay left out and are
+  listed as losing their replacement.
 
 An insertion strip never adopts the rows below it, so no node already in the
 tree changes parent by an insert. Later slices add to the row menu and the
-marks: re-expand, outdated Pins, counters.
+marks: outdated Pins, counters.
 
 ## Read mode
 
@@ -145,6 +168,8 @@ reference: {
 The root is the Content itself. Optional (ADR-0009): absent, a Content is
 added as one node, and nothing is reported. A rejected call is reported
 through `onError`, and the Content is added as one node all the same.
+Re-Expansion asks it again for each top-level node it re-reads; a rejected
+call there is reported and changes nothing.
 
 ## The `previewReplacement` Adapter method
 

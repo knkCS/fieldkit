@@ -3,7 +3,7 @@ import { Box, Flex, Text } from "@chakra-ui/react";
 import { Button } from "@knkcs/anker/atoms";
 import { Modal } from "@knkcs/anker/components";
 import { FormField } from "@knkcs/anker/forms";
-import { Plus } from "lucide-react";
+import { Plus, RefreshCw } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
 import type { ReferenceItem, TocNode } from "../../renderer/adapters";
@@ -47,8 +47,14 @@ import {
 import type { Field } from "../../schema/types";
 import type {
 	ManipulationMode,
+	ManipulationNode,
 	ManipulationTreeSettings,
 } from "../field-types/manipulation-tree";
+import {
+	type FreshToc,
+	type ReexpansionDiff,
+	reexpandAll,
+} from "../field-types/manipulation-tree-reexpand";
 import {
 	fillLabel,
 	type ManipulationTreeLabels,
@@ -81,6 +87,7 @@ import {
 	withPinAt,
 	withReplacement,
 } from "./manipulation-tree-model";
+import { ManipulationReexpandDialog } from "./manipulation-tree-reexpand-dialog";
 import { ManipulationReplaceDrawer } from "./manipulation-tree-replace-drawer";
 import {
 	AsPrintedSwitch,
@@ -130,6 +137,21 @@ interface AnnotationSession {
 	path: readonly number[];
 	title: string;
 	initial: Record<string, unknown> | undefined;
+}
+
+/** The re-expansion dialog while it is open: its title, and — once every
+ * table of contents asked for has answered — the tree they make of the value
+ * they were applied to, and the diff it shows. A token tells a late answer
+ * of an earlier session from this one's. */
+interface ReexpandSession {
+	token: number;
+	title: string;
+	ready: {
+		tocs: FreshToc[];
+		basis: unknown;
+		value: ManipulationNode[];
+		diff: ReexpansionDiff;
+	} | null;
 }
 
 /** The label of each leave-out mode's row action. */
@@ -187,6 +209,11 @@ function leaveOutLabel(
  *   saved with a value the node is an `annotate`, with none an `include`
  *   again ({@link withAnnotationAt}). An annotated node shows its
  *   annotation beside its name.
+ * - **Re-Expansion** (#491): where the Adapter offers `toc`, a document root
+ *   offers "re-read table of contents" and the toolbar re-reads every root.
+ *   {@link reexpandAll} (one {@link reexpandManipulationTree} per root)
+ *   makes the tree and its diff, which a
+ *   dialog shows; confirming writes the tree, cancelling nothing.
  */
 export function ManipulationTreeField({
 	field,
@@ -212,6 +239,8 @@ export function ManipulationTreeField({
 	const [replacing, setReplacing] = useState<ReplaceSession | null>(null);
 	const [filling, setFilling] = useState<ValuesSession | null>(null);
 	const [annotating, setAnnotating] = useState<AnnotationSession | null>(null);
+	const [reexpanding, setReexpanding] = useState<ReexpandSession | null>(null);
+	const reexpandToken = useRef(0);
 	// By `_id` (ADR-0023), not by row key: a move renames rows, and the nodes
 	// an Author picked stay picked.
 	const [selected, setSelected] = useState<ReadonlySet<string>>(
@@ -320,6 +349,38 @@ export function ManipulationTreeField({
 		rows,
 		new Set(selection.map((row) => row.reference._id)),
 	);
+	const roots = rows.filter((row) => row.depth === 0);
+	/** Asks `toc` for each root given, then opens the diff for confirming.
+	 * A rejected call is reported and closes the dialog: a diff missing a law
+	 * would be one the Author did not ask for. */
+	const startReexpand = (targets: readonly ReferenceRow[], title: string) => {
+		if (!toc || targets.length === 0) return;
+		reexpandToken.current += 1;
+		const token = reexpandToken.current;
+		setReexpanding({ token, title, ready: null });
+		Promise.all(
+			targets.map(async (row) => ({
+				rootId: row.reference._id,
+				toc: await toc.call(adapter, row.reference.id),
+			})),
+		).then(
+			(tocs) => {
+				if (reexpandToken.current !== token) return;
+				const basis = getValues(accessor);
+				const result = reexpandAll(basis, tocs);
+				setReexpanding({ token, title, ready: { tocs, basis, ...result } });
+			},
+			(error) => {
+				if (reexpandToken.current !== token) return;
+				reportToc(error);
+				setReexpanding(null);
+			},
+		);
+	};
+	const closeReexpand = () => {
+		reexpandToken.current += 1;
+		setReexpanding(null);
+	};
 	const openReplace = (initial: ReplacementDraft, previous: string[] | null) =>
 		setReplacing((last) => ({
 			token: (last?.token ?? 0) + 1,
@@ -582,6 +643,17 @@ export function ManipulationTreeField({
 								formField.onChange(withoutMovedAt(entries, row.path)),
 						});
 					}
+					if (toc && row.depth === 0) {
+						actions.push({
+							value: "reexpand",
+							label: labels.reexpand,
+							onSelect: () =>
+								startReexpand(
+									[row],
+									fillLabel(labels.reexpandTitle, { name: context.name }),
+								),
+						});
+					}
 					if (isDeletable(row)) {
 						actions.push({
 							value: "delete",
@@ -608,6 +680,19 @@ export function ManipulationTreeField({
 									onChange={setPrinted}
 									labels={labels}
 								/>
+								{editable && toc && roots.length > 0 && (
+									<Button
+										size="xs"
+										variant="outline"
+										disabled={reexpanding !== null}
+										onClick={() =>
+											startReexpand(roots, labels.reexpandAllTitle)
+										}
+									>
+										<RefreshCw size={12} />
+										{labels.reexpandAll}
+									</Button>
+								)}
 								{editable && selection.length > 0 && (
 									<>
 										<Button
@@ -819,6 +904,42 @@ export function ManipulationTreeField({
 									formField.onChange(
 										withAnnotationAt(getValues(accessor), path, values),
 									);
+								}}
+							/>
+						)}
+
+						{editable && (
+							// Kept mounted, driven by `open` (anker's Modal mount
+							// pattern); the session's token keys its body.
+							<ManipulationReexpandDialog
+								open={reexpanding !== null}
+								session={reexpanding?.token ?? 0}
+								title={reexpanding?.title ?? ""}
+								diff={reexpanding?.ready?.diff ?? null}
+								fieldId={accessor}
+								labels={labels}
+								onClose={closeReexpand}
+								onConfirm={() => {
+									const ready = reexpanding?.ready;
+									if (!reexpanding || !ready) return;
+									const current = getValues(accessor);
+									if (current !== ready.basis) {
+										// The value moved on while the dialog was open: the
+										// Author confirms what applies (ADR-0033), so the
+										// dialog shows the difference against it first.
+										setReexpanding({
+											...reexpanding,
+											ready: {
+												tocs: ready.tocs,
+												basis: current,
+												...reexpandAll(current, ready.tocs),
+											},
+										});
+										return;
+									}
+									closeReexpand();
+									formField.onChange(ready.value);
+									setSelected(new Set());
 								}}
 							/>
 						)}
