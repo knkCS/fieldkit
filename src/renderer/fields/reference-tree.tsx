@@ -47,6 +47,7 @@ import {
 	declaredReferenceFields,
 } from "../../schema/reference-spec";
 import type {
+	DepthBounds,
 	FlatReferenceValue,
 	ReferenceRow,
 } from "../../schema/reference-tree";
@@ -181,6 +182,8 @@ interface DropResolutionInput {
 	/** How far the drag has travelled horizontally. */
 	offsetX: number;
 	depthCeiling: number | undefined;
+	/** The dragged row's own bounds — {@link ReferenceTreeProps.dropDepthBounds}. */
+	dropDepthBounds: ReferenceTreeProps["dropDepthBounds"];
 }
 
 /** Where a drag would land, in the terms the model works in. */
@@ -328,6 +331,7 @@ function resolveDrop({
 	overKey,
 	offsetX,
 	depthCeiling,
+	dropDepthBounds,
 }: DropResolutionInput): ResolvedDrop | null {
 	const activeIndex = rows.findIndex((row) => row.key === activeKey);
 	if (activeIndex === -1) return null;
@@ -346,14 +350,18 @@ function resolveDrop({
 	// One over-index for both halves of the answer, so the slot the indicator
 	// draws in and the depth it draws at describe one landing.
 	const shownOverIndex = shownOver === -1 ? shownActive : shownOver;
-	const { depth, adopted } = projectDropDepth({
+	const { depth, adopted, refused } = projectDropDepth({
 		items: shown,
 		activeIndex: shownActive,
 		overIndex: shownOverIndex,
 		offsetX,
 		indentWidth: INDENT_WIDTH,
 		depthCeiling,
+		depthBounds: dropDepthBounds?.(rows[activeIndex]),
 	});
+	// A slot the caller's rules leave no depth in resolves to nothing, as a
+	// drag over nothing does: no indicator, and a release there writes nothing.
+	if (refused) return null;
 	return {
 		activeIndex,
 		overIndex,
@@ -669,8 +677,9 @@ export interface ReferenceTreeProps {
 	 * unless set to `false`; a read-only tree offers none either way.
 	 *
 	 * Off for a control built on this one whose moves carry rules the tree
-	 * does not know yet: the Manipulation Tree marks a moved `toc` node
-	 * `moved` (ADR-0033), so until its editor does, it offers no drag.
+	 * does not know. A control whose rules it can express — the Manipulation
+	 * Tree's — leaves it on and says them through `dropDepthBounds` and the
+	 * move `onChange` reports.
 	 */
 	reorderable?: boolean;
 	/**
@@ -681,8 +690,22 @@ export interface ReferenceTreeProps {
 	 * must carry `moved` (ADR-0033) and an insert has no business doing that.
 	 */
 	insertAdopts?: boolean;
-	/** Hands the whole value back; the caller writes it to the form. */
-	onChange: (next: unknown[]) => void;
+	/**
+	 * Hands the whole value back; the caller writes it to the form. A drop
+	 * also says which rows it moved ({@link ReferenceMove}); an insert and a
+	 * remove pass none.
+	 */
+	onChange: (next: unknown[], move?: ReferenceMove) => void;
+	/**
+	 * The depths a dragged row may land at beyond what the neighbours and the
+	 * ceiling allow, asked once per drag reading — `projectDropDepth`'s
+	 * `depthBounds`. A slot they leave no depth in takes no drop at all.
+	 * Absent, every row may land wherever the Reference Tree's rules allow.
+	 *
+	 * For the Manipulation Tree, whose document roots stay at the top level
+	 * and whose other nodes stay off it.
+	 */
+	dropDepthBounds?: (row: ReferenceRow) => DepthBounds;
 	/**
 	 * The deepest depth a drop may land at, roots being 0. Absent leaves the
 	 * neighbours the only bound.
@@ -763,6 +786,17 @@ export interface ReferenceTreeProps {
 }
 
 /**
+ * What a drop moved, for a caller whose rows remember being moved (the
+ * Manipulation Tree's `moved`, ADR-0033): index paths into the value the drop
+ * handed back — the dragged row first, then every row it adopted, each of
+ * which changed parent though nobody picked it up. The dragged row's
+ * descendants travel with it and keep their parent, so they are not here.
+ */
+export interface ReferenceMove {
+	paths: number[][];
+}
+
+/**
  * A Reference Tree: rows an Author can reorder, nest and collapse.
  *
  * Three things worth knowing about how it works:
@@ -796,6 +830,7 @@ export function ReferenceTree({
 	reorderable = true,
 	insertAdopts = true,
 	onChange,
+	dropDepthBounds,
 	depthCeiling,
 	referenceSpec,
 	onOpenValues,
@@ -878,6 +913,7 @@ export function ReferenceTree({
 			overKey: read.overKey,
 			offsetX: read.offsetX,
 			depthCeiling,
+			dropDepthBounds,
 		});
 	}
 
@@ -1221,7 +1257,22 @@ export function ReferenceTree({
 
 		setCollapsed(carried);
 		setRevealed(carryRevealed(moved, nextRows, revealed));
-		onChange(next);
+		// `adopted` names whole branches; only their roots — the rows now the
+		// landed row's direct children — changed parent.
+		const movedIndices = [
+			landed,
+			...moved.flatMap((row, index) =>
+				resolved.adopted.has(row.key) &&
+				nextRows[index]?.depth === resolved.depth + 1
+					? [index]
+					: [],
+			),
+		];
+		onChange(next, {
+			paths: movedIndices.flatMap((index) =>
+				nextRows[index] ? [nextRows[index].path] : [],
+			),
+		});
 	}
 
 	// No strips without somewhere to put a Reference *between*: an empty tree

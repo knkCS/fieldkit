@@ -35,6 +35,8 @@ export interface ManipulationTreeLabels {
 	moved?: string;
 	/** The accessible name of a row's action menu; `{name}`. */
 	rowActions?: string;
+	/** The row action taking `moved` off a moved node. */
+	backToOriginalPlace?: string;
 	/** The row action deleting a top-level or `manual` node. */
 	delete?: string;
 	/** The delete confirmation's title; `{name}`. */
@@ -69,6 +71,7 @@ export const DEFAULT_MANIPULATION_TREE_LABELS: Required<ManipulationTreeLabels> 
 		modeChildrenOnly: "its children",
 		moved: "Moved",
 		rowActions: "Actions for {name}",
+		backToOriginalPlace: "Back to original place",
 		delete: "Delete",
 		deleteConfirmTitle: "Delete {name}?",
 		deleteConfirmMessage:

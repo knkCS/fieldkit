@@ -292,6 +292,105 @@ describe("projectDropDepth — the neighbours' bounds", () => {
 	});
 });
 
+describe("projectDropDepth — a caller's own bounds for one drag", () => {
+	// a
+	//   a1
+	//   a2
+	// b          <- a root, carrying a branch
+	//   b1
+	const items = [
+		row("a", 0, 1),
+		row("a1", 1),
+		row("a2", 1),
+		row("b", 0, 1),
+		row("b1", 1),
+	];
+
+	it("keeps a root at the top level wherever the pointer asks", () => {
+		// Above a: a root may go first, but no deeper than the top level.
+		expect(
+			projectDropDepth({
+				items,
+				activeIndex: 3,
+				overIndex: 0,
+				offsetX: 1000,
+				indentWidth: INDENT,
+				depthBounds: { min: 0, max: 0 },
+			}),
+		).toEqual({ depth: 0, minDepth: 0, maxDepth: 0, adopted: [] });
+	});
+
+	it("refuses a slot where the bounds and the neighbours leave no depth", () => {
+		// Between a1 and a2 a branch-carrying b could only land at depth 1,
+		// below a — which the bounds forbid.
+		expect(
+			projectDropDepth({
+				items,
+				activeIndex: 3,
+				overIndex: 2,
+				offsetX: 0,
+				indentWidth: INDENT,
+				depthBounds: { min: 0, max: 0 },
+			}),
+		).toMatchObject({ refused: true, adopted: [] });
+	});
+
+	it("keeps a nested row off the top level", () => {
+		// b1 dragged up between a2 and b, asking for the top level: it lands
+		// one level in, as a's last child.
+		expect(
+			projectDropDepth({
+				items,
+				activeIndex: 4,
+				overIndex: 3,
+				offsetX: -1000,
+				indentWidth: INDENT,
+				depthBounds: { min: 1 },
+			}),
+		).toEqual({ depth: 1, minDepth: 1, maxDepth: 2, adopted: [] });
+	});
+
+	it("refuses the first slot to a row that may not be a root", () => {
+		expect(
+			projectDropDepth({
+				items,
+				activeIndex: 4,
+				overIndex: 0,
+				offsetX: 0,
+				indentWidth: INDENT,
+				depthBounds: { min: 1 },
+			}).refused,
+		).toBe(true);
+	});
+
+	it("refuses a leaf that may not adopt a slot inside a branch", () => {
+		// A leaf root between a1 and a2 would land at the top level taking
+		// a2 from a; with adoption off, nothing at depth 0 is on offer there.
+		expect(
+			projectDropDepth({
+				items: [...items, row("c", 0)],
+				activeIndex: 5,
+				overIndex: 2,
+				offsetX: 0,
+				indentWidth: INDENT,
+				depthBounds: { min: 0, max: 0, adopts: false },
+			}).refused,
+		).toBe(true);
+	});
+
+	it("answers no refusal without bounds, as before", () => {
+		expect(
+			projectDropDepth({
+				items,
+				activeIndex: 3,
+				overIndex: 2,
+				offsetX: 0,
+				indentWidth: INDENT,
+			}),
+		).not.toHaveProperty("refused");
+	});
+});
+
 describe("projectDropDepth — what a drop would adopt", () => {
 	// p
 	//   q

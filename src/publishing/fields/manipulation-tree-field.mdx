@@ -13,7 +13,7 @@ is the plugin's (`ManipulationNode`); this page is its editor.
 
 <Canvas of={Stories.Edit} />
 
-## What the editor does (first slice, #486)
+## What the editor does (#486, #487)
 
 Built on the Reference Tree's control (`ReferenceTree`): its rows, folds,
 insertion strips, Find and window — a tree of 10,000 nodes mounts only
@@ -39,11 +39,22 @@ the rows in view — are the Reference Tree's.
 - **Marks.** The node's Intent with its mode, *Moved*, and *Gap*. A node the
   Title leaves out is drawn muted.
 
+- **Move.** Rows reorder by pointer and by keyboard (Space to lift, arrows
+  to move and indent, Space to drop) with the Reference Tree's drop rules —
+  in-place re-indent, Adoption, Spring. A top-level node stays at the top
+  level: it reorders among the laws but is never dropped below another node.
+  Every other node stays below the top level and may otherwise go anywhere,
+  under another law included (#487).
+- **Moved.** A `toc` node a drop moves to another parent or position — the
+  dragged node, and any it adopts, which change parent too — carries
+  `moved: true` and shows *Moved*. A drop that ends where it started writes
+  nothing. A `manual` node is never marked: it has no table-of-contents place.
+  *Back to original place* in its menu takes `moved` off; the node returns to
+  where its table of contents has it at the next re-expansion (ADR-0033).
+
 An insertion strip never adopts the rows below it, so no node already in the
-tree changes parent. Rows offer no drag yet: a `toc` node moved by hand must carry `moved`
-(ADR-0033), which the move slice brings with reordering. Later slices add to
-the row menu and the marks: leave out, replace, annotate,
-move back, re-expand, outdated Pins, counters.
+tree changes parent by an insert. Later slices add to the row menu and the
+marks: leave out, replace, annotate, re-expand, outdated Pins, counters.
 
 ## Read mode
 

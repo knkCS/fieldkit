@@ -7,6 +7,7 @@
  * tested as data.
  */
 import type { TocNode } from "../../renderer/adapters";
+import type { DepthBounds } from "../../schema/reference-tree";
 import { mintId } from "../../schema/row-ids";
 import { isPlainObject } from "../../schema/unset";
 import type {
@@ -167,7 +168,7 @@ export function manipulationMarks(
 	} else if (intent === "annotate") {
 		marks.push({ kind: "annotate", label: labels.annotated });
 	}
-	if (nodeKey(node, "moved") === true) {
+	if (isMoved(node)) {
 		marks.push({ kind: "moved", label: labels.moved });
 	}
 	const pin = nodeKey(node, "pin");
@@ -187,13 +188,7 @@ export function withPinAt(
 	path: readonly number[],
 	pin: string,
 ): unknown[] {
-	const entries: unknown[] = Array.isArray(value) ? value : [];
-	const [index, ...rest] = path;
-	return entries.map((entry, at) => {
-		if (at !== index || !isPlainObject(entry)) return entry;
-		if (rest.length === 0) return { ...entry, pin };
-		return { ...entry, children: withPinAt(entry.children, rest, pin) };
-	});
+	return editAt(value, path, (node) => ({ ...node, pin }));
 }
 
 /** Whether the Title leaves a node out, so its row is drawn muted: an
@@ -204,4 +199,82 @@ export function leftOut(node: object): boolean {
 	return (
 		(intent === "exclude" || intent === "replace") && mode !== "childrenOnly"
 	);
+}
+
+/**
+ * Where a dragged node may land (ADR-0033): a document root — a top-level
+ * node — stays at the top level, so the Title's laws reorder but none drops
+ * below another; every other node stays off it, and may otherwise go
+ * anywhere, under another law included. A root adopts nothing: dropped
+ * inside a law as a leaf it would take the rest of that law's nodes with it.
+ * Handed to the Reference Tree as
+ * `dropDepthBounds`, which refuses a slot these leave no depth in.
+ */
+export function manipulationDropBounds(
+	row: Pick<ManipulationRowLike, "depth">,
+): DepthBounds {
+	return row.depth === 0 ? { min: 0, max: 0, adopts: false } : { min: 1 };
+}
+
+/** Rewrites the node at `path`, leaving everything else as it stands. */
+function editAt(
+	value: unknown,
+	path: readonly number[],
+	edit: (
+		node: Record<string, unknown>,
+		depth: number,
+	) => Record<string, unknown>,
+	depth = 0,
+): unknown[] {
+	const entries: unknown[] = Array.isArray(value) ? value : [];
+	const [index, ...rest] = path;
+	return entries.map((entry, at) => {
+		if (at !== index || !isPlainObject(entry)) return entry;
+		if (rest.length === 0) return edit(entry, depth);
+		return {
+			...entry,
+			children: editAt(entry.children, rest, edit, depth + 1),
+		};
+	});
+}
+
+/**
+ * The stored value after a drop moved the nodes at `paths` (index paths into
+ * that value): each `toc` node among them now carries `moved: true`, so a
+ * re-expansion keeps it where the Author put it (ADR-0033). A node below a
+ * root without an `origin` reads as `toc`. A `manual` node has no
+ * table-of-contents place to return to, and a document root none either, so
+ * neither is marked.
+ */
+export function markMovedAt(
+	value: unknown,
+	paths: readonly (readonly number[])[],
+): unknown[] {
+	let next: unknown[] = Array.isArray(value) ? value : [];
+	for (const path of paths) {
+		next = editAt(next, path, (node, depth) =>
+			depth === 0 || node.origin === "manual" || node.moved === true
+				? node
+				: { ...node, moved: true },
+		);
+	}
+	return next;
+}
+
+/**
+ * The stored value with `moved` taken off the node at `path` — "back to its
+ * original place". The node stays where it is until the next re-expansion
+ * puts it where the table of contents has it (ADR-0033): the editor has no
+ * table of contents to read that place from.
+ */
+export function withoutMovedAt(
+	value: unknown,
+	path: readonly number[],
+): unknown[] {
+	return editAt(value, path, ({ moved: _moved, ...node }) => node);
+}
+
+/** Whether a node carries `moved` — what offers "back to original place". */
+export function isMoved(node: object): boolean {
+	return nodeKey(node, "moved") === true;
 }

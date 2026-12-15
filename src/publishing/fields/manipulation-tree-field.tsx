@@ -49,9 +49,13 @@ import {
 	addedNode,
 	hasAuthoredIntentsBelow,
 	isDeletable,
+	isMoved,
 	leftOut,
+	manipulationDropBounds,
 	manipulationMarks,
+	markMovedAt,
 	topLevelContentIds,
+	withoutMovedAt,
 	withPinAt,
 } from "./manipulation-tree-model";
 import {
@@ -84,8 +88,13 @@ interface PendingDelete {
  *   without a Pin ({@link manipulationMarks}).
  * - **Pins**: each node shows its Pin's label from `listPinTargets`, and
  *   changes it from the same list.
- * - **No drag yet**: moving carries rules of its own (`moved`, ADR-0033) and
- *   arrives with them in a later slice.
+ * - **Moving** (#487) is the Reference Tree's drag, by pointer and keyboard,
+ *   with its drop rules (in-place re-indent, Adoption, Spring), bounded by
+ *   {@link manipulationDropBounds}: a document root stays at the top level,
+ *   every other node stays off it. A `toc` node a drop moves — the dragged
+ *   one, or one it adopts — carries `moved: true` ({@link markMovedAt});
+ *   "back to original place" takes it off again, and the next re-expansion
+ *   returns the node to where its table of contents has it.
  * - **Delete** is offered on a top-level and an `origin: manual` node only —
  *   a `toc` node is left out, never deleted — and asks first when nodes below
  *   carry an Intent an Author set (`exclude`, `replace`, `annotate`).
@@ -228,6 +237,14 @@ export function ManipulationTreeField({
 				): ManipulationRowAction[] {
 					if (readOnly) return [];
 					const actions: ManipulationRowAction[] = [];
+					if (isMoved(row.reference)) {
+						actions.push({
+							value: "back-to-original-place",
+							label: labels.backToOriginalPlace,
+							onSelect: () =>
+								formField.onChange(withoutMovedAt(entries, row.path)),
+						});
+					}
 					if (isDeletable(row)) {
 						actions.push({
 							value: "delete",
@@ -254,16 +271,18 @@ export function ManipulationTreeField({
 								names={names}
 								hrefFor={adapter.hrefFor}
 								readOnly={readOnly}
-								// No drag in this slice: a `toc` node moved by hand must
-								// carry `moved` (ADR-0033), and a document root dragged
-								// below another would read as `toc`. The move slice
-								// turns it on with those rules.
-								reorderable={false}
+								// A document root dragged below another would read as a
+								// `toc` node of that law: roots stay at the top level.
+								dropDepthBounds={manipulationDropBounds}
 								// An insert keeps every node under the parent it has:
 								// adopting would re-parent `toc` nodes without `moved`
 								// (ADR-0033), and take them out of their law.
 								insertAdopts={false}
-								onChange={formField.onChange}
+								onChange={(next, move) =>
+									formField.onChange(
+										move ? markMovedAt(next, move.paths) : next,
+									)
+								}
 								depthCeiling={depthCeiling}
 								onInsert={setInsertRequest}
 								atItemCap={atCap}

@@ -8,8 +8,11 @@ import {
 	hasAuthoredIntentsBelow,
 	isDeletable,
 	leftOut,
+	manipulationDropBounds,
 	manipulationMarks,
+	markMovedAt,
 	topLevelContentIds,
+	withoutMovedAt,
 	withPinAt,
 } from "../manipulation-tree-model";
 
@@ -183,5 +186,62 @@ describe("value edits", () => {
 		expect(next[0].children?.[1].children?.[0].pin).toBe("p3-r2");
 		expect(next[1]).toBe(value[1]);
 		expect(next[0].children?.[0]).toBe(value[0].children?.[0]);
+	});
+});
+
+describe("moves", () => {
+	const value: ManipulationNode[] = [
+		{
+			_id: "law",
+			id: "law",
+			intent: "include",
+			children: [
+				{ _id: "p1", id: "p1", intent: "include", origin: "toc" },
+				{ _id: "p2", id: "p2", intent: "include" },
+				{ _id: "m", id: "m", intent: "include", origin: "manual" },
+			],
+		},
+		{ _id: "other", id: "other", intent: "include" },
+	];
+
+	it("keeps a document root at the top level and every other node off it", () => {
+		const [root, child] = readReferenceTree(value);
+		expect(manipulationDropBounds(root)).toEqual({
+			min: 0,
+			max: 0,
+			adopts: false,
+		});
+		expect(manipulationDropBounds(child)).toEqual({ min: 1 });
+	});
+
+	it("marks a moved toc node moved, an origin-less one below a root included", () => {
+		const next = markMovedAt(value, [
+			[0, 0],
+			[0, 1],
+		]);
+		expect(next[0]).toMatchObject({
+			children: [
+				{ _id: "p1", moved: true },
+				{ _id: "p2", moved: true },
+				{ _id: "m" },
+			],
+		});
+	});
+
+	it("never marks a manual node or a document root", () => {
+		const next = markMovedAt(value, [[0, 2], [1]]) as ManipulationNode[];
+		expect(next[0].children?.[2]).not.toHaveProperty("moved");
+		expect(next[1]).not.toHaveProperty("moved");
+	});
+
+	it("takes `moved` off a node, sending it back at the next re-expansion", () => {
+		const moved = markMovedAt(value, [[0, 0]]);
+		const back = withoutMovedAt(moved, [0, 0]) as ManipulationNode[];
+		expect(back[0].children?.[0]).toEqual({
+			_id: "p1",
+			id: "p1",
+			intent: "include",
+			origin: "toc",
+		});
 	});
 });
