@@ -748,6 +748,14 @@ export interface ReferenceTreeProps {
 	 * `referenceItemCap` in `/schema` is what says so.
 	 */
 	atItemCap?: boolean;
+	/**
+	 * Whether a tree past the collapse threshold opens folded
+	 * (`initialReferenceFolds`). On unless `false`, which opens every branch:
+	 * for rows a caller has already narrowed to what an Author asked to see
+	 * — the Manipulation Tree's counter filter — where folding them away
+	 * again would hide the answer. Read once, when the tree mounts.
+	 */
+	opensFolded?: boolean;
 	/** The Reference to **Reveal**, or null for a tree nobody has asked
 	 * anything of — see {@link ReferenceReveal}. */
 	reveal?: ReferenceReveal | null;
@@ -836,6 +844,7 @@ export function ReferenceTree({
 	onOpenValues,
 	onInsert,
 	atItemCap,
+	opensFolded = true,
 	reveal,
 	labelActions,
 	label,
@@ -846,7 +855,7 @@ export function ReferenceTree({
 	// what opens on screen, so adding a Reference must not collapse the tree
 	// an Author is working in.
 	const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() =>
-		initialReferenceFolds(rows),
+		opensFolded ? initialReferenceFolds(rows) : new Set(),
 	);
 	// The drag in flight, or null when none is — see {@link DragSession}.
 	const [drag, setDrag] = useState<DragSession | null>(null);

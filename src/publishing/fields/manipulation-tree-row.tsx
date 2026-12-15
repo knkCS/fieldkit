@@ -31,39 +31,99 @@ import {
 } from "./manipulation-tree-labels";
 import {
 	asPrinted,
+	countedBy,
+	filteredManipulationRows,
+	MANIPULATION_COUNTERS,
+	type ManipulationCounter,
 	type ManipulationMark,
 	type ManipulationRowState,
+	manipulationCounts,
 	manipulationRowStates,
 } from "./manipulation-tree-model";
 
 /**
  * What the tree shows, for the editor and read mode alike: the rows and value
  * as stored, or — "as printed" on — as the Title prints them ({@link
- * asPrinted}), and each shown row's {@link ManipulationRowState} by row key.
- * Memoised on the value, so a 10,000-node tree is walked once per change.
+ * asPrinted}), or — a counter's filter on — only the nodes that counter
+ * counts and their ancestors ({@link filteredManipulationRows}); each shown
+ * row's {@link ManipulationRowState} by row key; and what each counter counts
+ * in the stored tree. Memoised on the value, so a 10,000-node tree is walked
+ * once per change.
+ *
+ * A filtered row keeps its key and path, so it still names the node it
+ * stands for in the stored value; the state is worked out on the whole tree
+ * first, so a node below a left-out one stays greyed when its ancestor is all
+ * the filter keeps of the branch.
  */
 export function useShownManipulationTree(
 	rows: readonly ReferenceRow[],
 	value: unknown,
 	printed: boolean,
+	filter: ManipulationCounter | null,
+	outdated: ReadonlyMap<string, string> | null,
 ): {
 	shownValue: unknown;
 	shown: readonly ReferenceRow[];
 	stateAt: ReadonlyMap<string, ManipulationRowState>;
+	counts: Record<ManipulationCounter, number>;
 } {
 	const shownValue = useMemo(
 		() => (printed ? asPrinted(value) : value),
 		[printed, value],
 	);
-	const shown = useMemo(
+	const unfiltered = useMemo(
 		() => (printed ? readReferenceTree(shownValue) : rows),
 		[printed, shownValue, rows],
 	);
 	const stateAt = useMemo(() => {
-		const states = manipulationRowStates(shown);
-		return new Map(shown.map((row, index) => [row.key, states[index]]));
-	}, [shown]);
-	return { shownValue, shown, stateAt };
+		const states = manipulationRowStates(unfiltered);
+		return new Map(unfiltered.map((row, index) => [row.key, states[index]]));
+	}, [unfiltered]);
+	const shown = useMemo(
+		() =>
+			filter === null
+				? unfiltered
+				: filteredManipulationRows(unfiltered, (row) =>
+						countedBy(filter, row.reference, outdated),
+					),
+		[unfiltered, filter, outdated],
+	);
+	const counts = useMemo(
+		() => manipulationCounts(rows, outdated),
+		[rows, outdated],
+	);
+	return { shownValue, shown, stateAt, counts };
+}
+
+/**
+ * Which view of the tree is on, for the editor and read mode alike: "as
+ * printed" ({@link asPrinted}), a counter's filter, or neither — never both,
+ * since the printed tree has no left-out node left to count. `onSwitch` runs
+ * on every switch, for what belongs to the view switched from (a Reveal, a
+ * selection).
+ */
+export function useManipulationTreeView(onSwitch: () => void): {
+	printed: boolean;
+	filter: ManipulationCounter | null;
+	showOnly: (filter: ManipulationCounter | null) => void;
+	showPrinted: (printed: boolean) => void;
+} {
+	const [printed, setPrinted] = useState(false);
+	const [filter, setFilter] = useState<ManipulationCounter | null>(null);
+	return {
+		printed,
+		filter,
+		showOnly: (next) => {
+			setFilter(next);
+			if (next !== null) setPrinted(false);
+			onSwitch();
+		},
+		showPrinted: (on) => {
+			setPrinted(on);
+			if (on) setFilter(null);
+			onSwitch();
+		},
+	};
 }
 
 /**
@@ -159,28 +219,95 @@ export function ManipulationMarks({ marks }: { marks: ManipulationMark[] }) {
 }
 ManipulationMarks.displayName = "ManipulationMarks";
 
-/** How many nodes have a newer release (the reference Adapter's
- * `outdatedPins`), in the toolbar of the editor and read mode; nothing at
- * none. */
-export function ManipulationOutdatedCount({
-	count,
+/** Each counter's label, by what it counts. */
+function counterLabel(
+	counter: ManipulationCounter,
+	labels: Required<ManipulationTreeLabels>,
+): string {
+	switch (counter) {
+		case "exclude":
+			return labels.countExcluded;
+		case "replace":
+			return labels.countReplaced;
+		case "annotate":
+			return labels.countAnnotated;
+		case "gap":
+			return labels.countGap;
+		case "outdated":
+			return labels.outdatedCount;
+	}
+}
+
+/**
+ * The counters above the tree (User Story 30, the stand-in for core's
+ * "Operationen" view): how many nodes are left out, replaced, annotated,
+ * Gaps and — where the reference Adapter offers `outdatedPins` — outdated.
+ * Each is a toggle: pressed, the tree shows only the nodes it counts and
+ * their ancestors; pressed again, the whole tree.
+ *
+ * Every counter stays in its place at zero, disabled, so the row does not
+ * shift as an Author works — but the one filtering stays pressable, so a
+ * filter whose last node was brought back can still be switched off.
+ */
+export function ManipulationCounters({
+	counts,
+	outdatedOffered,
+	filter,
+	onFilter,
 	labels,
 }: {
-	count: number;
+	counts: Record<ManipulationCounter, number>;
+	/** Whether the reference Adapter offers `outdatedPins`: without it there
+	 * is nothing to count, and no counter (ADR-0009). */
+	outdatedOffered: boolean;
+	filter: ManipulationCounter | null;
+	onFilter: (filter: ManipulationCounter | null) => void;
 	labels: Required<ManipulationTreeLabels>;
 }) {
-	if (count === 0) return null;
 	return (
-		<Text
-			fontSize="sm"
-			color="fg.muted"
-			data-testid="manipulation-outdated-count"
-		>
-			{fillLabel(labels.outdatedCount, { count: String(count) })}
+		<Flex role="group" aria-label={labels.counters} gap="1" wrap="wrap">
+			{MANIPULATION_COUNTERS.filter(
+				(counter) => counter !== "outdated" || outdatedOffered,
+			).map((counter) => {
+				const active = filter === counter;
+				return (
+					<Button
+						key={counter}
+						size="xs"
+						variant={active ? "subtle" : "ghost"}
+						aria-pressed={active}
+						disabled={counts[counter] === 0 && !active}
+						onClick={() => onFilter(active ? null : counter)}
+						data-counter={counter}
+						data-testid={
+							counter === "outdated" ? "manipulation-outdated-count" : undefined
+						}
+					>
+						{fillLabel(counterLabel(counter, labels), {
+							count: String(counts[counter]),
+						})}
+					</Button>
+				);
+			})}
+		</Flex>
+	);
+}
+ManipulationCounters.displayName = "ManipulationCounters";
+
+/** What a counter's filter says once it counts no node any more — the last
+ * one brought back, say — rather than an empty box. */
+export function ManipulationFilterEmpty({
+	labels,
+}: {
+	labels: Required<ManipulationTreeLabels>;
+}) {
+	return (
+		<Text fontSize="sm" color="fg.muted" fontStyle="italic">
+			{labels.filterEmpty}
 		</Text>
 	);
 }
-ManipulationOutdatedCount.displayName = "ManipulationOutdatedCount";
+ManipulationFilterEmpty.displayName = "ManipulationFilterEmpty";
 
 /** What a row's content is: its selection box where it has one, its name,
  * its annotation, then its marks. */
