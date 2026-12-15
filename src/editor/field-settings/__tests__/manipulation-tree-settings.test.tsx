@@ -167,6 +167,27 @@ describe("ManipulationTreeSettingsEditor in the config panel", () => {
 		});
 	});
 
+	it("keeps the replacement Blueprints and the annotation Spec when a Reference setting changes", async () => {
+		const user = userEvent.setup();
+		renderPanel(
+			treeField({
+				max_items: 3,
+				replacement_blueprints: ["na-vermerk"],
+				annotation_spec: [NOTE_FIELD],
+			}),
+		);
+		await openTypeSettings(user);
+
+		// Clearing a cap deletes its key: what is left must still hold the
+		// two settings the Reference editor knows nothing about.
+		await user.clear(screen.getByLabelText(/Maximum references/));
+
+		expect(panelField().settings).toEqual({
+			replacement_blueprints: ["na-vermerk"],
+			annotation_spec: [NOTE_FIELD],
+		});
+	});
+
 	it("shows stored replacement Blueprints by name", async () => {
 		const user = userEvent.setup();
 		renderPanel(treeField({ replacement_blueprints: ["na-vermerk"] }));
@@ -181,7 +202,7 @@ describe("ManipulationTreeSettingsEditor in the config panel", () => {
 		await openTypeSettings(user);
 
 		await user.click(
-			screen.getByRole("button", { name: "Add annotation field" }),
+			screen.getByRole("button", { name: "Add node-level field" }),
 		);
 		await user.click(await screen.findByTestId("type-option-text"));
 
@@ -205,7 +226,7 @@ describe("ManipulationTreeSettingsEditor in the config panel", () => {
 		await openTypeSettings(user);
 
 		await user.click(
-			screen.getByRole("button", { name: "Add annotation field" }),
+			screen.getByRole("button", { name: "Add node-level field" }),
 		);
 		await screen.findByTestId("type-picker");
 
@@ -258,7 +279,7 @@ describe("ManipulationTreeSettingsEditor in the config panel", () => {
 			screen.getByTestId("setting-locked-replacement_blueprints"),
 		).toHaveTextContent("Titles replace already");
 		expect(
-			screen.getByRole("button", { name: "Add annotation field" }),
+			screen.getByRole("button", { name: "Add node-level field" }),
 		).toBeDisabled();
 		expect(screen.getByTestId("annotation-spec-edit-redtitel")).toBeDisabled();
 		expect(
@@ -286,7 +307,7 @@ describe("ManipulationTreeSettingsEditor in the config panel", () => {
 		await user.click(screen.getByTestId("panel-back"));
 		await openTypeSettings(user);
 		await user.click(
-			screen.getByRole("button", { name: "Add annotation field" }),
+			screen.getByRole("button", { name: "Add node-level field" }),
 		);
 		await user.click(await screen.findByTestId("type-option-text"));
 		await user.click(screen.getByTestId("panel-back"));

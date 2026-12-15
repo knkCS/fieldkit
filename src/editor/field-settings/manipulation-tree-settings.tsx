@@ -75,9 +75,11 @@ export function ManipulationTreeSettingsEditor({
 			/>
 			<ReferenceSpecEditor
 				settingsKey={ANNOTATION_SPEC_SETTINGS_KEY}
-				label="Annotation Spec"
+				// CONTEXT.md's name for it: "Annotation" alone is a rich-text
+				// comment anchor or suggestion there, so it is not used here.
+				label="Node-level Reference Spec"
 				emptyMessage="No fields. A node cannot be annotated."
-				addLabel="Add annotation field"
+				addLabel="Add node-level field"
 				testId="annotation-spec"
 				referenceSpec={settings?.annotation_spec ?? []}
 				onChange={(annotation_spec) =>
