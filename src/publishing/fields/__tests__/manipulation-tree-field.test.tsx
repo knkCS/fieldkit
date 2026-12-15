@@ -1866,7 +1866,7 @@ describe("ManipulationTreeField counters and filter", {
 
 	function counterButton(name: RegExp): HTMLElement {
 		return within(
-			screen.getByRole("group", { name: "Manipulations" }),
+			screen.getByRole("group", { name: "Filter the tree" }),
 		).getByRole("button", { name });
 	}
 
@@ -1952,6 +1952,14 @@ describe("ManipulationTreeField counters and filter", {
 		await waitFor(() => expect(shownNames()).toHaveLength(3));
 		// A filtered tree is no place to drag or insert: rows are missing.
 		expect(screen.queryAllByRole("button", { name: /^Reorder/ })).toEqual([]);
+		// The modes a node offers follow its whole branch, which the filter
+		// hides: Dogs of the world still has its paragraph.
+		expect(await menuOf(user, "Dogs of the world")).toEqual(
+			expect.arrayContaining([
+				"Leave out this node only",
+				"Leave out its children",
+			]),
+		);
 		await chooseRowAction(user, "Dogs of the world", "Bring back");
 		await waitFor(() =>
 			expect(stored()[0].children?.[0]).toMatchObject({ intent: "include" }),

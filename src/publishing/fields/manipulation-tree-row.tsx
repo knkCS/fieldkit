@@ -59,8 +59,8 @@ export function useShownManipulationTree(
 	rows: readonly ReferenceRow[],
 	value: unknown,
 	printed: boolean,
-	filter: ManipulationCounter | null = null,
-	outdated: ReadonlyMap<string, string> | null = null,
+	filter: ManipulationCounter | null,
+	outdated: ReadonlyMap<string, string> | null,
 ): {
 	shownValue: unknown;
 	shown: readonly ReferenceRow[];
@@ -93,6 +93,37 @@ export function useShownManipulationTree(
 		[rows, outdated],
 	);
 	return { shownValue, shown, stateAt, counts };
+}
+
+/**
+ * Which view of the tree is on, for the editor and read mode alike: "as
+ * printed" ({@link asPrinted}), a counter's filter, or neither — never both,
+ * since the printed tree has no left-out node left to count. `onSwitch` runs
+ * on every switch, for what belongs to the view switched from (a Reveal, a
+ * selection).
+ */
+export function useManipulationTreeView(onSwitch: () => void): {
+	printed: boolean;
+	filter: ManipulationCounter | null;
+	showOnly: (filter: ManipulationCounter | null) => void;
+	showPrinted: (printed: boolean) => void;
+} {
+	const [printed, setPrinted] = useState(false);
+	const [filter, setFilter] = useState<ManipulationCounter | null>(null);
+	return {
+		printed,
+		filter,
+		showOnly: (next) => {
+			setFilter(next);
+			if (next !== null) setPrinted(false);
+			onSwitch();
+		},
+		showPrinted: (on) => {
+			setPrinted(on);
+			if (on) setFilter(null);
+			onSwitch();
+		},
+	};
 }
 
 /**

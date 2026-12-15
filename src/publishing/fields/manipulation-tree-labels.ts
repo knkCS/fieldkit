@@ -311,7 +311,7 @@ export const DEFAULT_MANIPULATION_TREE_LABELS: Required<ManipulationTreeLabels> 
 		reexpandUnlisted: "Moved here by hand, not in the table of contents (kept)",
 		outdated: "Newer release",
 		outdatedCount: "{count} with a newer release",
-		counters: "Manipulations",
+		counters: "Filter the tree",
 		countExcluded: "{count} left out",
 		countReplaced: "{count} replaced",
 		countAnnotated: "{count} annotated",

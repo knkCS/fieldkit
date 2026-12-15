@@ -71,7 +71,6 @@ import {
 	isOutdatedPin,
 	leaveOutOptions,
 	losesValues,
-	type ManipulationCounter,
 	manipulationDropBounds,
 	manipulationMarks,
 	markMovedAt,
@@ -102,6 +101,7 @@ import {
 	ManipulationRowContent,
 	ManipulationRowMenu,
 	ManipulationRowSelect,
+	useManipulationTreeView,
 	useShownManipulationTree,
 } from "./manipulation-tree-row";
 import {
@@ -251,11 +251,6 @@ export function ManipulationTreeField({
 		useState<ReferenceInsertRequest | null>(null);
 	const [reveal, setReveal] = useState<ReferenceReveal | null>(null);
 	const [pending, setPending] = useState<PendingConfirmation | null>(null);
-	const [printed, setPrinted] = useState(false);
-	// The counter whose nodes the tree is narrowed to, or null for the whole
-	// tree (User Story 30). A view, like "as printed", and never both: the
-	// printed tree has no left-out node left to count.
-	const [filter, setFilter] = useState<ManipulationCounter | null>(null);
 	const [replacing, setReplacing] = useState<ReplaceSession | null>(null);
 	const [filling, setFilling] = useState<ValuesSession | null>(null);
 	const [annotating, setAnnotating] = useState<AnnotationSession | null>(null);
@@ -265,6 +260,15 @@ export function ManipulationTreeField({
 	// an Author picked stay picked.
 	const [selected, setSelected] = useState<ReadonlySet<string>>(
 		() => new Set(),
+	);
+	// "As printed" or a counter's filter. Switching drops the Reveal, which
+	// belongs to the tree it was asked of, and the selection: nodes the new
+	// view hides must not be left out by "Leave out selected" unseen.
+	const { printed, filter, showOnly, showPrinted } = useManipulationTreeView(
+		() => {
+			setReveal(null);
+			setSelected(new Set());
+		},
 	);
 	// A pick whose table of contents is still on its way: a second pick in
 	// the meantime would land a second node in a place the first one moved.
@@ -291,6 +295,10 @@ export function ManipulationTreeField({
 		outdated,
 	);
 	const covered = useMemo(() => coveredNodeIds(entries), [entries]);
+	const rowAt = useMemo(
+		() => new Map(rows.map((row) => [row.key, row])),
+		[rows],
+	);
 	const {
 		names,
 		blueprints: targetBlueprints,
@@ -361,18 +369,12 @@ export function ManipulationTreeField({
 	// one node (leave out, bring back, replace, a Pin) still is: a filtered
 	// row keeps the path of the node it stands for.
 	const filtered = filter !== null;
-	const showOnly = (next: ManipulationCounter | null) => {
-		setFilter(next);
-		if (next !== null) setPrinted(false);
-		// A Reveal belongs to the tree it was asked of; the filtered tree is
-		// mounted afresh and must not land on it again.
-		setReveal(null);
-	};
-	const showPrinted = (on: boolean) => {
-		setPrinted(on);
-		if (on) showOnly(null);
-	};
-	const optionsOf = (row: ReferenceRow) => leaveOutOptions(row, covered);
+	// The row as the whole tree has it: a filtered row's `height` is measured
+	// in what the filter kept, and the leave-out modes a node offers depend
+	// on the branch it really has.
+	const wholeRow = (row: ReferenceRow) => rowAt.get(row.key) ?? row;
+	const optionsOf = (row: ReferenceRow) =>
+		leaveOutOptions(wholeRow(row), covered);
 	const selectable = (row: ReferenceRow) => {
 		const options = optionsOf(row);
 		return !options.bringBack && options.modes.length > 0;
@@ -583,10 +585,13 @@ export function ManipulationTreeField({
 				}
 
 				function rowActions(
-					row: ReferenceRow,
+					shownRow: ReferenceRow,
 					context: ReferenceRowContext,
 				): ManipulationRowAction[] {
 					if (!editable) return [];
+					// What a node allows is read off the whole tree's row, whose
+					// branch is the node's own (see `wholeRow`).
+					const row = wholeRow(shownRow);
 					const actions: ManipulationRowAction[] = [];
 					const options = optionsOf(row);
 					for (const mode of options.modes) {

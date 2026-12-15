@@ -15,11 +15,7 @@ import type { ReadProps } from "../../schema/plugin";
 import { readReferenceTree } from "../../schema/reference-tree";
 import type { ManipulationTreeSettings } from "../field-types/manipulation-tree";
 import { useManipulationTreeLabels } from "./manipulation-tree-labels";
-import {
-	isOutdatedPin,
-	type ManipulationCounter,
-	manipulationMarks,
-} from "./manipulation-tree-model";
+import { isOutdatedPin, manipulationMarks } from "./manipulation-tree-model";
 import { useOutdatedPins } from "./manipulation-tree-outdated";
 import {
 	AsPrintedSwitch,
@@ -27,6 +23,7 @@ import {
 	ManipulationFilterEmpty,
 	ManipulationPin,
 	ManipulationRowContent,
+	useManipulationTreeView,
 	useShownManipulationTree,
 } from "./manipulation-tree-row";
 import { annotationFields, annotationText } from "./manipulation-tree-values";
@@ -56,8 +53,12 @@ export function ManipulationTreeRead({
 	);
 	const labels = useManipulationTreeLabels();
 	const rows = useMemo(() => readReferenceTree(value), [value]);
-	const [printed, setPrinted] = useState(false);
-	const [filter, setFilter] = useState<ManipulationCounter | null>(null);
+	const [reveal, setReveal] = useState<ReferenceReveal | null>(null);
+	// As the editor's: switching views drops the Reveal, which belongs to the
+	// tree it was asked of.
+	const { printed, filter, showOnly, showPrinted } = useManipulationTreeView(
+		() => setReveal(null),
+	);
 	const outdated = useOutdatedPins(rows, accessor);
 	const { shownValue, shown, stateAt, counts } = useShownManipulationTree(
 		rows,
@@ -71,18 +72,6 @@ export function ManipulationTreeRead({
 		accessor,
 	);
 	const find = useReferenceFindShortcut();
-	const [reveal, setReveal] = useState<ReferenceReveal | null>(null);
-	// As the editor: a counter's filter and "as printed" are two views, never
-	// both at once, and a Reveal belongs to the tree it was asked of.
-	const showOnly = (next: ManipulationCounter | null) => {
-		setFilter(next);
-		if (next !== null) setPrinted(false);
-		setReveal(null);
-	};
-	const showPrinted = (on: boolean) => {
-		setPrinted(on);
-		if (on) showOnly(null);
-	};
 
 	return (
 		<Box onKeyDown={find.onKeyDown}>
