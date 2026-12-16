@@ -9,6 +9,10 @@ import {
 	useBlueprintPurposeDeclined,
 	useBlueprintSource,
 } from "./blueprint-picker";
+import {
+	fillLabel,
+	useReferenceSettingsLabels,
+} from "./reference-settings-labels";
 
 export interface ReferenceBlueprintsEditorProps {
 	/** The Field being configured, for the pickers' error reports. */
@@ -51,6 +55,7 @@ export function ReferenceBlueprintsEditor({
 	// entry that already links one shows it, readable (ADR-0027, amended).
 	const specDeclined = useBlueprintPurposeDeclined("fieldset");
 	const entries = referenceBlueprints({ blueprints: value });
+	const labels = useReferenceSettingsLabels();
 
 	function setBlueprints(ids: string[]) {
 		onChange(
@@ -76,12 +81,12 @@ export function ReferenceBlueprintsEditor({
 			<BlueprintPicker
 				fieldId={fieldId}
 				settingsKey="blueprints"
-				label="Blueprints"
-				helperText="The blueprints this field may point at. Leave empty to allow any."
+				label={labels.referenceBlueprints}
+				helperText={labels.referenceBlueprintsHelp}
 				multiple
 				value={entries.map((entry) => entry.blueprint)}
 				onChange={setBlueprints}
-				placeholder="Any blueprint"
+				placeholder={labels.referenceBlueprintsPlaceholder}
 				testId={testId}
 				source={targetSource}
 			/>
@@ -92,11 +97,13 @@ export function ReferenceBlueprintsEditor({
 						key={entry.blueprint}
 						fieldId={fieldId}
 						settingsKey="blueprints"
-						label={`Reference Spec for ${entry.blueprint}`}
-						helperText="A blueprint release whose fields replace the Reference Spec for references to this blueprint. Leave empty to use the Reference Spec below."
+						label={fillLabel(labels.referenceLinkedSpec, {
+							blueprint: entry.blueprint,
+						})}
+						helperText={labels.referenceLinkedSpecHelp}
 						value={entry.spec_blueprint ? [entry.spec_blueprint] : []}
 						onChange={([release]) => setLinked(entry.blueprint, release)}
-						placeholder="The Reference Spec below"
+						placeholder={labels.referenceLinkedSpecPlaceholder}
 						testId={`${testId}-spec-${entry.blueprint}`}
 						source={specSource}
 					/>

@@ -3,6 +3,7 @@ import { Box, chakra, Text } from "@chakra-ui/react";
 import { BaseSelect } from "@knkcs/anker/atoms";
 import { useId } from "react";
 import type { PinMode } from "../../schema/reference";
+import { useReferenceSettingsLabels } from "./reference-settings-labels";
 import { SettingLockReason, useSettingLock } from "./setting-lock";
 
 /** react-select's option shape (anker's `BaseOption`): `id` is the value,
@@ -11,18 +12,6 @@ interface PinModeOption {
 	id: PinMode;
 	label: string;
 }
-
-/**
- * What each mode is called where an Author reads it.
- *
- * Pinning is named after what it pins to — a Release, the only thing a Pin may
- * name (ADR-0008, amended); not pinning is named after what it gets you,
- * because "none" says nothing about the behaviour.
- */
-const PIN_MODE_OPTIONS: PinModeOption[] = [
-	{ id: "none", label: "The release in force" },
-	{ id: "release", label: "A chosen release" },
-];
 
 export interface PinModePickerProps {
 	/**
@@ -64,9 +53,14 @@ export function PinModePicker({
 }: PinModePickerProps) {
 	const inputId = useId();
 	const lock = useSettingLock(settingsKey);
-	const selected =
-		PIN_MODE_OPTIONS.find((option) => option.id === value) ??
-		PIN_MODE_OPTIONS[0];
+	const labels = useReferenceSettingsLabels();
+	// What each mode is called where an Author reads it — from the host's
+	// labels, whose defaults explain the naming (reference-settings-labels.tsx).
+	const options: PinModeOption[] = [
+		{ id: "none", label: labels.referencePinModeNone },
+		{ id: "release", label: labels.referencePinModeRelease },
+	];
+	const selected = options.find((option) => option.id === value) ?? options[0];
 
 	return (
 		<Box>
@@ -91,7 +85,7 @@ export function PinModePicker({
 				// Matches the panel's other controls — one settings tab must not
 				// hold two sizes of the same kind of control.
 				size="sm"
-				options={PIN_MODE_OPTIONS}
+				options={options}
 				value={selected}
 				disabled={lock.locked}
 				onChange={(next) => {
@@ -110,8 +104,7 @@ export function PinModePicker({
 				<SettingLockReason lock={lock} />
 			) : (
 				<Text fontSize="xs" color="fg.muted" mt="1">
-					Changing this strands every pin already saved — those references fall
-					back to the release in force.
+					{labels.referencePinModeWarning}
 				</Text>
 			)}
 		</Box>

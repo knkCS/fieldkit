@@ -5,6 +5,7 @@ import type { ReferenceSettings } from "../../schema/field-types/reference";
 import type { SettingsProps } from "../../schema/plugin";
 import { BlueprintPicker, useBlueprintSource } from "./blueprint-picker";
 import { ReferenceSettingsEditor } from "./reference-settings";
+import { useReferenceSettingsLabels } from "./reference-settings-labels";
 import { ReferenceSpecEditor } from "./reference-spec-editor";
 
 /** The settings key of the node-level Reference Spec — the Fields an
@@ -42,6 +43,7 @@ export function ManipulationTreeSettingsEditor({
 }: SettingsProps<ManipulationTreeSettings>) {
 	const replacementSource = useBlueprintSource("reference_target");
 	const fieldId = field?.config.api_accessor ?? "manipulation_tree";
+	const labels = useReferenceSettingsLabels();
 
 	return (
 		<Stack gap="4">
@@ -62,24 +64,24 @@ export function ManipulationTreeSettingsEditor({
 			<BlueprintPicker
 				fieldId={fieldId}
 				settingsKey={REPLACEMENT_BLUEPRINTS_SETTINGS_KEY}
-				label="Replacement blueprints"
-				helperText="The blueprints whose contents may replace a node. Leave empty to allow any."
+				label={labels.manipulationTreeReplacementBlueprints}
+				helperText={labels.manipulationTreeReplacementBlueprintsHelp}
 				multiple
 				value={settings?.replacement_blueprints ?? []}
 				onChange={(ids) =>
 					onChange({ ...settings, replacement_blueprints: ids })
 				}
-				placeholder="Any blueprint"
+				placeholder={labels.manipulationTreeReplacementBlueprintsPlaceholder}
 				testId="manipulation-tree-replacement-blueprints"
 				source={replacementSource}
 			/>
 			<ReferenceSpecEditor
 				settingsKey={ANNOTATION_SPEC_SETTINGS_KEY}
-				// CONTEXT.md's name for it: "Annotation" alone is a rich-text
-				// comment anchor or suggestion there, so it is not used here.
-				label="Node-level Reference Spec"
-				emptyMessage="No fields. A node cannot be annotated."
-				addLabel="Add node-level field"
+				// The default names it as CONTEXT.md does; see
+				// reference-settings-labels.tsx.
+				label={labels.manipulationTreeAnnotationSpec}
+				emptyMessage={labels.manipulationTreeAnnotationSpecEmpty}
+				addLabel={labels.manipulationTreeAnnotationSpecAdd}
 				testId="annotation-spec"
 				referenceSpec={settings?.annotation_spec ?? []}
 				onChange={(annotation_spec) =>

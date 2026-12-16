@@ -24,6 +24,10 @@ import {
 	declinesBlueprintPurpose,
 	hasAdapterCapability,
 } from "../../schema/adapter-capabilities";
+import {
+	fillLabel,
+	useReferenceSettingsLabels,
+} from "./reference-settings-labels";
 import { SettingLockReason, useSettingLock } from "./setting-lock";
 
 /** One choice as a picker source names it: what a setting stores, and what
@@ -125,17 +129,17 @@ export interface BlueprintPickerProps {
 	/** Where the choices come from — `useBlueprintSource(purpose)`, or the
 	 * Text Type's. `undefined`: the application has no source. */
 	source: PickerSource | undefined;
-	/** What the Author reads when the search found nothing. */
+	/** What the Author reads when the search found nothing. The editor's
+	 * `blueprintPickerEmpty` label when absent. */
 	emptyMessage?: string;
 	/** What a failed search says, in the menu and below the picker. Also the
-	 * context of the console report when no `onError` is configured. */
+	 * context of the console report when no `onError` is configured. The
+	 * editor's `blueprintPickerFailed` label when absent. */
 	failureMessage?: string;
-	/** What the setting says in place of an input when there is no source. */
+	/** What the setting says in place of an input when there is no source.
+	 * The editor's `blueprintPickerUnavailable` label when absent. */
 	unavailableMessage?: string;
 }
-
-/** Appended to the name of a stored choice its source marks archived. */
-const ARCHIVED_SUFFIX = " (archived)";
 
 /**
  * Picks the Blueprint(s) — or Text Type Release — a setting names, searching
@@ -164,10 +168,18 @@ export function BlueprintPicker({
 	placeholder,
 	testId,
 	source,
-	emptyMessage = "No blueprint matches",
-	failureMessage = "Blueprint search failed",
-	unavailableMessage = "This application has no source for blueprints.",
+	emptyMessage: emptyMessageProp,
+	failureMessage: failureMessageProp,
+	unavailableMessage: unavailableMessageProp,
 }: BlueprintPickerProps) {
+	// A caller's own message wins — the Text Type picker says "Text Type", not
+	// "blueprint" — and the host's labels fill in the rest.
+	const labels = useReferenceSettingsLabels();
+	const emptyMessage = emptyMessageProp ?? labels.blueprintPickerEmpty;
+	const failureMessage = failureMessageProp ?? labels.blueprintPickerFailed;
+	const unavailableMessage =
+		unavailableMessageProp ?? labels.blueprintPickerUnavailable;
+	const archivedLabel = labels.blueprintPickerArchived;
 	const lock = useSettingLock(settingsKey);
 	const report = useAdapterErrorReporter(fieldId, failureMessage);
 	const inputId = useId();
@@ -216,7 +228,9 @@ export function BlueprintPicker({
 			try {
 				return (await source.resolve({ ids, signal })).map((item) => ({
 					id: item.id,
-					label: item.archived ? `${item.name}${ARCHIVED_SUFFIX}` : item.name,
+					label: item.archived
+						? fillLabel(archivedLabel, { name: item.name })
+						: item.name,
 				}));
 			} catch (error) {
 				// A StrictMode double-invoke aborts the first pass; without this
@@ -226,7 +240,7 @@ export function BlueprintPicker({
 				throw error;
 			}
 		},
-		[source, report],
+		[source, report, archivedLabel],
 	);
 
 	function retry() {
@@ -306,7 +320,7 @@ export function BlueprintPicker({
 						disabled={lock.locked}
 						data-testid={`${testId}-retry`}
 					>
-						Retry
+						{labels.blueprintPickerRetry}
 					</Button>
 				</HStack>
 			)}

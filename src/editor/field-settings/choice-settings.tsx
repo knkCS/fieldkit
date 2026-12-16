@@ -44,6 +44,7 @@ import {
 import type { SettingsProps } from "../../schema/plugin";
 import type { Field } from "../../schema/types";
 import { validateSettings } from "../../schema/validate-settings";
+import { fillLabel } from "./reference-settings-labels";
 import { useReleasedField } from "./released-field";
 import { SettingLockReason, useSettingLock } from "./setting-lock";
 
@@ -178,12 +179,6 @@ function releasedOptionKeys(field: Field | undefined): Set<string> {
 	if (!Array.isArray(options)) return new Set();
 	return new Set(
 		options.map((entry) => toRow(entry).key).filter((key) => key !== ""),
-	);
-}
-
-function fill(template: string, values: Record<string, string | number>) {
-	return template.replace(/\{(\w+)\}/g, (match, name: string) =>
-		name in values ? String(values[name]) : match,
 	);
 }
 
@@ -366,7 +361,7 @@ export function ChoiceSettingsEditor({
 									key={ids[index]}
 									id={ids[index]}
 									disabled={optionsLock.locked}
-									gripLabel={fill(labels.choiceOptionReorder, { n })}
+									gripLabel={fillLabel(labels.choiceOptionReorder, { n })}
 									data-testid={`choice-option-${index}`}
 								>
 									<Flex gap="1" align="center">
@@ -375,7 +370,7 @@ export function ChoiceSettingsEditor({
 											flex="3"
 											value={row.label}
 											placeholder={labels.choiceOptionLabel}
-											aria-label={fill(labels.choiceOptionLabelOf, { n })}
+											aria-label={fillLabel(labels.choiceOptionLabelOf, { n })}
 											aria-invalid={rowError?.label ? true : undefined}
 											borderColor={rowError?.label ? "danger.600" : undefined}
 											disabled={optionsLock.locked}
@@ -388,7 +383,7 @@ export function ChoiceSettingsEditor({
 											fontFamily="mono"
 											value={row.key}
 											placeholder={labels.choiceOptionKey}
-											aria-label={fill(labels.choiceOptionKeyOf, { n })}
+											aria-label={fillLabel(labels.choiceOptionKeyOf, { n })}
 											aria-invalid={rowError?.key ? true : undefined}
 											borderColor={rowError?.key ? "danger.600" : undefined}
 											disabled={optionsLock.locked}
@@ -400,7 +395,7 @@ export function ChoiceSettingsEditor({
 											data-testid={`choice-option-${index}-key`}
 										/>
 										<IconButton
-											aria-label={fill(labels.choiceOptionRemove, { n })}
+											aria-label={fillLabel(labels.choiceOptionRemove, { n })}
 											size="xs"
 											variant="ghost"
 											disabled={optionsLock.locked}
@@ -428,7 +423,7 @@ export function ChoiceSettingsEditor({
 											data-testid={`choice-option-${index}-key-error`}
 										>
 											{rowError.key === "duplicate"
-												? fill(labels.choiceOptionErrorDuplicateKey, {
+												? fillLabel(labels.choiceOptionErrorDuplicateKey, {
 														key: row.key,
 													})
 												: labels.choiceOptionErrorKey}

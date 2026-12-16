@@ -24,6 +24,7 @@ import type {
 } from "../schema/plugin";
 import { allowedInPosition, offeredToConsumer } from "../schema/positions";
 import type { Field } from "../schema/types";
+import type { EditorLabels } from "./spec-editor";
 
 export interface TypePickerLabels {
 	searchPlaceholder?: string;
@@ -32,6 +33,31 @@ export interface TypePickerLabels {
 	/** Tooltip/title on disabled at-max cards; "{max}" interpolated. */
 	maxReached?: string;
 	categories?: Partial<Record<FieldTypeCategory, string>>;
+}
+
+/** The EditorLabels keys the type picker reads. */
+export type TypePickerEditorLabels = Pick<
+	EditorLabels,
+	| "typeSearchPlaceholder"
+	| "typeSearchLabel"
+	| "typeNoMatches"
+	| "typeMaxReached"
+	| "typeCategories"
+>;
+
+/** The host's EditorLabels as the type picker's own, so every picker the
+ * editor opens — on the canvas, or in a settings editor's list of Fields —
+ * reads the same keys. */
+export function typePickerLabelsFrom(
+	labels: TypePickerEditorLabels,
+): TypePickerLabels {
+	return {
+		searchPlaceholder: labels.typeSearchPlaceholder,
+		searchLabel: labels.typeSearchLabel,
+		noMatches: labels.typeNoMatches,
+		maxReached: labels.typeMaxReached,
+		categories: labels.typeCategories,
+	};
 }
 
 export const DEFAULT_TYPE_PICKER_LABELS: Required<TypePickerLabels> = {

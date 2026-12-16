@@ -20,7 +20,7 @@ import {
 	fakeBlueprintAdapter,
 } from "../../../test/fake-picker-adapters";
 import { createFakeReferenceAdapter } from "../../../test/fake-reference-adapter";
-import { FieldConfigPanel } from "../../field-config-panel";
+import { FieldConfigPanel, type PanelLabels } from "../../field-config-panel";
 import { DEFAULT_EDITOR_LABELS } from "../../spec-editor";
 
 /** Every type a Title Blueprint's editor registers: the built-ins and the
@@ -77,7 +77,11 @@ function panelField(): Field<ManipulationTreeSettings> {
 	) as Field<ManipulationTreeSettings>;
 }
 
-function renderPanel(initial: Field<ManipulationTreeSettings> = treeField()) {
+function renderPanel(
+	initial: Field<ManipulationTreeSettings> = treeField(),
+	labels: PanelLabels = DEFAULT_EDITOR_LABELS,
+	fieldKitAdapters: FieldKitAdapters = adapters(),
+) {
 	function Harness() {
 		const [field, setField] = useState<Field>(initial as Field);
 		return (
@@ -92,7 +96,7 @@ function renderPanel(initial: Field<ManipulationTreeSettings> = treeField()) {
 					onClose={() => {}}
 					committedAccessors={new Set<string>()}
 					baselineAccessor={initial.config.api_accessor}
-					labels={DEFAULT_EDITOR_LABELS}
+					labels={labels}
 				/>
 				<pre data-testid="dump">{JSON.stringify(field)}</pre>
 			</div>
@@ -101,7 +105,7 @@ function renderPanel(initial: Field<ManipulationTreeSettings> = treeField()) {
 
 	return render(
 		<ChakraProvider value={defaultSystem}>
-			<FieldKitProvider plugins={PLUGINS} adapters={adapters()}>
+			<FieldKitProvider plugins={PLUGINS} adapters={fieldKitAdapters}>
 				<Harness />
 			</FieldKitProvider>
 		</ChakraProvider>,
@@ -327,5 +331,164 @@ describe("ManipulationTreeSettingsEditor in the config panel", () => {
 		);
 		expect(result.fieldErrors).toEqual([]);
 		expect(result.valid).toBe(true);
+	});
+});
+
+/** German labels for every key the reference-shaped settings editors read, as
+ * blueprinthub would supply them through SpecEditor's `labels`. */
+const GERMAN: PanelLabels = {
+	...DEFAULT_EDITOR_LABELS,
+	panelTabType: "Typeinstellungen",
+	referenceBlueprints: "Blaupausen",
+	referenceBlueprintsHelp: "Die Blaupausen, auf die das Feld zeigen darf.",
+	referenceBlueprintsPlaceholder: "Jede Blaupause",
+	referenceLinkedSpec: "Referenz-Spec für {blueprint}",
+	referenceLinkedSpecHelp:
+		"Ein Release, dessen Felder die Referenz-Spec ersetzen.",
+	referenceLinkedSpecPlaceholder: "Die Referenz-Spec unten",
+	referenceMaxItems: "Höchstzahl Referenzen",
+	referenceMaxItemsHelp: "Zählt jede Referenz.",
+	referenceMaxDepth: "Höchste Tiefe",
+	referenceMaxDepthHelp: "Wie viele Ebenen der Baum haben darf.",
+	referenceNoLimit: "Keine Grenze",
+	referencePinMode: "Referenzen festlegen auf",
+	referencePinModeNone: "Das geltende Release",
+	referencePinModeRelease: "Ein gewähltes Release",
+	referencePinModeWarning: "Gespeicherte Pins verlieren ihre Bedeutung.",
+	referenceSpec: "Referenz-Spec",
+	referenceSpecEmpty: "Keine Felder an der Referenz.",
+	referenceSpecAdd: "Feld hinzufügen",
+	referenceSpecEdit: "Bearbeiten",
+	referenceSpecRemove: "{name} entfernen",
+	manipulationTreeReplacementBlueprints: "Ersatz-Blaupausen",
+	manipulationTreeReplacementBlueprintsHelp:
+		"Wessen Inhalte einen Knoten ersetzen.",
+	manipulationTreeReplacementBlueprintsPlaceholder: "Jede Ersatz-Blaupause",
+	manipulationTreeAnnotationSpec: "Knoten-Spec",
+	manipulationTreeAnnotationSpecEmpty: "Keine Felder am Knoten.",
+	manipulationTreeAnnotationSpecAdd: "Knotenfeld hinzufügen",
+	blueprintPickerEmpty: "Keine Blaupause passt",
+	blueprintPickerFailed: "Suche fehlgeschlagen",
+	blueprintPickerUnavailable: "Keine Quelle für Blaupausen.",
+	blueprintPickerRetry: "Erneut",
+	blueprintPickerArchived: "{name} (archiviert)",
+	typeSearchPlaceholder: "Feldtypen suchen…",
+	typeSearchLabel: "Feldtypen suchen",
+	typeCategories: { ...DEFAULT_EDITOR_LABELS.typeCategories, text: "Texte" },
+};
+
+describe("ManipulationTreeSettingsEditor with the host's labels", () => {
+	it("renders every string from SpecEditor's labels", async () => {
+		const user = userEvent.setup();
+		renderPanel(
+			treeField({
+				blueprints: [{ blueprint: "law" }],
+				pin_mode: "none",
+				spec: [NOTE_FIELD],
+			}),
+			GERMAN,
+		);
+		await user.click(screen.getByRole("tab", { name: "Typeinstellungen" }));
+
+		// The Reference settings…
+		expect(await screen.findByLabelText(/^Blaupausen$/)).toBeInTheDocument();
+		expect(
+			screen.getByText("Die Blaupausen, auf die das Feld zeigen darf."),
+		).toBeInTheDocument();
+		expect(screen.getByLabelText("Referenz-Spec für law")).toBeInTheDocument();
+		expect(
+			screen.getByText(
+				"Ein Release, dessen Felder die Referenz-Spec ersetzen.",
+			),
+		).toBeInTheDocument();
+		expect(screen.getByText("Die Referenz-Spec unten")).toBeInTheDocument();
+		expect(screen.getByLabelText(/Höchstzahl Referenzen/)).toHaveAttribute(
+			"placeholder",
+			"Keine Grenze",
+		);
+		expect(screen.getByText("Zählt jede Referenz.")).toBeInTheDocument();
+		expect(screen.getByLabelText(/Höchste Tiefe/)).toBeInTheDocument();
+		expect(
+			screen.getByText("Wie viele Ebenen der Baum haben darf."),
+		).toBeInTheDocument();
+		expect(
+			screen.getByLabelText("Referenzen festlegen auf"),
+		).toBeInTheDocument();
+		expect(screen.getByText("Das geltende Release")).toBeInTheDocument();
+		expect(
+			screen.getByText("Gespeicherte Pins verlieren ihre Bedeutung."),
+		).toBeInTheDocument();
+		const spec = screen.getByTestId("reference-spec-editor");
+		expect(spec).toHaveTextContent("Referenz-Spec");
+		expect(
+			within(spec).getByRole("button", { name: "Feld hinzufügen" }),
+		).toBeInTheDocument();
+		expect(
+			within(spec).getByRole("button", { name: "Bearbeiten" }),
+		).toBeInTheDocument();
+		expect(
+			within(spec).getByRole("button", {
+				name: "Redaktioneller Titel entfernen",
+			}),
+		).toBeInTheDocument();
+
+		// …and the Manipulation Tree's own two.
+		expect(screen.getByLabelText(/Ersatz-Blaupausen/)).toBeInTheDocument();
+		expect(
+			screen.getByText("Wessen Inhalte einen Knoten ersetzen."),
+		).toBeInTheDocument();
+		expect(screen.getByText("Jede Ersatz-Blaupause")).toBeInTheDocument();
+		const annotation = screen.getByTestId("annotation-spec-editor");
+		expect(annotation).toHaveTextContent("Knoten-Spec");
+		expect(annotation).toHaveTextContent("Keine Felder am Knoten.");
+		expect(
+			within(annotation).getByRole("button", { name: "Knotenfeld hinzufügen" }),
+		).toBeInTheDocument();
+
+		// The pin mode's other choice, in its open menu.
+		await user.click(screen.getByLabelText("Referenzen festlegen auf"));
+		expect(
+			await screen.findByText("Ein gewähltes Release"),
+		).toBeInTheDocument();
+	});
+
+	it("labels the Blueprint picker's empty, failed and archived states", async () => {
+		const user = userEvent.setup();
+		const failing: { current: Error | null } = { current: null };
+		const source = createFakePickerSource({
+			choices: [{ id: "old", name: "Old law", archived: true }],
+			failing,
+		});
+		renderPanel(treeField({ replacement_blueprints: ["old"] }), GERMAN, {
+			blueprint: fakeBlueprintAdapter(source),
+		});
+		await user.click(screen.getByRole("tab", { name: "Typeinstellungen" }));
+
+		expect(await screen.findByText("Old law (archiviert)")).toBeInTheDocument();
+
+		await user.type(screen.getByLabelText(/^Blaupausen$/), "nothing");
+		expect(
+			await screen.findByText("Keine Blaupause passt"),
+		).toBeInTheDocument();
+
+		failing.current = new Error("down");
+		await user.type(screen.getByLabelText(/^Blaupausen$/), "x");
+		const failed = await screen.findByTestId("reference-blueprints-failed");
+		expect(failed).toHaveTextContent("Suche fehlgeschlagen");
+		expect(
+			within(failed).getByRole("button", { name: "Erneut" }),
+		).toBeInTheDocument();
+	});
+
+	it("labels a Blueprint setting the application has no source for", async () => {
+		const user = userEvent.setup();
+		renderPanel(treeField(), GERMAN, {});
+		await user.click(screen.getByRole("tab", { name: "Typeinstellungen" }));
+
+		expect(
+			await screen.findByTestId(
+				"manipulation-tree-replacement-blueprints-unavailable",
+			),
+		).toHaveTextContent("Keine Quelle für Blaupausen.");
 	});
 });
