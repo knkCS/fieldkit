@@ -767,9 +767,12 @@ export interface ReferenceTreeProps {
 	labelActions?: ReactNode;
 	/**
 	 * What the tree is called — the Field's label. Names a windowed tree's
-	 * scroll box for a screen reader; "References" when absent.
+	 * scroll box for a screen reader; `fallbackLabel` when absent.
 	 */
 	label?: string;
+	/** The scroll box's name when `label` is empty; "References" when
+	 * absent. See {@link ReferenceWindowViewport}. */
+	fallbackLabel?: string;
 	/**
 	 * Draws a row's content — what sits after its grip and fold control — in
 	 * place of its name. Absent, the row draws its name, as it always has.
@@ -848,6 +851,7 @@ export function ReferenceTree({
 	reveal,
 	labelActions,
 	label,
+	fallbackLabel,
 	renderRowContent,
 	renderRowActions,
 }: ReferenceTreeProps) {
@@ -1374,7 +1378,11 @@ export function ReferenceTree({
 				items={shownKeys}
 				strategy={stillListStrategy}
 			>
-				<ReferenceWindowViewport rowWindow={rowWindow} label={label}>
+				<ReferenceWindowViewport
+					rowWindow={rowWindow}
+					label={label}
+					fallbackLabel={fallbackLabel}
+				>
 					{rowWindow.items.map((item) => {
 						if (item.kind === "spacer") {
 							return (

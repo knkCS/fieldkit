@@ -103,21 +103,25 @@ export function ManipulationReexpandDialog({
 				) : (
 					<Stack gap="4" data-testid="manipulation-reexpand-diff">
 						<DiffSection
+							countLabel={labels.reexpandSection}
 							kind="added"
 							heading={labels.reexpandAdded}
 							items={diff.added.map(nameOf)}
 						/>
 						<DiffSection
+							countLabel={labels.reexpandSection}
 							kind="removed"
 							heading={labels.reexpandRemoved}
 							items={diff.removed.map(nameOf)}
 						/>
 						<DiffSection
+							countLabel={labels.reexpandSection}
 							kind="moved"
 							heading={labels.reexpandMoved}
 							items={diff.moved.map(nameOf)}
 						/>
 						<DiffSection
+							countLabel={labels.reexpandSection}
 							kind="repinned"
 							heading={labels.reexpandRepinned}
 							items={diff.repinned.map((each) =>
@@ -129,6 +133,7 @@ export function ManipulationReexpandDialog({
 							)}
 						/>
 						<DiffSection
+							countLabel={labels.reexpandSection}
 							kind="lost"
 							heading={labels.reexpandLost}
 							items={diff.lost.map((each) =>
@@ -147,6 +152,7 @@ export function ManipulationReexpandDialog({
 				{diff && (
 					// Changes nothing, so shown whether or not anything else does.
 					<DiffSection
+						countLabel={labels.reexpandSection}
 						kind="unlisted"
 						heading={labels.reexpandUnlisted}
 						items={diff.unlisted.map(nameOf)}
@@ -163,16 +169,22 @@ function DiffSection({
 	kind,
 	heading,
 	items,
+	countLabel,
 }: {
 	kind: string;
 	heading: string;
 	items: string[];
+	/** The heading with its count: `{heading}`, `{count}`. */
+	countLabel: string;
 }) {
 	if (items.length === 0) return null;
 	return (
 		<Stack gap="1" data-testid={`reexpand-${kind}`}>
 			<Text fontSize="sm" fontWeight="semibold">
-				{heading} ({items.length})
+				{fillLabel(countLabel, {
+					heading,
+					count: String(items.length),
+				})}
 			</Text>
 			<Stack as="ul" gap="0.5" ps="4" listStyleType="disc">
 				{items.map((item, index) => (

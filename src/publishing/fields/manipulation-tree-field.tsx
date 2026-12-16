@@ -878,6 +878,7 @@ export function ManipulationTreeField({
 								atItemCap={atCap}
 								reveal={reveal}
 								label={config.name}
+								fallbackLabel={labels.tree}
 								labelActions={
 									<ReferenceFind
 										// What the tree shows — filtered, or as printed — so
@@ -1014,6 +1015,8 @@ export function ManipulationTreeField({
 								accessor={accessor}
 								path={filling.path}
 								name={filling.title}
+								doneLabel={labels.valuesDone}
+								emptyLabel={labels.valuesEmpty}
 							/>
 						)}
 

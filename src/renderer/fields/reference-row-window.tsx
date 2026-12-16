@@ -262,6 +262,7 @@ export function ReferenceWindowViewport({
 	rowWindow,
 	as,
 	label,
+	fallbackLabel = "References",
 	children,
 }: {
 	rowWindow: ReferenceRowWindow;
@@ -269,9 +270,15 @@ export function ReferenceWindowViewport({
 	/**
 	 * The scroll box's accessible name — the Field's label where the caller has
 	 * one, so a screen reader tells two trees on one form apart, and a
-	 * Consumer's own wording reaches it. "References" where none is given.
+	 * Consumer's own wording reaches it. `fallbackLabel` where none is given.
 	 */
 	label?: string;
+	/**
+	 * The scroll box's name when `label` is empty — a Field may have no name.
+	 * "References" when absent; a control built on the tree passes its own
+	 * labels' word, so a Consumer's translation reaches it too.
+	 */
+	fallbackLabel?: string;
 	children: ReactNode;
 }) {
 	if (!rowWindow.windowed) return <>{children}</>;
@@ -289,7 +296,7 @@ export function ReferenceWindowViewport({
 			// would otherwise be one a keyboard cannot move.
 			tabIndex={0}
 			role="region"
-			aria-label={label || "References"}
+			aria-label={label || fallbackLabel}
 			// Room for a lifted row's shadow and a marked row's outline, which
 			// the box would otherwise clip at its edges.
 			px="1"

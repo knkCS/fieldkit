@@ -19,6 +19,11 @@ export interface ReferenceValuesDrawerProps {
 	 * an Author filling in a page number needs to know whose page it is. */
 	name: string;
 	readOnly?: boolean;
+	/** The closing button's label. "Done" when absent. */
+	doneLabel?: string;
+	/** What the drawer says when the Reference Spec asks for nothing. "This
+	 * reference carries no values." when absent. */
+	emptyLabel?: string;
 }
 
 /**
@@ -48,6 +53,11 @@ export function ReferenceValuesDrawer({
 	path,
 	name,
 	readOnly,
+	// Today's English as defaults: the Reference Field passes none, and a
+	// control built on this drawer (the Manipulation Tree's values drawer)
+	// passes its own labels, so a Consumer can translate it there.
+	doneLabel = "Done",
+	emptyLabel = "This reference carries no values.",
 }: ReferenceValuesDrawerProps) {
 	// Only what an Author is actually being asked for — the same skip the shared
 	// builder makes, so the drawer and the row's count cannot disagree.
@@ -55,11 +65,16 @@ export function ReferenceValuesDrawer({
 	const prefix = `${accessor}.${referenceRowPath(path)}.values`;
 
 	return (
-		<DrawerRoot open={open} onClose={onClose} title={name} closeLabel="Done">
+		<DrawerRoot
+			open={open}
+			onClose={onClose}
+			title={name}
+			closeLabel={doneLabel}
+		>
 			<Stack gap="4" data-testid="reference-values-drawer">
 				{asked.length === 0 ? (
 					<Text fontSize="sm" color="fg.muted">
-						This reference carries no values.
+						{emptyLabel}
 					</Text>
 				) : (
 					<NestedItemFields
