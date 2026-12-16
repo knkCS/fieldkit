@@ -599,6 +599,145 @@ function twoLaws(): ManipulationNode[] {
 // A keyboard drag is a dozen act() flushes of a whole SpecForm; on a loaded
 // machine one test of several drags passes the default 5s while doing nothing
 // wrong, so this block allows more, as the gate's `test:gate` does.
+describe("ManipulationTreeField caps on an expansion", {
+	timeout: 20_000,
+}, () => {
+	/** A toc answering a law with two paragraphs, the second holding one
+	 * more: four nodes, three levels. */
+	const deepToc: ReferenceAdapter = {
+		...createFakeReferenceAdapter(),
+		toc: async (contentId: string): Promise<TocNode> => ({
+			id: contentId,
+			pin: `${contentId}-r1`,
+			children: [
+				{ id: "author-2", pin: "author-2-r1" },
+				{
+					id: "article-3",
+					pin: "article-3-r1",
+					children: [{ id: "author-1", pin: "author-1-r1" }],
+				},
+			],
+		}),
+	};
+
+	/** The warning, found by its title: the picker drawer is a dialog too,
+	 * and may still be closing when the warning opens. */
+	async function capWarning(): Promise<HTMLElement> {
+		const title = await screen.findByText(/past the Field's caps/);
+		const dialog = title.closest("[role=dialog]");
+		if (!(dialog instanceof HTMLElement)) throw new Error("No warning dialog");
+		return dialog;
+	}
+
+	function noCapWarning() {
+		expect(screen.queryByText(/past the Field's caps/)).toBeNull();
+	}
+
+	async function addCats(user: ReturnType<typeof userEvent.setup>) {
+		await user.click(
+			await screen.findByRole("button", { name: "Add content" }),
+		);
+		await pick(user, "Cats of the world");
+	}
+
+	async function insertDogsOneLevelIn(
+		user: ReturnType<typeof userEvent.setup>,
+	) {
+		await screen.findByText("Cats of the world");
+		// Between the law's two paragraphs, one level in.
+		const strip = screen.queryAllByTestId("reference-insert-strip")[2];
+		fireEvent.mouseMove(strip, { clientX: 24 });
+		fireEvent.click(strip);
+		await pick(user, "Dogs of the world");
+	}
+
+	it("warns before an add whose table of contents passes max_items, and changes nothing on cancel", async () => {
+		const user = userEvent.setup();
+		renderTree([node("author-1", { pin: "author-1-r2" })], {
+			adapter: deepToc,
+			field: treeField({ max_items: 4 }),
+		});
+		await addCats(user);
+		const dialog = await capWarning();
+		expect(dialog.textContent).toMatch(
+			/brings 4 nodes: the tree would hold 5, more than the 4 it allows/,
+		);
+		await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+		await waitFor(noCapWarning);
+		expect(stored().map((each) => each.id)).toEqual(["author-1"]);
+	});
+
+	it("adds the expanded Content past max_items once the Author confirms", async () => {
+		const user = userEvent.setup();
+		renderTree([node("author-1", { pin: "author-1-r2" })], {
+			adapter: deepToc,
+			field: treeField({ max_items: 4 }),
+		});
+		await addCats(user);
+		const dialog = await capWarning();
+		await user.click(
+			within(dialog).getByRole("button", { name: "Add anyway" }),
+		);
+		await waitFor(() => expect(stored()).toHaveLength(2));
+		const [, added] = stored();
+		expect(added).toMatchObject({ id: "article-1", pin: "article-1-r1" });
+		expect(added.children).toHaveLength(2);
+	});
+
+	it("warns before an insert whose branch at that depth passes max_depth", async () => {
+		const user = userEvent.setup();
+		renderTree(law(), {
+			adapter: deepToc,
+			field: treeField({ max_depth: 3 }),
+		});
+		await insertDogsOneLevelIn(user);
+		const dialog = await capWarning();
+		expect(dialog.textContent).toMatch(
+			/reaches 4 levels deep, more than the 3 it allows/,
+		);
+		await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+		await waitFor(noCapWarning);
+		expect(stored()).toEqual(law());
+
+		await insertDogsOneLevelIn(user);
+		await user.click(
+			within(await capWarning()).getByRole("button", { name: "Add anyway" }),
+		);
+		await waitFor(() => expect(stored()[0].children).toHaveLength(3));
+		const [, inserted] = stored()[0].children ?? [];
+		expect(inserted).toMatchObject({ id: "article-2", origin: "manual" });
+		expect(inserted.children?.[1].children).toHaveLength(1);
+	});
+
+	it("adds without asking when no cap is set", async () => {
+		const user = userEvent.setup();
+		renderTree([], { adapter: deepToc });
+		await addCats(user);
+		await waitFor(() => expect(stored()).toHaveLength(1));
+		expect(stored()[0].children).toHaveLength(2);
+		noCapWarning();
+	});
+
+	it("inserts without asking when no cap is set", async () => {
+		const user = userEvent.setup();
+		renderTree(law(), { adapter: deepToc });
+		await insertDogsOneLevelIn(user);
+		await waitFor(() => expect(stored()[0].children).toHaveLength(3));
+		noCapWarning();
+	});
+
+	it("adds without asking where the expansion fits both caps", async () => {
+		const user = userEvent.setup();
+		renderTree([node("author-1", { pin: "author-1-r2" })], {
+			adapter: deepToc,
+			field: treeField({ max_items: 5, max_depth: 3 }),
+		});
+		await addCats(user);
+		await waitFor(() => expect(stored()).toHaveLength(2));
+		noCapWarning();
+	});
+});
+
 describe("ManipulationTreeField moves", { timeout: 20_000 }, () => {
 	afterEach(() => {
 		vi.restoreAllMocks();

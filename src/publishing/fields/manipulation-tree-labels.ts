@@ -160,6 +160,17 @@ export interface ManipulationTreeLabels {
 	deleteConfirm?: string;
 	/** The confirmation's cancelling button. */
 	cancel?: string;
+	/** The title of the warning before an add or insert whose expansion
+	 * passes `max_items` or `max_depth` (#521); `{name}`. */
+	capConfirmTitle?: string;
+	/** Why it warns, for `max_items`; `{name}`, `{adding}` (the nodes the
+	 * expansion brings), `{total}` (the tree's size after it), `{cap}`. */
+	capItemsMessage?: string;
+	/** Why it warns, for `max_depth`; `{name}`, `{levels}` (how deep the
+	 * branch reaches where it is placed), `{cap}` (the levels allowed). */
+	capDepthMessage?: string;
+	/** The warning's confirming button: adds all the same. */
+	capConfirm?: string;
 	/** The row action re-reading a document root's table of contents. */
 	reexpand?: string;
 	/** The toolbar action re-reading every document root's table of
@@ -300,6 +311,12 @@ export const DEFAULT_MANIPULATION_TREE_LABELS: Required<ManipulationTreeLabels> 
 			"Nodes below {name} are left out, replaced or annotated. Deleting it loses them.",
 		deleteConfirm: "Delete",
 		cancel: "Cancel",
+		capConfirmTitle: "Add {name} past the Field's caps?",
+		capItemsMessage:
+			"With its table of contents, {name} brings {adding} nodes: the tree would hold {total}, more than the {cap} it allows.",
+		capDepthMessage:
+			"Placed here, {name} with its table of contents reaches {levels} levels deep, more than the {cap} it allows.",
+		capConfirm: "Add anyway",
 		reexpand: "Re-read table of contents",
 		reexpandAll: "Re-read all tables of contents",
 		reexpandTitle: "Re-read the table of contents of {name}",

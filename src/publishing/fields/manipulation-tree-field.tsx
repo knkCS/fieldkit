@@ -65,6 +65,7 @@ import {
 	annotatable,
 	annotationOf,
 	coversGuard,
+	expansionCapBreach,
 	hasAuthoredIntentsBelow,
 	isDeletable,
 	isMoved,
@@ -183,6 +184,9 @@ function leaveOutLabel(
  *   the top level. Where the reference Adapter offers `toc`, the Content
  *   arrives with its whole table of contents (every node `include`,
  *   `origin: toc`, Pinned as the host returned); without it, as one node.
+ *   Where that branch would pass `max_items` or `max_depth` at the place
+ *   chosen, a warning asks first, and Cancel leaves the value as it was
+ *   ({@link expansionCapBreach}, #521).
  * - **Marks**: a node's Intent and mode, `moved`, and a Gap for a node
  *   without a Pin ({@link manipulationMarks}).
  * - **Pins**: each node shows its Pin's label from `listPinTargets`, and
@@ -460,23 +464,59 @@ export function ManipulationTreeField({
 								reportToc(error);
 							}
 						}
-						const node = addedNode({
-							id: content.id,
-							pin,
-							fromToc,
-							depth: request?.depth ?? 0,
+						const depth = request?.depth ?? 0;
+						const node = addedNode({ id: content.id, pin, fromToc, depth });
+						const apply = () => {
+							if (request) request.commit(node);
+							else {
+								// Read again after the await, and after a warning: the
+								// value the pick was made against may have moved on
+								// while `toc` answered.
+								const current = getValues(accessor);
+								formField.onChange([
+									...(Array.isArray(current) ? current : []),
+									node,
+								]);
+							}
+						};
+						// The strips and Add are disabled only for the one node
+						// they place; the branch a table of contents brings is
+						// measured here, before the value changes (#521).
+						const breach = expansionCapBreach({
+							node,
+							depth,
+							treeSize: readReferenceTree(getValues(accessor)).length,
+							itemCap,
+							depthCeiling,
 						});
-						if (request) request.commit(node);
-						else {
-							// Read again after the await: the value the pick was made
-							// against may have moved on while `toc` answered.
-							const current = getValues(accessor);
-							formField.onChange([
-								...(Array.isArray(current) ? current : []),
-								node,
-							]);
-						}
 						closePicker();
+						if (!breach) {
+							apply();
+							return;
+						}
+						const name = content.display_name || content.id;
+						setPending({
+							title: fillLabel(labels.capConfirmTitle, { name }),
+							message: [
+								breach.items &&
+									fillLabel(labels.capItemsMessage, {
+										name,
+										adding: String(breach.items.adding),
+										total: String(breach.items.total),
+										cap: String(breach.items.cap),
+									}),
+								breach.depth &&
+									fillLabel(labels.capDepthMessage, {
+										name,
+										levels: String(breach.depth.levels),
+										cap: String(breach.depth.cap),
+									}),
+							]
+								.filter(Boolean)
+								.join(" "),
+							confirmLabel: labels.capConfirm,
+							apply,
+						});
 					} finally {
 						expanding.current = false;
 					}

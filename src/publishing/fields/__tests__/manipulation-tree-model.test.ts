@@ -14,6 +14,7 @@ import {
 	countedBy,
 	coveredNodeIds,
 	coversGuard,
+	expansionCapBreach,
 	extendRun,
 	filteredManipulationRows,
 	hasAuthoredIntentsBelow,
@@ -154,6 +155,81 @@ const value: ManipulationNode[] = [
 	},
 	{ _id: "f", id: "law2", intent: "include" },
 ];
+
+describe("expansionCapBreach", () => {
+	// A law with two paragraphs, the second holding one more: three levels.
+	const expanded: ManipulationNode = {
+		_id: "a",
+		id: "law",
+		intent: "include",
+		children: [
+			{ _id: "b", id: "p1", intent: "include", origin: "toc" },
+			{
+				_id: "c",
+				id: "p2",
+				intent: "include",
+				origin: "toc",
+				children: [{ _id: "d", id: "p3", intent: "include", origin: "toc" }],
+			},
+		],
+	};
+
+	it("answers null without caps", () => {
+		expect(
+			expansionCapBreach({ node: expanded, depth: 5, treeSize: 1000 }),
+		).toBeNull();
+	});
+
+	it("answers null where the expansion fits both caps exactly", () => {
+		expect(
+			expansionCapBreach({
+				node: expanded,
+				depth: 1,
+				treeSize: 6,
+				itemCap: 10,
+				depthCeiling: 3,
+			}),
+		).toBeNull();
+	});
+
+	it("counts the whole expanded branch against max_items", () => {
+		expect(
+			expansionCapBreach({
+				node: expanded,
+				depth: 0,
+				treeSize: 7,
+				itemCap: 10,
+			}),
+		).toEqual({ items: { adding: 4, total: 11, cap: 10 } });
+	});
+
+	it("measures the branch's deepest node at the depth it lands", () => {
+		// Placed one level in, the branch reaches four levels; max_depth 3.
+		expect(
+			expansionCapBreach({
+				node: expanded,
+				depth: 1,
+				treeSize: 0,
+				depthCeiling: 2,
+			}),
+		).toEqual({ depth: { levels: 4, cap: 3 } });
+	});
+
+	it("reports both caps where both break", () => {
+		expect(
+			expansionCapBreach({
+				node: expanded,
+				depth: 0,
+				treeSize: 9,
+				itemCap: 10,
+				depthCeiling: 1,
+			}),
+		).toEqual({
+			items: { adding: 4, total: 13, cap: 10 },
+			depth: { levels: 3, cap: 2 },
+		});
+	});
+});
 
 describe("delete rules", () => {
 	const rows = readReferenceTree(value);
