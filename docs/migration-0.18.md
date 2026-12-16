@@ -473,6 +473,34 @@ and a `toc` node cannot. An insert never adopts a node already in the
 tree: it would move a `toc` node without `moved`. Since #487 rows are moved
 by drag, by pointer and keyboard, and a `toc` node a drop moves carries
 `moved: true`.
+Since #488 a node below the top level is left out from its row menu in three
+modes — *Leave out* (`exclude`, `itemWithChildren`), *Leave out this node
+only* (`itemOnly`, its children marked moved up) and *Leave out its children*
+(`childrenOnly`, the node itself printed) — and *Bring back* makes it an
+`include` again, `mode` removed. A left-out node stays in the tree, greyed out
+with its mode. Nodes selected by their boxes are left out, with their
+branches, in one action; leaving out a node that holds `values` asks first.
+The *As printed* switch shows the tree as the Title prints it, left-out nodes
+hidden and an `itemOnly` node's children in its place — a view only, nothing
+is edited while it is on. Nothing to migrate: the value is ADR-0033's, as
+#484 grew it.
+Since #490 a document root edits its Reference Spec values — the Spec its
+target's Blueprint chooses — in the Reference Tree's values drawer, into the
+node's `values`. Where the Field has an `annotation_spec`, a node below the
+top level offers *Editorial details*: saved with a value it is an `annotate`
+holding them, cleared it is an `include` again; an annotated node shows its
+annotation beside its name, in read mode too. Without an `annotation_spec`
+the action is not offered. Nothing to migrate: a Blueprint author who wants
+editorial details adds an `annotation_spec` to the Field's settings.
+Since #491, where the Adapter offers `toc`, a document root offers *Re-read
+table of contents* and the toolbar re-reads every root. Nothing changes
+until a dialog lists what would — new, removed, moved and re-pinned nodes and
+every Intent losing its target — and is confirmed; Cancel leaves the value as
+it was. Matched nodes keep their `_id`, Intent, `mode`, `values`, `covers`
+and `moved` and take the new Pin; new nodes arrive `include` with
+`origin: toc`; vanished ones are dropped, also from any `covers`. Nothing to
+migrate: a Consumer whose Adapter has no `toc` sees no action, and one that
+implemented `toc` for #486 gets Re-Expansion with it.
 Since #489 a node, or a contiguous selection of nodes, is replaced through a
 drawer: a Content from the Field's `replacement_blueprints` (Save disabled
 until one is chosen), a mode for one node with children, and — a run — one
