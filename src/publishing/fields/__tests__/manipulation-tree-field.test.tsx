@@ -1018,14 +1018,15 @@ describe("ManipulationTreeField leaving out", { timeout: 20_000 }, () => {
 		const user = userEvent.setup();
 		renderTree(sections({ intent: "exclude", mode: "itemOnly" }));
 		await screen.findByText("Catalogues explained");
-		// The switch by fireEvent, as `select` ticks a box: user-event's blur off
-		// Zag's hidden input constructs a PointerEvent, which jsdom has none of.
-		fireEvent.click(screen.getByRole("checkbox", { name: "As printed" }));
+		expect(screen.getByRole("button", { name: "Add content" })).toBeTruthy();
+		// By `select`, not user-event: once focus leaves the switch for Add,
+		// Zag's blur handler constructs a PointerEvent, which jsdom has none of.
+		select("As printed");
 		await waitFor(() =>
 			expect(screen.queryByRole("button", { name: "Add content" })).toBeNull(),
 		);
 		expect(screen.queryByTestId("reference-picker")).toBeNull();
-		fireEvent.click(screen.getByRole("checkbox", { name: "As printed" }));
+		select("As printed");
 		await user.click(
 			await screen.findByRole("button", { name: "Add content" }),
 		);

@@ -913,8 +913,8 @@ export function ManipulationTreeField({
 							/>
 						</FieldLabelRowProvider>
 
-						{/* Add writes the real value, which the printed view may
-						    not show, so Add is off while it is on, as every edit. */}
+						{/* Off while printed, like every other edit: a Content added
+						    there may not show in the printed view. */}
 						{editable && (
 							<Button
 								size="sm"
