@@ -96,7 +96,7 @@ import {
 import type { SectionMenuLabels } from "./section-menu";
 import { SectionMenu } from "./section-menu";
 import type { EditorLabels } from "./spec-editor";
-import type { TypePickerLabels } from "./type-picker";
+import { type TypePickerLabels, typePickerLabelsFrom } from "./type-picker";
 import { TypePickerPopover } from "./type-picker-popover";
 import type { SpecDraft } from "./use-spec-draft";
 import { useSpringLoadedTab } from "./use-spring-loaded-tab";
@@ -918,13 +918,7 @@ export function EditorCanvas({
 		(tab) => tab.section !== null,
 	);
 
-	const pickerLabels: TypePickerLabels = {
-		searchPlaceholder: labels.typeSearchPlaceholder,
-		searchLabel: labels.typeSearchLabel,
-		noMatches: labels.typeNoMatches,
-		maxReached: labels.typeMaxReached,
-		categories: labels.typeCategories,
-	};
+	const pickerLabels: TypePickerLabels = typePickerLabelsFrom(labels);
 
 	const insertAt =
 		(tabIndex: number, position: number) => (pluginId: string) => {

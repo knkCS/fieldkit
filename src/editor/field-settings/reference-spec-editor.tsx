@@ -10,6 +10,7 @@ import { TypePickerPopover } from "../type-picker-popover";
 import {
 	fillLabel,
 	useReferenceSettingsLabels,
+	useSettingsTypePickerLabels,
 } from "./reference-settings-labels";
 import { SettingLockReason, useSettingLock } from "./setting-lock";
 
@@ -79,6 +80,7 @@ export function ReferenceSpecEditor({
 	const label = labelProp ?? labels.referenceSpec;
 	const emptyMessage = emptyMessageProp ?? labels.referenceSpecEmpty;
 	const addLabel = addLabelProp ?? labels.referenceSpecAdd;
+	const pickerLabels = useSettingsTypePickerLabels();
 	// The Reference Spec is one settings key like any other, so freezing it
 	// freezes the whole list — adding, removing and configuring a Field all
 	// write `settings.spec` (ADR-0011). Drilling in is disabled with the rest:
@@ -122,6 +124,7 @@ export function ReferenceSpecEditor({
 						currentSpec={declared}
 						onPick={addField}
 						triggerLabel={addLabel}
+						pickerLabels={pickerLabels}
 						disabled={lock.locked}
 					/>
 				)}

@@ -12,11 +12,13 @@ import { toPath } from "../schema/validate-settings";
 import type { SpecFieldError } from "../schema/validate-spec";
 import { offeredValidations } from "../schema/validations";
 import { pathWithin } from "./error-paths";
+import type { ReferenceSettingsLabels } from "./field-settings/reference-settings-labels";
 import { ConfigSection } from "./panel-sections/config-section";
 import { SettingsSection } from "./panel-sections/settings-section";
 import { SystemFieldSummary } from "./panel-sections/system-summary";
 import { ValidationSection } from "./panel-sections/validation-section";
 import type { EditorLabels } from "./spec-editor";
+import type { TypePickerEditorLabels } from "./type-picker";
 
 /** Shared props for every panel section (ConfigSection/ValidationSection/SettingsSection). */
 export interface PanelSectionProps {
@@ -82,6 +84,12 @@ export interface PanelSectionProps {
  */
 export type PanelLabels = Pick<
 	Required<EditorLabels>,
+	// The reference-shaped settings editors and the Blueprint picker: every
+	// ReferenceSettingsLabels key, named once in that interface.
+	| keyof ReferenceSettingsLabels
+	// The type picker a settings editor's list of Fields opens (a Reference
+	// Spec, a Manipulation Tree's annotation_spec).
+	| keyof TypePickerEditorLabels
 	| "panelTabGeneral"
 	| "panelTabValidation"
 	| "panelTabType"
@@ -106,39 +114,6 @@ export type PanelLabels = Pick<
 	| "choiceOptionErrorKey"
 	| "choiceOptionErrorDuplicateKey"
 	| "choiceOptionKeyReleased"
-	// The reference-shaped settings editors and the Blueprint picker
-	// (ReferenceSettingsLabels).
-	| "referenceBlueprints"
-	| "referenceBlueprintsHelp"
-	| "referenceBlueprintsPlaceholder"
-	| "referenceLinkedSpec"
-	| "referenceLinkedSpecHelp"
-	| "referenceLinkedSpecPlaceholder"
-	| "referenceMaxItems"
-	| "referenceMaxItemsHelp"
-	| "referenceMaxDepth"
-	| "referenceMaxDepthHelp"
-	| "referenceNoLimit"
-	| "referencePinMode"
-	| "referencePinModeNone"
-	| "referencePinModeRelease"
-	| "referencePinModeWarning"
-	| "referenceSpec"
-	| "referenceSpecEmpty"
-	| "referenceSpecAdd"
-	| "referenceSpecEdit"
-	| "referenceSpecRemove"
-	| "manipulationTreeReplacementBlueprints"
-	| "manipulationTreeReplacementBlueprintsHelp"
-	| "manipulationTreeReplacementBlueprintsPlaceholder"
-	| "manipulationTreeAnnotationSpec"
-	| "manipulationTreeAnnotationSpecEmpty"
-	| "manipulationTreeAnnotationSpecAdd"
-	| "blueprintPickerEmpty"
-	| "blueprintPickerFailed"
-	| "blueprintPickerUnavailable"
-	| "blueprintPickerRetry"
-	| "blueprintPickerArchived"
 	| "panelChildren"
 	| "panelBack"
 	| "panelClose"

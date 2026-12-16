@@ -10,6 +10,7 @@ import {
 import { ReferenceSettingsLabelsProvider } from "../field-settings/reference-settings-labels";
 import { ReleasedFieldProvider } from "../field-settings/released-field";
 import { SettingLockProvider } from "../field-settings/setting-lock";
+import { typePickerLabelsFrom } from "../type-picker";
 
 /**
  * Type-settings section: delegates to the plugin's own settingsComponent,
@@ -77,10 +78,13 @@ export function SettingsSection({
 			    picker), through contexts so SettingsProps stays the contract it
 			    is. */}
 			<ChoiceSettingsLabelsProvider labels={labels}>
-				<ReferenceSettingsLabelsProvider labels={labels}>
+				<ReferenceSettingsLabelsProvider
+					labels={labels}
+					typePicker={typePickerLabelsFrom(labels)}
+				>
 					{/* The Field as the latest Release holds it, for a settings editor
-				    that must keep what Content already stores (a released Option's
-				    Key, ADR-0028) — a context for the same reason. */}
+					    that must keep what Content already stores (a released Option's
+					    Key, ADR-0028) — a context for the same reason. */}
 					<ReleasedFieldProvider field={releasedField}>
 						<SettingsComponent
 							settings={settings}

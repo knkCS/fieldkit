@@ -1,5 +1,6 @@
 // src/editor/field-settings/reference-settings-labels.tsx
 import { createContext, type ReactNode, useContext } from "react";
+import type { TypePickerLabels } from "../type-picker";
 
 /**
  * The strings the reference-shaped settings editors render: the Reference
@@ -102,19 +103,24 @@ export const DEFAULT_REFERENCE_SETTINGS_LABELS: ReferenceSettingsLabels = {
  * settings component compiles against stays as it is. Outside a provider — a
  * story, a Consumer's own panel — the English defaults apply.
  */
-const ReferenceSettingsLabelsContext = createContext<ReferenceSettingsLabels>(
-	DEFAULT_REFERENCE_SETTINGS_LABELS,
-);
+const ReferenceSettingsLabelsContext = createContext<{
+	labels: ReferenceSettingsLabels;
+	typePicker?: TypePickerLabels;
+}>({ labels: DEFAULT_REFERENCE_SETTINGS_LABELS });
 
+/** `typePicker` is the host's labels for the type picker the Reference Spec
+ * lists open (`typePickerLabelsFrom`); absent, the picker's English. */
 export function ReferenceSettingsLabelsProvider({
 	labels,
+	typePicker,
 	children,
 }: {
 	labels: ReferenceSettingsLabels;
+	typePicker?: TypePickerLabels;
 	children: ReactNode;
 }) {
 	return (
-		<ReferenceSettingsLabelsContext.Provider value={labels}>
+		<ReferenceSettingsLabelsContext.Provider value={{ labels, typePicker }}>
 			{children}
 		</ReferenceSettingsLabelsContext.Provider>
 	);
@@ -122,7 +128,12 @@ export function ReferenceSettingsLabelsProvider({
 ReferenceSettingsLabelsProvider.displayName = "ReferenceSettingsLabelsProvider";
 
 export function useReferenceSettingsLabels(): ReferenceSettingsLabels {
-	return useContext(ReferenceSettingsLabelsContext);
+	return useContext(ReferenceSettingsLabelsContext).labels;
+}
+
+/** The type picker's labels for a settings editor's list of Fields. */
+export function useSettingsTypePickerLabels(): TypePickerLabels | undefined {
+	return useContext(ReferenceSettingsLabelsContext).typePicker;
 }
 
 /** Fills `{name}`-style placeholders; an unknown one is left as written, so a

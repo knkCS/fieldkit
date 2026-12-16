@@ -372,6 +372,9 @@ const GERMAN: PanelLabels = {
 	blueprintPickerUnavailable: "Keine Quelle für Blaupausen.",
 	blueprintPickerRetry: "Erneut",
 	blueprintPickerArchived: "{name} (archiviert)",
+	typeSearchPlaceholder: "Feldtypen suchen…",
+	typeSearchLabel: "Feldtypen suchen",
+	typeCategories: { ...DEFAULT_EDITOR_LABELS.typeCategories, text: "Texte" },
 };
 
 describe("ManipulationTreeSettingsEditor with the host's labels", () => {
