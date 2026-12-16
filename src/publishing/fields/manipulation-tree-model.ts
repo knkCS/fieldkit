@@ -517,6 +517,12 @@ export interface CoversGuard {
 	/** Whether leaving the node with `_id` `id` out in a mode, or bringing
 	 * it back, breaks no run that holds now. */
 	keeps(id: unknown, change: ManipulationMode | "bringBack"): boolean;
+	/** Whether leaving every node with an `_id` in `ids` out in `mode`, in one
+	 * change, breaks no run that holds now. Each node passing {@link keeps}
+	 * alone is not enough: hiding two nodes inside a failing run's stretch can
+	 * make the run hold, and it then claims a node a later run covers, which
+	 * no single one of them does (#543). */
+	keepsLeftOut(ids: readonly unknown[], mode: ManipulationMode): boolean;
 }
 
 /**
@@ -538,7 +544,6 @@ export function coversGuard(value: unknown): CoversGuard {
 	// Each answer once per value: the field asks for every row it draws, on
 	// every render, and each try walks the whole tree.
 	const answers = new Map<string, boolean>();
-	const key = (path: readonly (string | number)[]) => path.join("/");
 	return {
 		covered,
 		keeps(id, change) {
@@ -547,20 +552,57 @@ export function coversGuard(value: unknown): CoversGuard {
 			const known = answers.get(asked);
 			if (known !== undefined) return known;
 			paths ??= idPaths(entries);
-			failing ??= new Set(coversFailures(entries).map(key));
+			failing ??= failureKeys(entries);
 			const path = paths.get(id);
-			const before = failing;
 			const answer =
 				!path ||
-				coversFailures(
+				addsNoFailure(
+					failing,
 					change === "bringBack"
 						? withBroughtBackAt(entries, path)
 						: withLeftOutAt(entries, [path], change),
-				).every((failure) => before.has(key(failure)));
+				);
+			answers.set(asked, answer);
+			return answer;
+		},
+		keepsLeftOut(ids, mode) {
+			const inReach = ids.filter(
+				(id): id is string => typeof id === "string" && reach.has(id),
+			);
+			if (inReach.length === 0) return true;
+			if (inReach.length === 1) return this.keeps(inReach[0], mode);
+			const asked = `${mode}\u0000${inReach.join("\u0000")}`;
+			const known = answers.get(asked);
+			if (known !== undefined) return known;
+			paths ??= idPaths(entries);
+			failing ??= failureKeys(entries);
+			const answer = addsNoFailure(
+				failing,
+				withLeftOutAt(
+					entries,
+					inReach.flatMap((id) => {
+						const path = paths?.get(id);
+						return path ? [path] : [];
+					}),
+					mode,
+				),
+			);
 			answers.set(asked, answer);
 			return answer;
 		},
 	};
+}
+
+/** The failing `covers` of a value ({@link coversFailures}), each as one
+ * comparable key. An Intent edit moves no node, so a key names the same run
+ * before and after it. */
+function failureKeys(entries: unknown[]): Set<string> {
+	return new Set(coversFailures(entries).map((path) => path.join("/")));
+}
+
+/** Whether `after` fails no run beyond those `before` fails already. */
+function addsNoFailure(before: ReadonlySet<string>, after: unknown[]): boolean {
+	return coversFailures(after).every((path) => before.has(path.join("/")));
 }
 
 /** Each `_id`'s index path — the first node holding it, as the runs read. */

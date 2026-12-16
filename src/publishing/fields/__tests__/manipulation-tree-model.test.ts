@@ -5,7 +5,10 @@ import { readReferenceTree } from "../../../schema/reference-tree";
 import type { Field } from "../../../schema/types";
 import { validateValue } from "../../../schema/validate-value";
 import { publishingFieldTypes } from "../..";
-import type { ManipulationNode } from "../../field-types/manipulation-tree";
+import {
+	coversFailures,
+	type ManipulationNode,
+} from "../../field-types/manipulation-tree";
 import { DEFAULT_MANIPULATION_TREE_LABELS as labels } from "../manipulation-tree-labels";
 import {
 	addedNode,
@@ -1607,5 +1610,90 @@ describe("leaving out beside a replacement's run (#518)", () => {
 			}
 		}
 		expect(offered).toBeGreaterThan(0);
+	});
+});
+
+describe("leaving out several nodes at once (#543)", () => {
+	// `a1`'s run fails: `x` and `y` show inside its stretch. `b`'s run holds
+	// and covers `c`. Leaving out `x` or `y` alone keeps `a1`'s failing, so
+	// each is offered; leaving out both makes it hold and take `c` from `b`.
+	function value(): ManipulationNode[] {
+		return [
+			{
+				_id: "law",
+				id: "law",
+				intent: "include",
+				children: [
+					{
+						_id: "a1",
+						id: "a1",
+						intent: "replace",
+						with: { id: "na" },
+						covers: ["c"],
+					},
+					{ _id: "x", id: "x", intent: "include" },
+					{ _id: "y", id: "y", intent: "include" },
+					{
+						_id: "b",
+						id: "b",
+						intent: "replace",
+						with: { id: "na" },
+						covers: ["c"],
+					},
+					{ _id: "c", id: "c", intent: "exclude" },
+				],
+			},
+		];
+	}
+
+	it("allows each node alone", () => {
+		const guard = coversGuard(value());
+		expect(guard.keeps("x", "itemWithChildren")).toBe(true);
+		expect(guard.keeps("y", "itemWithChildren")).toBe(true);
+		expect(guard.keepsLeftOut(["x"], "itemWithChildren")).toBe(true);
+		expect(guard.keepsLeftOut(["y"], "itemWithChildren")).toBe(true);
+	});
+
+	it("refuses both together, which makes a run claim a node another covers", () => {
+		const before = value();
+		expect(
+			coversGuard(before).keepsLeftOut(["x", "y"], "itemWithChildren"),
+		).toBe(false);
+		// What it refuses is what the validator would refuse.
+		expect(
+			coversFailures(
+				withLeftOutAt(
+					before,
+					[
+						[0, 1],
+						[0, 2],
+					],
+					"itemWithChildren",
+				),
+			),
+		).toEqual([[0, "children", 3, "covers"]]);
+	});
+
+	it("allows several nodes that leave a failing run failing", () => {
+		const tree = value();
+		tree[0].children?.splice(3, 0, { _id: "z", id: "z", intent: "include" });
+		expect(coversGuard(tree).keepsLeftOut(["x", "y"], "itemWithChildren")).toBe(
+			true,
+		);
+	});
+
+	it("allows several nodes that touch no run", () => {
+		const tree: ManipulationNode[] = [
+			{
+				_id: "law",
+				id: "law",
+				intent: "include",
+				children: [
+					{ _id: "x", id: "x", intent: "include" },
+					{ _id: "y", id: "y", intent: "include" },
+				],
+			},
+		];
+		expect(coversGuard(tree).keepsLeftOut(["x", "y"], "itemOnly")).toBe(true);
 	});
 });
