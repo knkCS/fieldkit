@@ -36,6 +36,14 @@ import { FieldComponent } from "../../field-component";
 import { REFERENCE_NAME_BATCH_SIZE } from "../../hooks/batch-ids";
 import { FieldKitProvider } from "../../provider";
 
+/**
+ * Find, a Reveal and Collapse all settle across anker's debounce and several
+ * re-renders of the Field. waitFor's default 1s held on an idle machine but
+ * timed out under load (test:gate on a busy machine, several lanes running
+ * the suite at once), so these waits get room of their own (#512).
+ */
+const FIND_WAIT = { timeout: 5000 };
+
 const ACCESSOR = "related";
 const LABEL = "Related articles";
 
@@ -1146,7 +1154,7 @@ describe("ReferenceField", () => {
 			expect(screen.getByTestId("reference-find-count")).toHaveTextContent(
 				expected,
 			);
-		});
+		}, FIND_WAIT);
 	}
 
 	/** The row on screen showing `name`, or null when it is folded away. */
@@ -1163,7 +1171,7 @@ describe("ReferenceField", () => {
 		await search(name);
 		await waitFor(() => {
 			expect(rowNamed(name)).toHaveAttribute("data-revealed", "true");
-		});
+		}, FIND_WAIT);
 	}
 
 	/** The Field's label row actions. */
@@ -1226,7 +1234,7 @@ describe("ReferenceField", () => {
 
 				await waitFor(() => {
 					expect(input).toHaveFocus();
-				});
+				}, FIND_WAIT);
 			});
 
 			it("opens on / while the Field has focus", async () => {
@@ -1240,7 +1248,7 @@ describe("ReferenceField", () => {
 				const input = await screen.findByRole("searchbox", { name: FIND });
 				await waitFor(() => {
 					expect(input).toHaveFocus();
-				});
+				}, FIND_WAIT);
 			});
 
 			it("claims no page-wide shortcut: / outside the Field does nothing", async () => {
@@ -1280,7 +1288,7 @@ describe("ReferenceField", () => {
 						"data-revealed",
 						"true",
 					);
-				});
+				}, FIND_WAIT);
 				expect(
 					screen.getByRole("button", { name: "Collapse Content 19" }),
 				).toHaveAttribute("aria-expanded", "true");
@@ -1308,7 +1316,7 @@ describe("ReferenceField", () => {
 						"data-revealed",
 						"true",
 					);
-				});
+				}, FIND_WAIT);
 
 				fireEvent.click(screen.getByRole("button", { name: "Next match" }));
 				await expectCount("3 of 3");
@@ -1360,7 +1368,7 @@ describe("ReferenceField", () => {
 							block: "center",
 							behavior: "smooth",
 						});
-					});
+					}, FIND_WAIT);
 				} finally {
 					if (had) Element.prototype.scrollIntoView = original;
 					else
@@ -1435,10 +1443,10 @@ describe("ReferenceField", () => {
 
 				await waitFor(() => {
 					expect(searchInput()).not.toBeInTheDocument();
-				});
+				}, FIND_WAIT);
 				await waitFor(() => {
 					expect(searchButton()).toHaveFocus();
-				});
+				}, FIND_WAIT);
 				expect(await openSearch()).toHaveValue("");
 			});
 
@@ -1463,7 +1471,7 @@ describe("ReferenceField", () => {
 
 				await waitFor(() => {
 					expect(searchInput()).not.toBeInTheDocument();
-				});
+				}, FIND_WAIT);
 				expect(onClose).not.toHaveBeenCalled();
 			});
 
@@ -1513,13 +1521,13 @@ describe("ReferenceField", () => {
 				await expectCount("1 of 1");
 				await waitFor(() => {
 					expect(input).toHaveFocus();
-				});
+				}, FIND_WAIT);
 
 				fireEvent.keyDown(input, { key: "Escape" });
 
 				await waitFor(() => {
 					expect(searchInput()).not.toBeInTheDocument();
-				});
+				}, FIND_WAIT);
 				// A Reference Field is routinely rendered in a drawer, and losing
 				// an Author's edits to the press that closed a search is the bug
 				// the containment exists for.
@@ -1614,7 +1622,7 @@ describe("ReferenceField", () => {
 						"data-revealed",
 						"true",
 					);
-				});
+				}, FIND_WAIT);
 			});
 
 			describe("when some of the names never came", () => {
@@ -1865,7 +1873,7 @@ describe("ReferenceField", () => {
 
 			await waitFor(() => {
 				expect(rowNamed("Content 20")).not.toBeNull();
-			});
+			}, FIND_WAIT);
 			expect(rowNamed("Content 20")).toHaveAttribute("data-revealed", "true");
 		});
 	});

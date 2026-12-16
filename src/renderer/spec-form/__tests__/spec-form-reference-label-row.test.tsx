@@ -179,6 +179,14 @@ describe.each([
 	});
 });
 
+/**
+ * Find, a Reveal and Collapse all settle across anker's debounce and several
+ * re-renders of the Field. waitFor's default 1s held on an idle machine but
+ * timed out under load (test:gate on a busy machine, several lanes running
+ * the suite at once), so these waits get room of their own (#512).
+ */
+const FIND_WAIT = { timeout: 5000 };
+
 const FIND = "Find a Reference";
 
 /** The row on screen showing `name`, whichever renderer draws it. */
@@ -197,7 +205,7 @@ async function expectCount(expected: string) {
 		expect(screen.getByTestId("reference-find-count")).toHaveTextContent(
 			expected,
 		);
-	});
+	}, FIND_WAIT);
 }
 
 describe.each([
@@ -229,7 +237,7 @@ describe.each([
 		const input = await screen.findByRole("searchbox", { name: FIND });
 		await waitFor(() => {
 			expect(input).toHaveFocus();
-		});
+		}, FIND_WAIT);
 	});
 
 	it("opens on / while the Field has focus", async () => {
@@ -243,7 +251,7 @@ describe.each([
 		const input = await screen.findByRole("searchbox", { name: FIND });
 		await waitFor(() => {
 			expect(input).toHaveFocus();
-		});
+		}, FIND_WAIT);
 	});
 
 	it("reveals a match inside a folded branch, counts and steps through the matches", async () => {
@@ -260,7 +268,7 @@ describe.each([
 				"data-revealed",
 				"true",
 			);
-		});
+		}, FIND_WAIT);
 		await expectCount("1 of 1");
 
 		// "Content 2" answers 2, 20 … 25 — seven, in tree order.
@@ -273,7 +281,7 @@ describe.each([
 				"data-revealed",
 				"true",
 			);
-		});
+		}, FIND_WAIT);
 		fireEvent.click(screen.getByRole("button", { name: "Previous match" }));
 		await expectCount("1 of 7");
 	});
@@ -299,6 +307,6 @@ describe.each([
 		fireEvent.keyDown(input, { key: "Escape" });
 		await waitFor(() => {
 			expect(screen.queryByRole("searchbox", { name: FIND })).toBeNull();
-		});
+		}, FIND_WAIT);
 	});
 });
