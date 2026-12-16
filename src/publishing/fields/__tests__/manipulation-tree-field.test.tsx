@@ -134,6 +134,19 @@ async function openRowMenu(
 	const trigger = within(rowOf(name)).getByRole("button", {
 		name: `Actions for ${name}`,
 	});
+	return openMenu(user, trigger);
+}
+
+/**
+ * Opens the menu a trigger controls and answers that menu's content, for the
+ * same reason as openRowMenu: a screen-wide menuitem query can reach a closed
+ * menu's twin.
+ */
+async function openMenu(
+	user: ReturnType<typeof userEvent.setup>,
+	trigger: HTMLElement,
+): Promise<HTMLElement> {
+	const label = trigger.getAttribute("aria-label") ?? trigger.textContent;
 	// A click while the menu before is still closing can be swallowed:
 	// open only from closed, and answer only once open.
 	await waitFor(() =>
@@ -144,7 +157,7 @@ async function openRowMenu(
 		expect(trigger.getAttribute("aria-expanded")).toBe("true");
 		const id = trigger.getAttribute("aria-controls");
 		const found = id ? document.getElementById(id) : null;
-		if (!found) throw new Error(`No menu for ${name}`);
+		if (!found) throw new Error(`No menu for ${label}`);
 		return found;
 	});
 }
@@ -430,12 +443,7 @@ describe("ManipulationTreeField", { timeout: 20_000 }, () => {
 		];
 		renderTree(value);
 		await screen.findByText("Cats of the world");
-		await user.click(
-			within(rowOf("Cats of the world")).getByRole("button", {
-				name: "Actions for Cats of the world",
-			}),
-		);
-		await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
+		await chooseRowAction(user, "Cats of the world", "Delete");
 		const dialog = await screen.findByRole("dialog");
 		expect(
 			within(dialog).getByText(/left out, replaced or annotated/),
@@ -444,12 +452,7 @@ describe("ManipulationTreeField", { timeout: 20_000 }, () => {
 		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 		expect(stored()).toHaveLength(2);
 
-		await user.click(
-			within(rowOf("Cats of the world")).getByRole("button", {
-				name: "Actions for Cats of the world",
-			}),
-		);
-		await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
+		await chooseRowAction(user, "Cats of the world", "Delete");
 		const again = await screen.findByRole("dialog");
 		await user.click(within(again).getByRole("button", { name: "Delete" }));
 		await waitFor(() => expect(stored()).toHaveLength(1));
@@ -469,8 +472,10 @@ describe("ManipulationTreeField", { timeout: 20_000 }, () => {
 			contentId: "article-1",
 			mode: "release",
 		});
-		await user.click(trigger);
-		await user.click(await screen.findByRole("menuitem", { name: /Launch/ }));
+		const pins = await openMenu(user, trigger);
+		await user.click(
+			await within(pins).findByRole("menuitem", { name: /Launch/ }),
+		);
 		await waitFor(() => expect(stored()[0].pin).toBe("article-1-r1"));
 	});
 
@@ -856,14 +861,7 @@ describe("ManipulationTreeField moves", { timeout: 20_000 }, () => {
 		renderTree(value);
 		await screen.findByText("Dogs of the world");
 		await within(rowOf("Dogs of the world")).findByText("Moved");
-		await user.click(
-			within(rowOf("Dogs of the world")).getByRole("button", {
-				name: "Actions for Dogs of the world",
-			}),
-		);
-		await user.click(
-			await screen.findByRole("menuitem", { name: "Back to original place" }),
-		);
+		await chooseRowAction(user, "Dogs of the world", "Back to original place");
 		await waitFor(() =>
 			expect(stored()[0].children?.[0]).not.toHaveProperty("moved"),
 		);
@@ -872,14 +870,10 @@ describe("ManipulationTreeField moves", { timeout: 20_000 }, () => {
 			origin: "toc",
 		});
 		expect(within(rowOf("Dogs of the world")).queryByText("Moved")).toBeNull();
-		await user.click(
-			within(rowOf("Dogs of the world")).getByRole("button", {
-				name: "Actions for Dogs of the world",
-			}),
-		);
-		await screen.findByRole("menuitem", { name: "Leave out" });
+		const menu = await openRowMenu(user, "Dogs of the world");
+		await within(menu).findByRole("menuitem", { name: "Leave out" });
 		expect(
-			screen.queryByRole("menuitem", { name: "Back to original place" }),
+			within(menu).queryByRole("menuitem", { name: "Back to original place" }),
 		).toBeNull();
 	});
 });
@@ -1713,10 +1707,15 @@ describe("ManipulationTreeField annotating", { timeout: 30_000 }, () => {
 			},
 		});
 		await screen.findByText("Cats of the world");
-		await waitFor(async () =>
-			expect(await menuOf(user, "Cats of the world")).toContain(
-				"Edit Verlegerdaten",
-			),
+		// One try opens and closes a whole menu, which alone can outlast
+		// waitFor's default second on a loaded machine (the gate failed here
+		// twice in a row), so the retries get room of their own.
+		await waitFor(
+			async () =>
+				expect(await menuOf(user, "Cats of the world")).toContain(
+					"Edit Verlegerdaten",
+				),
+			{ timeout: 15_000 },
 		);
 		await choose(user, "Cats of the world", "Edit Verlegerdaten");
 		const drawer = await screen.findByTestId("reference-values-drawer");
@@ -2018,15 +2017,10 @@ describe("ManipulationTreeField re-expanding", { timeout: 30_000 }, () => {
 
 	async function reexpandLaw(user: ReturnType<typeof userEvent.setup>) {
 		await screen.findByText("Grace Hopper");
-		await user.click(
-			within(rowOf("Cats of the world")).getByRole("button", {
-				name: "Actions for Cats of the world",
-			}),
-		);
-		await user.click(
-			await screen.findByRole("menuitem", {
-				name: "Re-read table of contents",
-			}),
+		await chooseRowAction(
+			user,
+			"Cats of the world",
+			"Re-read table of contents",
 		);
 		const dialog = await screen.findByRole("dialog");
 		await within(dialog).findByTestId("manipulation-reexpand-diff");
@@ -2126,14 +2120,12 @@ describe("ManipulationTreeField re-expanding", { timeout: 30_000 }, () => {
 		expect(
 			screen.queryByRole("button", { name: "Re-read all tables of contents" }),
 		).toBeNull();
-		await user.click(
-			within(rowOf("Cats of the world")).getByRole("button", {
-				name: "Actions for Cats of the world",
-			}),
-		);
-		await screen.findByRole("menuitem", { name: "Delete" });
+		const menu = await openRowMenu(user, "Cats of the world");
+		await within(menu).findByRole("menuitem", { name: "Delete" });
 		expect(
-			screen.queryByRole("menuitem", { name: "Re-read table of contents" }),
+			within(menu).queryByRole("menuitem", {
+				name: "Re-read table of contents",
+			}),
 		).toBeNull();
 	});
 
@@ -2141,14 +2133,12 @@ describe("ManipulationTreeField re-expanding", { timeout: 30_000 }, () => {
 		const user = userEvent.setup();
 		renderTree(composition(), { adapter: tocAdapter([]) });
 		await screen.findByText("Grace Hopper");
-		await user.click(
-			within(rowOf("Grace Hopper")).getByRole("button", {
-				name: "Actions for Grace Hopper",
-			}),
-		);
-		await screen.findByRole("menuitem", { name: "Leave out" });
+		const menu = await openRowMenu(user, "Grace Hopper");
+		await within(menu).findByRole("menuitem", { name: "Leave out" });
 		expect(
-			screen.queryByRole("menuitem", { name: "Re-read table of contents" }),
+			within(menu).queryByRole("menuitem", {
+				name: "Re-read table of contents",
+			}),
 		).toBeNull();
 	});
 });
