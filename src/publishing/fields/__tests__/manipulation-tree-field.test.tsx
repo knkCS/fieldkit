@@ -131,10 +131,14 @@ async function openRowMenu(
 	user: ReturnType<typeof userEvent.setup>,
 	name: string,
 ): Promise<HTMLElement> {
-	const trigger = within(rowOf(name)).getByRole("button", {
+	return openMenu(user, () => rowMenuTrigger(name));
+}
+
+/** The button that opens a row's action menu, as the row shows it now. */
+function rowMenuTrigger(name: string): HTMLElement {
+	return within(rowOf(name)).getByRole("button", {
 		name: `Actions for ${name}`,
 	});
-	return openMenu(user, trigger);
 }
 
 /**
@@ -144,22 +148,35 @@ async function openRowMenu(
  */
 async function openMenu(
 	user: ReturnType<typeof userEvent.setup>,
-	trigger: HTMLElement,
+	getTrigger: () => HTMLElement,
 ): Promise<HTMLElement> {
-	const label = trigger.getAttribute("aria-label") ?? trigger.textContent;
+	// The trigger is looked up afresh each time, never held: a row can be
+	// mounted anew between two looks (a filtered tree did, in CI), and the
+	// detached trigger then claims to be open for a menu that is gone.
+	const first = getTrigger();
+	const label = first.getAttribute("aria-label") ?? first.textContent;
 	// A click while the menu before is still closing can be swallowed:
 	// open only from closed, and answer only once open.
 	await waitFor(() =>
-		expect(trigger.getAttribute("aria-expanded")).not.toBe("true"),
+		expect(getTrigger().getAttribute("aria-expanded")).not.toBe("true"),
 	);
-	await user.click(trigger);
-	return waitFor(() => {
-		expect(trigger.getAttribute("aria-expanded")).toBe("true");
-		const id = trigger.getAttribute("aria-controls");
-		const found = id ? document.getElementById(id) : null;
-		if (!found) throw new Error(`No menu for ${label}`);
-		return found;
-	});
+	await user.click(getTrigger());
+	return waitFor(
+		async () => {
+			const trigger = getTrigger();
+			if (trigger.getAttribute("aria-expanded") !== "true") {
+				// The click was swallowed after all: ask again, and look
+				// once more on the next try.
+				await user.click(trigger);
+				throw new Error(`Menu for ${label} not open`);
+			}
+			const id = trigger.getAttribute("aria-controls");
+			const found = id ? document.getElementById(id) : null;
+			if (!found) throw new Error(`No menu for ${label}`);
+			return found;
+		},
+		{ timeout: 5_000 },
+	);
 }
 
 /** A row's menu items, read and the menu closed again. */
@@ -170,12 +187,9 @@ async function menuOf(user: ReturnType<typeof userEvent.setup>, name: string) {
 	// Closed by its trigger, not by Escape: Escape reaches the menu only
 	// while focus is inside it, which jsdom does not always give it, and
 	// a menu left open swallows the next row's click.
-	const trigger = within(rowOf(name)).getByRole("button", {
-		name: `Actions for ${name}`,
-	});
-	await user.click(trigger);
+	await user.click(rowMenuTrigger(name));
 	await waitFor(() =>
-		expect(trigger.getAttribute("aria-expanded")).not.toBe("true"),
+		expect(rowMenuTrigger(name).getAttribute("aria-expanded")).not.toBe("true"),
 	);
 	return labels;
 }
@@ -464,15 +478,15 @@ describe("ManipulationTreeField", { timeout: 20_000 }, () => {
 		const adapter = createFakeReferenceAdapter();
 		renderTree(law(), { adapter });
 		await screen.findByText("Cats of the world");
-		const trigger = await within(rowOf("Cats of the world")).findByRole(
-			"button",
-			{ name: "Release of Cats of the world: Spring release" },
-		);
+		const pinTrigger = { name: "Release of Cats of the world: Spring release" };
+		await within(rowOf("Cats of the world")).findByRole("button", pinTrigger);
 		expect(adapter.pinTargetQueries).toContainEqual({
 			contentId: "article-1",
 			mode: "release",
 		});
-		const pins = await openMenu(user, trigger);
+		const pins = await openMenu(user, () =>
+			within(rowOf("Cats of the world")).getByRole("button", pinTrigger),
+		);
 		await user.click(
 			await within(pins).findByRole("menuitem", { name: /Launch/ }),
 		);
