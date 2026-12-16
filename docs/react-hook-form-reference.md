@@ -64,10 +64,11 @@ nested provider is exactly what keeps the two form states apart.
 |---|---|
 | `src/table/edit-drawer.tsx` | A row being edited — a self-contained compound component |
 | `src/renderer/fields/virtual-table-row-drawer.tsx` | One Virtual Table row, edited as a **draft**. The values do belong to the consumer's payload in the end, which is exactly why they are collected apart: cancelling a row has to write nothing, and a draft the drawer owns is what makes cancel a discard rather than an undo the consumer's form would have to implement. Only `onSave` moves the row into the Field's array in the form the consumer owns |
+| `src/publishing/fields/manipulation-tree-values.tsx` | A Manipulation Tree node's editorial details (`ManipulationAnnotationDrawer`), edited as a **draft** like a Virtual Table row and validated by the `annotation_spec`'s own Schema. They are collected apart because the node's Intent depends on them: an `include` turns `annotate` only on Save with at least one value, and clearing every value turns it back. Written to the consumer's form on every keystroke, the node's `values` would follow the wrong Spec in between. Only `onSave` writes the node |
 | `src/renderer/fields/reference-picker-drawer.tsx` | The Reference picker's **filter** form. The adapter describes its filters as a Spec (ADR-0009) and fieldkit renders them with its own renderer; the values go straight back to `search()` as an opaque record and must never reach the form the consumer owns |
 | `src/editor/try-it-view.tsx`, `src/editor/editor-canvas.tsx` | The editor's scratch forms — nothing an Author fills in here is ever submitted |
 
-Note what the second one is *not*: a field component calling `useForm()` for
+Note what the picker's filter form is *not*: a field component calling `useForm()` for
 its own value. The Reference field itself takes its value from
 `useFormContext()` like every other field; only the drawer's throwaway filter
 form is separate.
@@ -84,9 +85,9 @@ form is separate.
 | `useFieldArray` | `blocks-field`, `group-field`, `virtual-table-field` | Dynamic array management |
 | `useFormState` | `reference-field`, `virtual-table-field` | Subscribe to the errors under one name without re-rendering on every keystroke |
 | `get` | `reference-field` | Read an error at a dotted path (`related.0.children.1`) out of the nested `errors` object |
-| `FormProvider` | `edit-drawer`, `reference-picker-drawer`, `virtual-table-row-drawer`, `try-it-view`, `editor-canvas` | Wrap an internal form |
-| `useForm` | `edit-drawer`, `reference-picker-drawer`, `virtual-table-row-drawer`, `try-it-view`, `editor-canvas` | Create a form instance (the exceptions above) |
-| `zodResolver` | `edit-drawer`, `virtual-table-row-drawer` | Zod validation adapter |
+| `FormProvider` | `edit-drawer`, `reference-picker-drawer`, `virtual-table-row-drawer`, `try-it-view`, `editor-canvas`, `manipulation-tree-values` | Wrap an internal form |
+| `useForm` | `edit-drawer`, `reference-picker-drawer`, `virtual-table-row-drawer`, `try-it-view`, `editor-canvas`, `manipulation-tree-values` | Create a form instance (the exceptions above) |
+| `zodResolver` | `edit-drawer`, `virtual-table-row-drawer`, `manipulation-tree-values` | Zod validation adapter |
 
 The Reference field components read with `useWatch` and write through anker's
 `FormField` render prop rather than a `Controller` of their own — anker's

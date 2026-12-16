@@ -172,7 +172,7 @@ function leaveOutLabel(
 
 /**
  * A Title's Manipulation Tree, editable (ADR-0033) — the first slice of its
- * editor (#486), built on the Reference Tree's control: the rows, folds, drag,
+ * editor (#486), built on the Reference Tree's control: the rows, folds,
  * insertion strips, Find and the window for a large tree are
  * {@link ReferenceTree}'s; what this adds is what a node of a Manipulation
  * Tree is.
@@ -824,8 +824,8 @@ export function ManipulationTreeField({
 								// `toc` node of that law: roots stay at the top level.
 								dropDepthBounds={manipulationDropBounds}
 								// An insert keeps every node under the parent it has:
-								// adopting would re-parent `toc` nodes without `moved`
-								// (ADR-0033), and take them out of their law.
+								// adopting would move `toc` nodes without marking them
+								// `moved` (ADR-0033), and take them out of their law.
 								insertAdopts={false}
 								onChange={(next, move) =>
 									formField.onChange(

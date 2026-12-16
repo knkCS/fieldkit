@@ -335,7 +335,7 @@ describe("ManipulationTreeField", { timeout: 20_000 }, () => {
 		expect(children[1]._id).not.toBe(children[0]._id);
 	});
 
-	it("never re-parents a toc node: an insert between two adopts neither", async () => {
+	it("never adopts a toc node: an insert between two adopts neither", async () => {
 		const user = userEvent.setup();
 		renderTree(law());
 		await screen.findByText("Cats of the world");

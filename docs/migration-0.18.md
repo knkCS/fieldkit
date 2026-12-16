@@ -469,7 +469,7 @@ the Adapter's `toc` where it has one. Each node shows its Intent and mode,
 *Moved* and *Gap* marks, and its Pin's label from `listPinTargets` (asked for
 `"release"`), which it changes. A top-level or `origin: manual` node can be
 deleted — confirmed when nodes below are left out, replaced or annotated —
-and a `toc` node cannot. An insert never re-parents a node already in the
+and a `toc` node cannot. An insert never adopts a node already in the
 tree, and rows offer no drag yet: both would move a `toc` node without
 `moved`.
 Since #489 a node, or a contiguous selection of nodes, is replaced through a
@@ -481,6 +481,11 @@ neighbouring row, also across a parent's end) and undone after a confirmation.
 Since #492 a node whose Pin the Adapter's `outdatedPins` names is marked
 *Newer release*, in the editor and read mode, and the editor's toolbar counts
 them and raises them all to the proposed Pins in the form.
+Since #493 `ReferenceTree` (from `/renderer`) takes an optional `opensFolded`
+prop (default `true`, the behaviour so far; `false` opens every branch of a
+tree past the collapse threshold, read once at mount), which the Manipulation
+Tree's counter filter passes so the rows it narrowed to are not folded away.
+Additive; nothing to migrate.
 A Consumer that attached its own `fieldComponent` keeps it; `UnportedField`
 stays exported for the types still without a UI. Strings come through
 `labels.fieldTypes.manipulation_tree` (`DEFAULT_MANIPULATION_TREE_LABELS`).
