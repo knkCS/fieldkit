@@ -106,6 +106,9 @@ export interface ManipulationTreeLabels {
 	replaceModeChildrenOnly?: string;
 	/** Grows a replacement by the node above it. */
 	extendAbove?: string;
+	/** Grows a replacement by the whole branch above it: the sibling whose
+	 * last descendant "Extend above" would take. */
+	extendAboveBranch?: string;
 	/** Grows a replacement by the node below it. */
 	extendBelow?: string;
 	/** Takes a replacement's first node out of it. */
@@ -268,6 +271,7 @@ export const DEFAULT_MANIPULATION_TREE_LABELS: Required<ManipulationTreeLabels> 
 		replaceModeItemOnly: "This node only",
 		replaceModeChildrenOnly: "Its children only",
 		extendAbove: "Extend above",
+		extendAboveBranch: "Extend by the branch above",
 		extendBelow: "Extend below",
 		shrinkAbove: "Shrink from above",
 		shrinkBelow: "Shrink from below",

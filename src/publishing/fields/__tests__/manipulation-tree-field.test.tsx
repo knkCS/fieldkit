@@ -1212,6 +1212,93 @@ describe("ManipulationTreeField replacing", { timeout: 30_000 }, () => {
 		);
 	});
 
+	it("extends a replacement by the whole branch above, not only its last node", async () => {
+		const user = userEvent.setup();
+		renderTree(
+			law({
+				d: {
+					intent: "replace",
+					mode: "itemWithChildren",
+					with: { id: "author-1" },
+				},
+			}),
+			{ field },
+		);
+		await screen.findByText("Grace Hopper");
+		await choose(user, "Grace Hopper", "Edit replacement");
+		const drawer = await screen.findByTestId("manipulation-replace-drawer");
+		await within(drawer).findByText("Ada Lovelace");
+		await user.click(
+			within(drawer).getByRole("button", {
+				name: "Extend by the branch above",
+			}),
+		);
+		const run = within(drawer).getByTestId("manipulation-replace-run");
+		expect(within(run).getByText("Dogs of the world")).toBeTruthy();
+		expect(within(run).queryByText("Catalogues explained")).toBeNull();
+		// Dogs has no branch above it to take, only its parent.
+		expect(
+			within(drawer).queryByRole("button", {
+				name: "Extend by the branch above",
+			}),
+		).toBeNull();
+		await user.click(saveButton(drawer));
+		await waitFor(() =>
+			expect(stored()[0].children?.[0]).toMatchObject({
+				_id: "n-article-2",
+				intent: "replace",
+				mode: "itemWithChildren",
+				with: { id: "author-1" },
+				covers: ["n-author-2"],
+			}),
+		);
+		expect(stored()[0].children?.[1]).toMatchObject({ intent: "exclude" });
+		expect(validateValue([field], { [ACCESSOR]: stored() }, plugins)).toEqual(
+			[],
+		);
+	});
+
+	it("extends a replacement past a node left out already", async () => {
+		const user = userEvent.setup();
+		renderTree(
+			law({
+				c: { intent: "exclude", mode: "itemWithChildren" },
+				d: {
+					intent: "replace",
+					mode: "itemWithChildren",
+					with: { id: "author-1" },
+				},
+			}),
+			{ field },
+		);
+		await screen.findByText("Grace Hopper");
+		await choose(user, "Grace Hopper", "Edit replacement");
+		const drawer = await screen.findByTestId("manipulation-replace-drawer");
+		await within(drawer).findByText("Ada Lovelace");
+		// Above Grace, past the left-out Catalogues, comes Dogs.
+		await user.click(
+			within(drawer).getByRole("button", { name: "Extend above" }),
+		);
+		await user.click(saveButton(drawer));
+		await waitFor(() =>
+			expect(stored()[0].children?.[0]).toMatchObject({
+				_id: "n-article-2",
+				intent: "replace",
+				covers: ["n-author-2"],
+			}),
+		);
+		// The left-out node stays as it was, not taken into the run.
+		expect(stored()[0].children?.[0].children?.[0]).toMatchObject({
+			intent: "exclude",
+		});
+		expect(stored()[0].children?.[0].children?.[0]).not.toHaveProperty(
+			"covers",
+		);
+		expect(validateValue([field], { [ACCESSOR]: stored() }, plugins)).toEqual(
+			[],
+		);
+	});
+
 	it("undoes a replacement after a confirmation", async () => {
 		const user = userEvent.setup();
 		renderTree(
