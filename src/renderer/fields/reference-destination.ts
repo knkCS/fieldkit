@@ -72,6 +72,30 @@ export function insertRelation(
 }
 
 /**
+ * The opening of {@link describeInsert}'s sentence, for a caller translating
+ * it — the Manipulation Tree passes its labels through here. One left out
+ * keeps its English default.
+ *
+ * The adoption clause ("…, adopting 2 References") is not here: it stays
+ * English, as `ReferenceTreeStrings.adopting` explains, and only a tree that
+ * inserts without adopting translates — one whose strips never say it.
+ */
+export interface InsertStrings {
+	/** "Insert as a root Reference". */
+	asRoot?: string;
+	/** "Insert as a child of {name}". */
+	asChild?: (name: string) => string;
+	/** "Insert as a sibling of {name}". */
+	asSibling?: (name: string) => string;
+}
+
+const DEFAULT_INSERT_STRINGS: Required<InsertStrings> = {
+	asRoot: "Insert as a root Reference",
+	asChild: (name) => `Insert as a child of ${name}`,
+	asSibling: (name) => `Insert as a sibling of ${name}`,
+};
+
+/**
  * The sentence a strip shows — which is also its accessible name, so what is
  * read out and what is on screen can never drift apart — and the sentence the
  * add drawer repeats.
@@ -86,11 +110,17 @@ export function describeInsert(
 	relation: InsertRelation,
 	adopted: number,
 	nameOf: ReferenceRowName,
+	strings: InsertStrings = {},
 ): string {
 	const opening =
 		relation.kind === "root"
-			? "Insert as a root Reference"
-			: `Insert as a ${relation.kind} of ${nameOf(relation.row)}`;
+			? (strings.asRoot ?? DEFAULT_INSERT_STRINGS.asRoot)
+			: (
+					strings[relation.kind === "child" ? "asChild" : "asSibling"] ??
+					DEFAULT_INSERT_STRINGS[
+						relation.kind === "child" ? "asChild" : "asSibling"
+					]
+				)(nameOf(relation.row));
 	if (adopted === 0) return opening;
 	const plural = adopted === 1 ? "Reference" : "References";
 	return `${opening}, adopting ${String(adopted)} ${plural}`;
@@ -116,6 +146,12 @@ export function describeInsert(
 export function describeAppend(
 	rows: readonly ReferenceRow[],
 	nameOf: ReferenceRowName,
+	strings?: InsertStrings,
 ): string {
-	return describeInsert(insertRelation(rows, rows.length, 0), 0, nameOf);
+	return describeInsert(
+		insertRelation(rows, rows.length, 0),
+		0,
+		nameOf,
+		strings,
+	);
 }

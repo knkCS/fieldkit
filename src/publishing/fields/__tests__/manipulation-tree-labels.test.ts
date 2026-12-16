@@ -15,6 +15,16 @@ describe("referenceTreeStrings", () => {
 		);
 		expect(strings.adopting?.(1)).toBe("Adopting 1 Reference");
 		expect(strings.adopting?.(3)).toBe("Adopting 3 References");
+		expect(strings.expand?.("Cats")).toBe("Expand Cats");
+		expect(strings.collapse?.("Cats")).toBe("Collapse Cats");
+		expect(strings.expandAll).toBe("Expand all");
+		expect(strings.collapseAll).toBe("Collapse all");
+		expect(strings.revealed?.("Cats")).toBe("Revealed Cats");
+		expect(strings.insert?.asRoot).toBe("Insert as a root Reference");
+		expect(strings.insert?.asChild?.("Cats")).toBe("Insert as a child of Cats");
+		expect(strings.insert?.asSibling?.("Cats")).toBe(
+			"Insert as a sibling of Cats",
+		);
 	});
 
 	it("fills a Consumer's labels, choosing the one for a single node", () => {

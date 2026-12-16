@@ -15,7 +15,8 @@ import type { ReferenceFindState } from "../../schema/reference-find";
 import { referenceFindMatches } from "../../schema/reference-find";
 import type { ReferenceRow } from "../../schema/reference-tree";
 
-/** The search's name: its icon button's, its input's and its tooltip's. */
+/** The search's name by default: its icon button's, its input's and its
+ * tooltip's. */
 const FIND_LABEL = "Find a Reference";
 
 /**
@@ -128,6 +129,12 @@ export interface ReferenceFindProps {
 	/** The search's handle, from {@link useReferenceFindShortcut}, which opens
 	 * it on `/`. */
 	searchRef: RefObject<IconSearchHandle | null>;
+	/** The search's name — its icon button's, its input's and its tooltip's;
+	 * "Find a Reference" when absent. A caller translating it passes the
+	 * placeholder too. */
+	label?: string;
+	/** What the empty input shows; "Find a Reference…" when absent. */
+	placeholder?: string;
 }
 
 /**
@@ -154,6 +161,8 @@ export function ReferenceFind({
 	nameState,
 	onReveal,
 	searchRef,
+	label = FIND_LABEL,
+	placeholder = `${FIND_LABEL}…`,
 }: ReferenceFindProps) {
 	// The query as the debounced search last settled it — what the matches are
 	// answered for.
@@ -273,12 +282,12 @@ export function ReferenceFind({
 		>
 			<IconSearch
 				ref={searchRef}
-				label={FIND_LABEL}
+				label={label}
 				// The key is the Field's, not the page's — see
 				// useReferenceFindShortcut — so it is named here rather than
 				// passed as anker's `shortcut`, which would claim it document-wide.
-				tooltip={`${FIND_LABEL} (/)`}
-				placeholder="Find a Reference…"
+				tooltip={`${label} (/)`}
+				placeholder={placeholder}
 				size="xs"
 				onSearch={ask}
 				onValueChange={(typed) => {

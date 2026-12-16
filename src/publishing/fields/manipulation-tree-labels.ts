@@ -35,6 +35,30 @@ export interface ManipulationTreeLabels {
 	adopting?: string;
 	/** The same for exactly one node; `{count}`. */
 	adoptingOne?: string;
+	/** A row's fold button while its branch is folded; `{name}`. Passed to
+	 * the Reference Tree under the editor and the read view, as the nine
+	 * below are. */
+	expand?: string;
+	/** A row's fold button while its branch is open; `{name}`. */
+	collapse?: string;
+	/** The label row's button opening every branch. */
+	expandAll?: string;
+	/** The label row's button folding every branch. */
+	collapseAll?: string;
+	/** What a screen reader hears when Find reveals a node; `{name}`. */
+	revealed?: string;
+	/** An insertion strip's sentence at the top level, and the add drawer's
+	 * where it appends to an empty tree. */
+	insertAsRoot?: string;
+	/** An insertion strip's sentence placing a node first under `{name}`. */
+	insertAsChild?: string;
+	/** An insertion strip's sentence placing a node beside `{name}` — also
+	 * the add drawer's where it appends after the last top-level node. */
+	insertAsSibling?: string;
+	/** Find's name: its button's, its input's and its tooltip's. */
+	find?: string;
+	/** What Find's empty input shows. */
+	findPlaceholder?: string;
 	/** The Add control, which opens the picker and appends a top-level node. */
 	addContent?: string;
 	/** What an empty tree says. */
@@ -272,6 +296,16 @@ export const DEFAULT_MANIPULATION_TREE_LABELS: Required<ManipulationTreeLabels> 
 		valuesBadge: "Values for {name}: {filled} of {asked} filled",
 		adopting: "Adopting {count} References",
 		adoptingOne: "Adopting {count} Reference",
+		expand: "Expand {name}",
+		collapse: "Collapse {name}",
+		expandAll: "Expand all",
+		collapseAll: "Collapse all",
+		revealed: "Revealed {name}",
+		insertAsRoot: "Insert as a root Reference",
+		insertAsChild: "Insert as a child of {name}",
+		insertAsSibling: "Insert as a sibling of {name}",
+		find: "Find a Reference",
+		findPlaceholder: "Find a Reference…",
 		addContent: "Add content",
 		empty: "No contents yet.",
 		pickerTitle: "Add content",
@@ -430,5 +464,15 @@ export function referenceTreeStrings(
 			fillLabel(count === 1 ? labels.adoptingOne : labels.adopting, {
 				count: String(count),
 			}),
+		expand: (name) => fillLabel(labels.expand, { name }),
+		collapse: (name) => fillLabel(labels.collapse, { name }),
+		expandAll: labels.expandAll,
+		collapseAll: labels.collapseAll,
+		revealed: (name) => fillLabel(labels.revealed, { name }),
+		insert: {
+			asRoot: labels.insertAsRoot,
+			asChild: (name) => fillLabel(labels.insertAsChild, { name }),
+			asSibling: (name) => fillLabel(labels.insertAsSibling, { name }),
+		},
 	};
 }

@@ -17,6 +17,10 @@ export interface ReferenceFoldAllProps {
 	 * order they happened to mount, and the search belongs first.
 	 */
 	leading?: ReactNode;
+	/** Expand all's name and tooltip; "Expand all" when absent. */
+	expandLabel?: string;
+	/** Collapse all's name and tooltip; "Collapse all" when absent. */
+	collapseLabel?: string;
 }
 
 /**
@@ -46,13 +50,15 @@ export function ReferenceFoldAll({
 	onExpand,
 	onCollapse,
 	leading,
+	expandLabel = "Expand all",
+	collapseLabel = "Collapse all",
 }: ReferenceFoldAllProps) {
 	return (
 		<FieldLabelActions>
 			{leading}
-			<Tooltip content="Expand all">
+			<Tooltip content={expandLabel}>
 				<IconButton
-					aria-label="Expand all"
+					aria-label={expandLabel}
 					size="xs"
 					variant="ghost"
 					onClick={onExpand}
@@ -60,9 +66,9 @@ export function ReferenceFoldAll({
 					<ChevronsUpDown size={14} />
 				</IconButton>
 			</Tooltip>
-			<Tooltip content="Collapse all">
+			<Tooltip content={collapseLabel}>
 				<IconButton
-					aria-label="Collapse all"
+					aria-label={collapseLabel}
 					size="xs"
 					variant="ghost"
 					onClick={onCollapse}
