@@ -1,6 +1,7 @@
 // src/publishing/fields/manipulation-tree-read.tsx
-import { Box, Flex } from "@chakra-ui/react";
+import { Box, Flex, Text } from "@chakra-ui/react";
 import { useMemo, useState } from "react";
+import { shownInRecord } from "../../renderer/condition-record";
 import {
 	ReferenceFind,
 	useReferenceFindShortcut,
@@ -12,7 +13,10 @@ import {
 import { useResolvedContentNames } from "../../renderer/hooks/use-resolved-content-names";
 import { useFieldKit } from "../../renderer/provider";
 import type { ReadProps } from "../../schema/plugin";
+import { referenceSpecFor } from "../../schema/reference";
+import { declaredReferenceFields } from "../../schema/reference-spec";
 import { readReferenceTree } from "../../schema/reference-tree";
+import type { Field } from "../../schema/types";
 import type { ManipulationTreeSettings } from "../field-types/manipulation-tree";
 import {
 	fillLabel,
@@ -21,6 +25,7 @@ import {
 import {
 	isOutdatedPin,
 	manipulationMarks,
+	referenceValuesEditable,
 	replacementContentId,
 } from "./manipulation-tree-model";
 import { useOutdatedPins } from "./manipulation-tree-outdated";
@@ -47,10 +52,17 @@ const IGNORE_WRITES = () => {};
  * the "as printed" switch, the counters and their filter — with no editing
  * action: no grip, no strip, no
  * menu, no selection, no Pin choice, no "raise all".
+ *
+ * A document root's Reference Spec values — a law's Verlegerdaten, its
+ * reference filter — read below its name, as the Reference read view shows
+ * a Reference's (#540): each Field of the Spec its target's Blueprint
+ * chooses, or the Field's `spec`, through `renderChild`, a Field whose
+ * Condition does not hold in the node's values left out (ADR-0032).
  */
 export function ManipulationTreeRead({
 	field,
 	value,
+	renderChild,
 }: ReadProps<ManipulationTreeSettings>) {
 	const { adapters, getAllPlugins } = useFieldKit();
 	const plugins = getAllPlugins();
@@ -75,10 +87,34 @@ export function ManipulationTreeRead({
 		filter,
 		outdated,
 	);
-	const { names, nameState } = useResolvedContentNames(
+	const {
+		names,
+		blueprints: targetBlueprints,
+		nameState,
+	} = useResolvedContentNames(
 		rows.map((row) => row.reference.id),
 		accessor,
 	);
+	// The Fields of each node's Reference Spec an Author was asked for —
+	// embedded, or linked for its target's Blueprint (ADR-0008, amended) —
+	// with the skip the values drawer makes, so read mode shows no value the
+	// drawer does not offer. Held per Blueprint: a Title repeats a few.
+	const settings = field.settings;
+	const askedFor = useMemo(() => {
+		const cache = new Map<string, Field[]>();
+		return (id: string): Field[] => {
+			const blueprint = targetBlueprints[id];
+			const key = blueprint ?? "";
+			let fields = cache.get(key);
+			if (!fields) {
+				fields = declaredReferenceFields(
+					referenceSpecFor(settings, blueprint) ?? [],
+				);
+				cache.set(key, fields);
+			}
+			return fields;
+		};
+	}, [settings, targetBlueprints]);
 	// The replacing Contents' names in a lookup of their own, not the rows':
 	// Find reads the rows' lookup's state, and a replacement's name that fails
 	// to arrive must not tell it the rows' names are incomplete. A tree with
@@ -144,7 +180,16 @@ export function ManipulationTreeRead({
 				renderRowContent={(row, context) => {
 					const state = stateAt.get(row.key);
 					const replacing = replacementContentId(row.reference);
-					return (
+					// Only where the editor offers the values drawer: a document
+					// root acting as an `include`. Below it a node's values are its
+					// annotation, read beside its name already. A node holding no
+					// values reads as it did before it could show any: a row of
+					// empty Fields under every law of a Title is noise.
+					const specFields =
+						referenceValuesEditable(row) && holdsValues(row.reference.values)
+							? shownInRecord(askedFor(row.reference.id), row.reference.values)
+							: [];
+					const content = (
 						<ManipulationRowContent
 							name={context.defaultContent}
 							marks={manipulationMarks(row.reference, labels, {
@@ -164,6 +209,17 @@ export function ManipulationTreeRead({
 							}
 						/>
 					);
+					if (specFields.length === 0) return content;
+					return (
+						<Flex direction="column" gap="1" minWidth="0">
+							{content}
+							<ManipulationReadValues
+								fields={specFields}
+								values={row.reference.values}
+								renderChild={renderChild}
+							/>
+						</Flex>
+					);
 				}}
 				renderRowActions={(row, context) => (
 					<ManipulationPin
@@ -181,3 +237,52 @@ export function ManipulationTreeRead({
 	);
 }
 ManipulationTreeRead.displayName = "ManipulationTreeRead";
+
+/** Whether a node's `values` hold anything: a record with a key. */
+function holdsValues(values: unknown): values is Record<string, unknown> {
+	return (
+		values !== null &&
+		typeof values === "object" &&
+		!Array.isArray(values) &&
+		Object.keys(values).length > 0
+	);
+}
+
+/**
+ * A node's Reference Spec values below its name: each Field's name, and its
+ * value read as any Field's value reads — through its plugin's read view or
+ * cell, by `renderChild` — so a reference filter reads as its list and a
+ * text as itself. Nothing here has a case for a type.
+ */
+function ManipulationReadValues({
+	fields,
+	values,
+	renderChild,
+}: {
+	/** The Fields to show, the hidden ones already left out. */
+	fields: readonly Field[];
+	values: Record<string, unknown> | undefined;
+	renderChild: ReadProps["renderChild"];
+}) {
+	return (
+		<Flex direction="column" gap="1" data-testid="manipulation-read-values">
+			{fields.map((specField) => (
+				<Flex
+					key={specField.config.api_accessor}
+					gap="2"
+					align="baseline"
+					minWidth="0"
+					data-testid="manipulation-read-value"
+				>
+					<Text as="span" fontSize="sm" color="fg.muted" flexShrink={0}>
+						{specField.config.name}
+					</Text>
+					<Box minWidth="0">
+						{renderChild(specField, values?.[specField.config.api_accessor])}
+					</Box>
+				</Flex>
+			))}
+		</Flex>
+	);
+}
+ManipulationReadValues.displayName = "ManipulationReadValues";
