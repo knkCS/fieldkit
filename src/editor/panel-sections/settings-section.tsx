@@ -7,6 +7,7 @@ import {
 	GenericSettingsForm,
 	hasGenericSettings,
 } from "../field-settings/generic-settings-form";
+import { ReferenceSettingsLabelsProvider } from "../field-settings/reference-settings-labels";
 import { ReleasedFieldProvider } from "../field-settings/released-field";
 import { SettingLockProvider } from "../field-settings/setting-lock";
 
@@ -71,39 +72,43 @@ export function SettingsSection({
 	return (
 		<SettingLockProvider locked={locked}>
 			{/* The host's labels for fieldkit's own settings editors that render
-			    strings of their own (the choice types' Options), through a
-			    context so SettingsProps stays the contract it is. */}
+			    strings of their own (the choice types' Options, the reference
+			    types' and the Manipulation Tree's settings, the Blueprint
+			    picker), through contexts so SettingsProps stays the contract it
+			    is. */}
 			<ChoiceSettingsLabelsProvider labels={labels}>
-				{/* The Field as the latest Release holds it, for a settings editor
+				<ReferenceSettingsLabelsProvider labels={labels}>
+					{/* The Field as the latest Release holds it, for a settings editor
 				    that must keep what Content already stores (a released Option's
 				    Key, ADR-0028) — a context for the same reason. */}
-				<ReleasedFieldProvider field={releasedField}>
-					<SettingsComponent
-						settings={settings}
-						field={field}
-						onChange={(next) =>
-							onFieldChange({
-								...field,
-								settings: restoreLockedSettings(locked, settings, next),
-							})
-						}
-						// A settings editor holding a Spec of its own configures it through
-						// the panel's incumbent drill-in rather than a nested editor of its
-						// own — see SettingsProps.onDrillIn.
-						onDrillIn={onDrillIn}
-						// A settings editor whose type authors its Spec in `children`
-						// rather than in a setting (a Virtual Table's embedded Row Spec)
-						// writes it here. `restoreLockedSettings` does not apply: children
-						// are not settings, and what freezing one means for a Row Spec is
-						// the settings editor's own call — it freezes the choice of Row
-						// Spec with the `blueprint` key that names the linked one.
-						onChildrenChange={(children) =>
-							onFieldChange({ ...field, children })
-						}
-						onDrillIntoChild={onDrillIntoChild}
-						plugins={plugins}
-					/>
-				</ReleasedFieldProvider>
+					<ReleasedFieldProvider field={releasedField}>
+						<SettingsComponent
+							settings={settings}
+							field={field}
+							onChange={(next) =>
+								onFieldChange({
+									...field,
+									settings: restoreLockedSettings(locked, settings, next),
+								})
+							}
+							// A settings editor holding a Spec of its own configures it through
+							// the panel's incumbent drill-in rather than a nested editor of its
+							// own — see SettingsProps.onDrillIn.
+							onDrillIn={onDrillIn}
+							// A settings editor whose type authors its Spec in `children`
+							// rather than in a setting (a Virtual Table's embedded Row Spec)
+							// writes it here. `restoreLockedSettings` does not apply: children
+							// are not settings, and what freezing one means for a Row Spec is
+							// the settings editor's own call — it freezes the choice of Row
+							// Spec with the `blueprint` key that names the linked one.
+							onChildrenChange={(children) =>
+								onFieldChange({ ...field, children })
+							}
+							onDrillIntoChild={onDrillIntoChild}
+							plugins={plugins}
+						/>
+					</ReleasedFieldProvider>
+				</ReferenceSettingsLabelsProvider>
 			</ChoiceSettingsLabelsProvider>
 		</SettingLockProvider>
 	);

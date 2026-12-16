@@ -777,6 +777,37 @@ are shown.
 | `choiceOptionErrorKey` | `"Key must be lowercase letters, digits, - or _, start with a letter or digit, and be at most 64 characters"` | Choice settings: inline error of a Key outside the pattern |
 | `choiceOptionErrorDuplicateKey` | `'Key "{key}" is used by an earlier option'` | Choice settings: inline error of a repeated Key (`duplicate_option_key`) |
 | `choiceOptionKeyReleased` | `"A released option keeps its Key: content stores it. Relabel, move or remove the option instead."` | Choice settings: note beside a released Option's read-only Key (`releasedSpec`) |
+| `referenceBlueprints` | `"Blueprints"` | Reference settings (reference, single_reference, manipulation_tree): label of the Blueprints picker |
+| `referenceBlueprintsHelp` | `"The blueprints this field may point at. Leave empty to allow any."` | Reference settings: help under the Blueprints picker |
+| `referenceBlueprintsPlaceholder` | `"Any blueprint"` | Reference settings: placeholder of the empty Blueprints picker |
+| `referenceLinkedSpec` | `"Reference Spec for {blueprint}"` | Reference settings: label of a Blueprint's linked Reference Spec picker (`{blueprint}` its id) |
+| `referenceLinkedSpecHelp` | `"A blueprint release whose fields replace the Reference Spec for references to this blueprint. Leave empty to use the Reference Spec below."` | Reference settings: help under a linked Reference Spec picker |
+| `referenceLinkedSpecPlaceholder` | `"The Reference Spec below"` | Reference settings: placeholder of an empty linked Reference Spec picker |
+| `referenceMaxItems` | `"Maximum references"` | Reference settings: label of the `max_items` cap |
+| `referenceMaxItemsHelp` | `"Counts every reference, nested ones included. Leave empty for no limit."` | Reference settings: help under the `max_items` cap |
+| `referenceMaxDepth` | `"Maximum depth"` | Reference settings: label of the `max_depth` cap |
+| `referenceMaxDepthHelp` | `"How many levels of references the tree may hold. 1 is a flat list; 2 allows one level of nesting. Leave empty for no limit."` | Reference settings: help under the `max_depth` cap |
+| `referenceNoLimit` | `"No limit"` | Reference settings: placeholder of an empty cap |
+| `referencePinMode` | `"Pin references to"` | Reference settings: label of the `pin_mode` select (single_reference passes its own) |
+| `referencePinModeNone` | `"The release in force"` | Pin mode choice `none` |
+| `referencePinModeRelease` | `"A chosen release"` | Pin mode choice `release` |
+| `referencePinModeWarning` | `"Changing this strands every pin already saved — those references fall back to the release in force."` | Warning under the pin mode select |
+| `referenceSpec` | `"Reference Spec"` | Heading of the embedded Reference Spec's list (`spec`) |
+| `referenceSpecEmpty` | `"No fields. A reference carries nothing about the pointing."` | Reference Spec list: empty state |
+| `referenceSpecAdd` | `"Add field"` | Reference Spec list: add button |
+| `referenceSpecEdit` | `"Edit"` | Reference Spec list (and the annotation Spec's): a Field's Edit button |
+| `referenceSpecRemove` | `"Remove {name}"` | Reference Spec list (and the annotation Spec's): aria-label of a Field's remove button (`{name}` the Field's name) |
+| `manipulationTreeReplacementBlueprints` | `"Replacement blueprints"` | Manipulation Tree settings: label of the `replacement_blueprints` picker |
+| `manipulationTreeReplacementBlueprintsHelp` | `"The blueprints whose contents may replace a node. Leave empty to allow any."` | Manipulation Tree settings: help under the replacement Blueprints picker |
+| `manipulationTreeReplacementBlueprintsPlaceholder` | `"Any blueprint"` | Manipulation Tree settings: placeholder of the empty replacement Blueprints picker |
+| `manipulationTreeAnnotationSpec` | `"Node-level Reference Spec"` | Manipulation Tree settings: heading of the `annotation_spec` list |
+| `manipulationTreeAnnotationSpecEmpty` | `"No fields. A node cannot be annotated."` | Manipulation Tree settings: the `annotation_spec` list's empty state |
+| `manipulationTreeAnnotationSpecAdd` | `"Add node-level field"` | Manipulation Tree settings: the `annotation_spec` list's add button |
+| `blueprintPickerEmpty` | `"No blueprint matches"` | Blueprint picker: a search that found nothing (unless the caller passes its own, as the Text Type picker does) |
+| `blueprintPickerFailed` | `"Blueprint search failed"` | Blueprint picker: a failed search, in the menu and below the picker |
+| `blueprintPickerUnavailable` | `"This application has no source for blueprints."` | Blueprint picker: in place of the input when the Consumer has no Blueprint search |
+| `blueprintPickerRetry` | `"Retry"` | Blueprint picker: retry button beside a failed search |
+| `blueprintPickerArchived` | `"{name} (archived)"` | Blueprint picker: a stored choice its source marks archived (`{name}` its name) |
 | `panelChildren` | `"Children"` | Group children heading inside the General tab |
 | `panelBack` | `"Back"` | Panel drill-in Back button |
 | `panelClose` | `"Close"` | Panel close button aria-label |

@@ -25,6 +25,7 @@ import { EditorCanvas } from "./editor-canvas";
 import { EditorToolbar } from "./editor-toolbar";
 import { FieldConfigPanel } from "./field-config-panel";
 import { DEFAULT_CHOICE_SETTINGS_LABELS } from "./field-settings/choice-settings";
+import { DEFAULT_REFERENCE_SETTINGS_LABELS } from "./field-settings/reference-settings-labels";
 import { TryItView } from "./try-it-view";
 import { useSpecDraft } from "./use-spec-draft";
 
@@ -171,6 +172,49 @@ export interface EditorLabels {
 	choiceOptionErrorDuplicateKey?: string;
 	/** The note beside a released Option's read-only Key (ADR-0028). */
 	choiceOptionKeyReleased?: string;
+	/** The Reference Field's settings editor (reference, and the parts
+	 * single_reference and manipulation_tree share with it): the Blueprints
+	 * picker, each linked Reference Spec picker ("{blueprint}" is the
+	 * Blueprint's id), the two caps and their shared placeholder, the pin
+	 * mode with its two choices and warning. */
+	referenceBlueprints?: string;
+	referenceBlueprintsHelp?: string;
+	referenceBlueprintsPlaceholder?: string;
+	referenceLinkedSpec?: string;
+	referenceLinkedSpecHelp?: string;
+	referenceLinkedSpecPlaceholder?: string;
+	referenceMaxItems?: string;
+	referenceMaxItemsHelp?: string;
+	referenceMaxDepth?: string;
+	referenceMaxDepthHelp?: string;
+	referenceNoLimit?: string;
+	referencePinMode?: string;
+	referencePinModeNone?: string;
+	referencePinModeRelease?: string;
+	referencePinModeWarning?: string;
+	/** The embedded Reference Spec's list: heading, empty state, add button,
+	 * a row's Edit button and remove button ("{name}" is the Field's name). */
+	referenceSpec?: string;
+	referenceSpecEmpty?: string;
+	referenceSpecAdd?: string;
+	referenceSpecEdit?: string;
+	referenceSpecRemove?: string;
+	/** The Manipulation Tree's own settings: the replacement Blueprints
+	 * picker and the node-level Reference Spec's list (`annotation_spec`). */
+	manipulationTreeReplacementBlueprints?: string;
+	manipulationTreeReplacementBlueprintsHelp?: string;
+	manipulationTreeReplacementBlueprintsPlaceholder?: string;
+	manipulationTreeAnnotationSpec?: string;
+	manipulationTreeAnnotationSpecEmpty?: string;
+	manipulationTreeAnnotationSpecAdd?: string;
+	/** The Blueprint picker's states, wherever a caller does not pass its
+	 * own: nothing found, search failed and its retry, no source, and an
+	 * archived choice's name ("{name}"). */
+	blueprintPickerEmpty?: string;
+	blueprintPickerFailed?: string;
+	blueprintPickerUnavailable?: string;
+	blueprintPickerRetry?: string;
+	blueprintPickerArchived?: string;
 	panelChildren?: string;
 	panelBack?: string;
 	panelClose?: string;
@@ -329,6 +373,7 @@ export const DEFAULT_EDITOR_LABELS: Required<EditorLabels> = {
 	settingsNotSet: "Not set",
 	settingsReadOnly: "This setting can't be edited here — shown as stored.",
 	...DEFAULT_CHOICE_SETTINGS_LABELS,
+	...DEFAULT_REFERENCE_SETTINGS_LABELS,
 	panelChildren: "Children",
 	panelBack: "Back",
 	panelClose: "Close",

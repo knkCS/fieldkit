@@ -7,6 +7,10 @@ import { referenceSpecFields } from "../../schema/reference-spec";
 import type { Field } from "../../schema/types";
 import { createField } from "../draft-ops";
 import { TypePickerPopover } from "../type-picker-popover";
+import {
+	fillLabel,
+	useReferenceSettingsLabels,
+} from "./reference-settings-labels";
 import { SettingLockReason, useSettingLock } from "./setting-lock";
 
 /** The settings key the embedded Reference Spec lives under, and the one the
@@ -31,12 +35,12 @@ export interface ReferenceSpecEditorProps {
 	 * node-level Reference Spec passes `annotation_spec` — a second list of
 	 * Fields in the same `reference_spec` Position, edited the same way. */
 	settingsKey?: string;
-	/** The list's heading. */
+	/** The list's heading. The editor's `referenceSpec` label when absent. */
 	label?: string;
-	/** What an empty list says. */
+	/** What an empty list says. `referenceSpecEmpty` when absent. */
 	emptyMessage?: string;
 	/** The add button's accessible name — distinct per list when one panel
-	 * holds two. */
+	 * holds two. `referenceSpecAdd` when absent. */
 	addLabel?: string;
 	/** Prefix of the test ids: the editor itself, `-row-<accessor>` and
 	 * `-edit-<accessor>`. */
@@ -66,11 +70,15 @@ export function ReferenceSpecEditor({
 	plugins,
 	onDrillIn,
 	settingsKey = REFERENCE_SPEC_SETTINGS_KEY,
-	label = "Reference Spec",
-	emptyMessage = "No fields. A reference carries nothing about the pointing.",
-	addLabel = "Add field",
+	label: labelProp,
+	emptyMessage: emptyMessageProp,
+	addLabel: addLabelProp,
 	testId = "reference-spec",
 }: ReferenceSpecEditorProps) {
+	const labels = useReferenceSettingsLabels();
+	const label = labelProp ?? labels.referenceSpec;
+	const emptyMessage = emptyMessageProp ?? labels.referenceSpecEmpty;
+	const addLabel = addLabelProp ?? labels.referenceSpecAdd;
 	// The Reference Spec is one settings key like any other, so freezing it
 	// freezes the whole list — adding, removing and configuring a Field all
 	// write `settings.spec` (ADR-0011). Drilling in is disabled with the rest:
@@ -154,10 +162,12 @@ export function ReferenceSpecEditor({
 								disabled={!onDrillIn || lock.locked}
 								data-testid={`${testId}-edit-${specField.config.api_accessor}`}
 							>
-								Edit
+								{labels.referenceSpecEdit}
 							</Button>
 							<IconButton
-								aria-label={`Remove ${specField.config.name}`}
+								aria-label={fillLabel(labels.referenceSpecRemove, {
+									name: specField.config.name,
+								})}
 								size="xs"
 								variant="ghost"
 								onClick={() => removeField(specField.config.api_accessor)}
