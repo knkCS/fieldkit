@@ -416,7 +416,7 @@ describe("findReferences — how the matches are ranked", () => {
 	});
 
 	it("reads a character beyond the basic plane as a whole, word or not", () => {
-		// The astral letter above must read as mid-word; an astral symbol must
+		// An astral letter (𝐀, U+1D400) must read as mid-word; an astral symbol must
 		// not, or the fix for one would be a rule that every astral character
 		// is a letter. Planted weakest-first, so walking the tree cannot pass.
 		const written = readReferenceTree([
