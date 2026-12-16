@@ -6,6 +6,7 @@ import {
 	render,
 	screen,
 	waitFor,
+	within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -65,10 +66,11 @@ async function openEditor(
 ): Promise<{
 	user: ReturnType<typeof userEvent.setup>;
 	onCommit: ReturnType<typeof vi.fn>;
+	view: ReturnType<typeof within>;
 }> {
 	const user = userEvent.setup();
 	const onCommit = vi.fn();
-	render(
+	const { container } = render(
 		<EditorWrap plugins={PLUGINS}>
 			<SpecEditor
 				schema={[field]}
@@ -78,8 +80,9 @@ async function openEditor(
 			/>
 		</EditorWrap>,
 	);
-	await user.click(screen.getByTestId("shell-size"));
-	const tab = screen.getByRole("tab", { name: "Type settings" });
+	const view = within(container);
+	await user.click(view.getByTestId("shell-size"));
+	const tab = view.getByRole("tab", { name: "Type settings" });
 	await user.click(tab);
 	// The panel's tab switches through Zag's state machine, and under load
 	// (test:gate on a busy machine) the first test of this file found the
@@ -88,11 +91,15 @@ async function openEditor(
 	await waitFor(
 		() => {
 			expect(tab).toHaveAttribute("aria-selected", "true");
-			expect(screen.getByTestId("choice-option-add")).toBeInTheDocument();
+			expect(view.getByTestId("choice-option-add")).toBeInTheDocument();
 		},
 		{ timeout: 5000 },
 	);
-	return { user, onCommit };
+	// Queries through `view` reach only this render's DOM. A try that timed out
+	// under load keeps running after its cleanup, and its screen-wide queries
+	// then acted on the retry's editor, adding an Option the retry did not
+	// expect (#512). Its own container is detached by then.
+	return { user, onCommit, view };
 }
 
 async function save(): Promise<void> {
@@ -111,23 +118,27 @@ function committedSettings(onCommit: ReturnType<typeof vi.fn>): unknown {
 }
 
 describe("the choice types' Options in the SpecEditor", () => {
+	// 60s, room of its own beside the gate's 30s: it drives the whole editor
+	// through three Options and a save, the longest walk in this file (#512).
 	it.each([
 		"select",
 		"radio",
 		"checkboxes",
 	])("%s: adds Options whose Keys follow their Labels, and saves them in order", async (type) => {
-		const { user, onCommit } = await openEditor(choiceField(type));
-		expect(screen.getByTestId("choice-options-empty")).toBeInTheDocument();
+		const { user, onCommit, view } = await openEditor(choiceField(type));
+		expect(view.getByTestId("choice-options-empty")).toBeInTheDocument();
 
-		await user.click(screen.getByTestId("choice-option-add"));
-		await user.type(screen.getByLabelText("Label of option 1"), "Sehr groß");
-		await user.click(screen.getByTestId("choice-option-add"));
-		await user.type(screen.getByLabelText("Label of option 2"), "12 Monate");
-		await user.click(screen.getByTestId("choice-option-add"));
-		await user.type(screen.getByLabelText("Label of option 3"), "Low");
+		// Labels pasted, not typed key by key: the Key follows a Label on any
+		// change, and three typed Labels took this test past test:gate's 30s
+		// beside the other workers (#512).
+		for (const [n, label] of ["Sehr groß", "12 Monate", "Low"].entries()) {
+			await user.click(view.getByTestId("choice-option-add"));
+			await user.click(view.getByLabelText(`Label of option ${n + 1}`));
+			await user.paste(label);
+		}
 
-		expect(screen.getByLabelText("Key of option 1")).toHaveValue("sehr-gross");
-		expect(screen.getByLabelText("Key of option 2")).toHaveValue("12-monate");
+		expect(view.getByLabelText("Key of option 1")).toHaveValue("sehr-gross");
+		expect(view.getByLabelText("Key of option 2")).toHaveValue("12-monate");
 
 		await save();
 		expect(committedSettings(onCommit)).toEqual({
@@ -137,7 +148,7 @@ describe("the choice types' Options in the SpecEditor", () => {
 				{ key: "low", label: "Low" },
 			],
 		});
-	});
+	}, 60_000);
 
 	it("stops suggesting a Key once the Author edits it by hand", async () => {
 		const { user, onCommit } = await openEditor(choiceField("radio"));
