@@ -26,7 +26,11 @@ import { Box, chakra, Flex, Text } from "@chakra-ui/react";
 import { useEffect, useRef, useState } from "react";
 import type { ReferenceRow } from "../../schema/reference-tree";
 import { projectInsertDepth } from "../../schema/reference-tree";
-import { describeInsert, insertRelation } from "./reference-destination";
+import {
+	describeInsert,
+	type InsertStrings,
+	insertRelation,
+} from "./reference-destination";
 
 /** What the strip says when the Field is already holding `max_items`. */
 export const INSERT_AT_CAP_LABEL = "Maximum number of References reached";
@@ -112,6 +116,9 @@ export interface ReferenceInsertStripProps {
 	 * which is exactly what an arrow press does.
 	 */
 	onAnnounce: (message: string | null) => void;
+	/** The sentence's opening, translated — see {@link InsertStrings}; each
+	 * defaulting to English. */
+	strings?: InsertStrings;
 }
 
 /**
@@ -143,6 +150,7 @@ export function ReferenceInsertStrip({
 	disabled = false,
 	onInsert,
 	onAnnounce,
+	strings,
 }: ReferenceInsertStripProps) {
 	// How far in the offer sits, or null while there is none: a strip nobody is
 	// on announces nothing, and the two facts are the same fact. One state for
@@ -230,6 +238,7 @@ export function ReferenceInsertStrip({
 			insertRelation(rows, slot, depth),
 			adopted.length,
 			(row) => names[row.reference.id] ?? row.reference.id,
+			strings,
 		);
 		return {
 			depth,

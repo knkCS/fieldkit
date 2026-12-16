@@ -49,6 +49,8 @@ export {
 // an empty value before any plugin is consulted, and a read component
 // rendering its own dash for a malformed one should render the same thing.
 export { EmptyReadValue } from "./fields/empty-value";
+// What `ReferenceTreeStrings.insert` takes: the insertion strip's sentence (#554).
+export type { InsertStrings } from "./fields/reference-destination";
 // The Reference Tree control — the rows *inside* the Reference Field, not the
 // Field itself — exported so a Consumer can assemble a reference-shaped type
 // around it rather than rebuild one (ADR-0010). Feed it `readReferenceTree`'s

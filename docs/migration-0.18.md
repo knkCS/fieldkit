@@ -522,6 +522,14 @@ Manipulation Tree passes its own through five new optional labels —
 `reorder`, `remove`, `valuesBadge`, `adopting` and `adoptingOne`. The scroll
 box's name was already `tree` (`fallbackLabel`). A plain Reference Field
 passes none and renders as before. Additive; nothing to migrate.
+Since #554 `ReferenceTreeStrings` also takes `expand`, `collapse`,
+`expandAll`, `collapseAll`, `revealed` and `insert` (`InsertStrings`, from
+`/renderer`: `asRoot`, `asChild`, `asSibling` — the opening of the insertion
+strip's sentence; its adoption clause stays English). The Manipulation Tree
+passes its own through ten new optional labels — `expand`, `collapse`,
+`expandAll`, `collapseAll`, `revealed`, `insertAsRoot`, `insertAsChild`,
+`insertAsSibling`, `find` and `findPlaceholder` — in the editor and, now, read
+mode. All default to today's English. Additive; nothing to migrate.
 A Consumer that attached its own `fieldComponent` keeps it; `UnportedField`
 stays exported for the types still without a UI. Strings come through
 `labels.fieldTypes.manipulation_tree` (`DEFAULT_MANIPULATION_TREE_LABELS`).

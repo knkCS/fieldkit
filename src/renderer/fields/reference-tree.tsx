@@ -71,6 +71,7 @@ import {
 	writeReferenceTree,
 } from "../../schema/reference-tree";
 import type { Field } from "../../schema/types";
+import type { InsertStrings } from "./reference-destination";
 import { ReferenceDropIndicator } from "./reference-drop-indicator";
 import { ReferenceFoldAll } from "./reference-fold-all";
 import {
@@ -318,9 +319,10 @@ function adoptionNotice(
  * what it names rather than a template, so a caller decides its own plurals.
  * One left out keeps its English default.
  *
- * The insertion strip's sentence is not here: it is `describeInsert`'s, and a
- * tree inserting without adopting (as the Manipulation Tree does) never says
- * the clause that would have to match `adopting`.
+ * The insertion strip's sentence is `describeInsert`'s, passed through
+ * `insert`; its adoption clause stays English, and a tree inserting without
+ * adopting (as the Manipulation Tree does) never says the clause that would
+ * have to match `adopting`.
  */
 export interface ReferenceTreeStrings {
 	/** A row's drag handle; "Reorder {name}". */
@@ -336,6 +338,19 @@ export interface ReferenceTreeStrings {
 	 * translate this only on a tree that inserts without adopting
 	 * (`insertAdopts={false}`), or the two will disagree. */
 	adopting?: (count: number) => string;
+	/** A row's fold button while its branch is folded; "Expand {name}". */
+	expand?: (name: string) => string;
+	/** A row's fold button while its branch is open; "Collapse {name}". */
+	collapse?: (name: string) => string;
+	/** The label row's button opening every branch; "Expand all". */
+	expandAll?: string;
+	/** The label row's button folding every branch; "Collapse all". */
+	collapseAll?: string;
+	/** What a screen reader hears when a Reveal lands; "Revealed {name}". */
+	revealed?: (name: string) => string;
+	/** The insertion strip's sentence — the strip's name, and what the add
+	 * drawer repeats — but its adoption clause; see `InsertStrings`. */
+	insert?: InsertStrings;
 }
 
 const DEFAULT_REFERENCE_TREE_STRINGS: Required<ReferenceTreeStrings> = {
@@ -345,6 +360,13 @@ const DEFAULT_REFERENCE_TREE_STRINGS: Required<ReferenceTreeStrings> = {
 		`Values for ${name}: ${String(filled)} of ${String(asked)} filled`,
 	adopting: (count) =>
 		`Adopting ${String(count)} ${count === 1 ? "Reference" : "References"}`,
+	expand: (name) => `Expand ${name}`,
+	collapse: (name) => `Collapse ${name}`,
+	expandAll: "Expand all",
+	collapseAll: "Collapse all",
+	revealed: (name) => `Revealed ${name}`,
+	// Empty: `describeInsert` holds the English, for the callers outside a tree.
+	insert: {},
 };
 
 /**
@@ -1391,6 +1413,7 @@ export function ReferenceTree({
 				disabled={atItemCap ?? false}
 				onInsert={handleInsert}
 				onAnnounce={setInsertPreview}
+				strings={strings.insert}
 			/>
 		);
 	}
@@ -1421,6 +1444,8 @@ export function ReferenceTree({
 					onExpand={expandAll}
 					onCollapse={collapseAll}
 					leading={labelActions}
+					expandLabel={strings.expandAll}
+					collapseLabel={strings.collapseAll}
 				/>
 			)}
 			<SortableContext
@@ -1519,7 +1544,7 @@ export function ReferenceTree({
 			    outright, and says it only when a Reveal has actually landed —
 			    the mark on the row is what says it to everyone else. */}
 			<VisuallyHidden role="status" data-testid="reference-reveal-notice">
-				{revealedName === null ? "" : `Revealed ${revealedName}`}
+				{revealedName === null ? "" : strings.revealed(revealedName)}
 			</VisuallyHidden>
 		</DndContext>
 	);
@@ -1779,7 +1804,9 @@ function ReferenceTreeRowItem({
 				)}
 				{hasChildren ? (
 					<IconButton
-						aria-label={collapsed ? `Expand ${name}` : `Collapse ${name}`}
+						aria-label={
+							collapsed ? strings.expand(name) : strings.collapse(name)
+						}
 						aria-expanded={!collapsed}
 						size="xs"
 						variant="ghost"

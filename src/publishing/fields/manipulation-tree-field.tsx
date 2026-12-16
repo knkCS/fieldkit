@@ -359,6 +359,7 @@ export function ManipulationTreeField({
 		: describeAppend(
 				rows,
 				(row) => names[row.reference.id] ?? row.reference.id,
+				treeStrings.insert,
 			);
 
 	if (!adapter) {
@@ -902,6 +903,8 @@ export function ManipulationTreeField({
 										names={names}
 										nameState={nameState}
 										searchRef={find.searchRef}
+										label={labels.find}
+										placeholder={labels.findPlaceholder}
 										onReveal={(key) =>
 											setReveal((last) => ({
 												key,

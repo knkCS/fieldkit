@@ -999,6 +999,147 @@ describe("ManipulationTreeField's Reference Tree strings", {
 	});
 });
 
+describe("ManipulationTree's fold, Find, Reveal and insert strings", {
+	timeout: 20_000,
+}, () => {
+	const german: SpecFormLabels = {
+		fieldTypes: {
+			manipulation_tree: {
+				expand: "{name} aufklappen",
+				collapse: "{name} zuklappen",
+				expandAll: "Alle aufklappen",
+				collapseAll: "Alle zuklappen",
+				revealed: "{name} gefunden",
+				insertAsRoot: "Als oberster Inhalt einfügen",
+				insertAsChild: "Als Kind von {name} einfügen",
+				insertAsSibling: "Neben {name} einfügen",
+				find: "Inhalt suchen",
+				findPlaceholder: "Inhalt suchen…",
+			},
+		},
+	};
+
+	/** Every accessible name and text on screen, to find English left. */
+	function englishLeft(): string[] {
+		const said = [
+			...Array.from(document.querySelectorAll("[aria-label]")).map(
+				(each) => each.getAttribute("aria-label") ?? "",
+			),
+			...Array.from(document.querySelectorAll("[placeholder]")).map(
+				(each) => each.getAttribute("placeholder") ?? "",
+			),
+			document.body.textContent ?? "",
+		];
+		return said.filter((each) =>
+			/Expand|Collapse|Revealed|Insert as|Find a Reference/.test(each),
+		);
+	}
+
+	it("says them in German in the editor", async () => {
+		const user = userEvent.setup();
+		renderTree(law(), { labels: german });
+		await screen.findByText("Cats of the world");
+		expect(
+			screen.getByRole("button", { name: "Cats of the world zuklappen" }),
+		).toBeTruthy();
+		expect(
+			screen.getByRole("button", { name: "Alle aufklappen" }),
+		).toBeTruthy();
+		await user.click(screen.getByRole("button", { name: "Alle zuklappen" }));
+		expect(
+			screen.getByRole("button", { name: "Cats of the world aufklappen" }),
+		).toBeTruthy();
+		await user.click(screen.getByRole("button", { name: "Alle aufklappen" }));
+		const strips = screen.queryAllByTestId("reference-insert-strip");
+		fireEvent.focus(strips[0]);
+		await waitFor(() =>
+			expect(strips[0].getAttribute("aria-label")).toBe(
+				"Neben Cats of the world einfügen",
+			),
+		);
+		fireEvent.blur(strips[0]);
+		fireEvent.mouseMove(strips[1], { clientX: 24 });
+		await waitFor(() =>
+			expect(strips[1].getAttribute("aria-label")).toBe(
+				"Als Kind von Cats of the world einfügen",
+			),
+		);
+		fireEvent.mouseLeave(strips[1]);
+		fireEvent.click(screen.getByRole("button", { name: "Inhalt suchen" }));
+		const input = await screen.findByRole("searchbox", {
+			name: "Inhalt suchen",
+		});
+		expect(input.getAttribute("placeholder")).toBe("Inhalt suchen…");
+		fireEvent.change(input, { target: { value: "Dogs" } });
+		await waitFor(() =>
+			expect(screen.getByTestId("reference-reveal-notice").textContent).toBe(
+				"Dogs of the world gefunden",
+			),
+		);
+		expect(englishLeft()).toEqual([]);
+	});
+
+	it("says the add drawer's sentence in German on an empty tree", async () => {
+		const user = userEvent.setup();
+		renderTree([], { labels: german });
+		await user.click(
+			await screen.findByRole("button", { name: "Add content" }),
+		);
+		await screen.findByTestId("reference-picker");
+		expect(screen.getByText("Als oberster Inhalt einfügen")).toBeTruthy();
+		expect(englishLeft()).toEqual([]);
+	});
+
+	it("says the add drawer's sentence in German after the last law", async () => {
+		const user = userEvent.setup();
+		renderTree(law(), { labels: german });
+		await screen.findByText("Cats of the world");
+		await user.click(screen.getByRole("button", { name: "Add content" }));
+		await screen.findByTestId("reference-picker");
+		expect(screen.getByText("Neben Ada Lovelace einfügen")).toBeTruthy();
+		expect(englishLeft()).toEqual([]);
+	});
+
+	it("says them in German in read mode", async () => {
+		renderTree(law(), { labels: german, mode: "read" });
+		await screen.findByText("Cats of the world");
+		expect(
+			screen.getByRole("button", { name: "Cats of the world zuklappen" }),
+		).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Alle zuklappen" })).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: "Inhalt suchen" }));
+		const input = await screen.findByRole("searchbox", {
+			name: "Inhalt suchen",
+		});
+		fireEvent.change(input, { target: { value: "Dogs" } });
+		await waitFor(() =>
+			expect(screen.getByTestId("reference-reveal-notice").textContent).toBe(
+				"Dogs of the world gefunden",
+			),
+		);
+		expect(englishLeft()).toEqual([]);
+	});
+
+	it("keeps today's English with no labels given", async () => {
+		renderTree(law());
+		await screen.findByText("Cats of the world");
+		expect(
+			screen.getByRole("button", { name: "Collapse Cats of the world" }),
+		).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Expand all" })).toBeTruthy();
+		const strips = screen.queryAllByTestId("reference-insert-strip");
+		fireEvent.focus(strips[0]);
+		await waitFor(() =>
+			expect(strips[0].getAttribute("aria-label")).toBe(
+				"Insert as a sibling of Cats of the world",
+			),
+		);
+		expect(
+			screen.getByRole("button", { name: "Find a Reference" }),
+		).toBeTruthy();
+	});
+});
+
 describe("ManipulationTreeField with 10,000 nodes", () => {
 	it("mounts only the visible rows and renders within the budget", async () => {
 		const catalogue = fakeCatalogue(SIZE);
