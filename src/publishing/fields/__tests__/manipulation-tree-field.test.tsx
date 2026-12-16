@@ -164,23 +164,25 @@ async function openMenu(
 	// Wait for the menu to open without clicking again: a second click from
 	// inside a polling waitFor could land after the first click opened the
 	// menu but before aria-expanded said so, and close it again; the polls
-	// then alternate open and closed until the timeout (#553). Only once
-	// this wait has failed was the click really swallowed, and it is asked
-	// again exactly once.
+	// then alternate open and closed until the timeout (#553). Once this
+	// wait has failed, the click is taken as swallowed and asked again
+	// exactly once — unless the trigger says open by now (its content only
+	// slow to mount), where a click would close it. The two waits split the
+	// 5s the single wait had before, so a failure costs no more than it did.
+	const awaitOpen = (timeout: number) =>
+		waitFor(() => contentOfOpenMenu(getTrigger(), label), { timeout });
 	try {
-		return await waitFor(() => openMenuContent(getTrigger(), label), {
-			timeout: 1_500,
-		});
+		return await awaitOpen(1_500);
 	} catch {
-		await user.click(getTrigger());
-		return waitFor(() => openMenuContent(getTrigger(), label), {
-			timeout: 3_500,
-		});
+		if (getTrigger().getAttribute("aria-expanded") !== "true") {
+			await user.click(getTrigger());
+		}
+		return awaitOpen(3_500);
 	}
 }
 
 /** The content of the menu a trigger controls; throws while it is not open. */
-function openMenuContent(
+function contentOfOpenMenu(
 	trigger: HTMLElement,
 	label: string | null,
 ): HTMLElement {
