@@ -899,6 +899,44 @@ describe("ManipulationTreeField leaving out", { timeout: 20_000 }, () => {
 		expect(dimmed("Dogs of the world")).toBe(false);
 	});
 
+	it("offers no bring-back on an uncovered left-out node inside a replacement's run (#518)", async () => {
+		const user = userEvent.setup();
+		// Grace Hopper replaces itself and Catalogues explained; Dogs of the
+		// world lies between them, left out but not covered: bringing it back
+		// would show a node inside the run, which its `covers` refuses.
+		renderTree([
+			node("article-1", {
+				pin: "article-1-r2",
+				children: [
+					node("author-2", {
+						origin: "toc",
+						pin: "r",
+						intent: "replace",
+						with: { id: "author-1", pin: "r" },
+						covers: ["n-article-3"],
+					}),
+					node("article-2", {
+						origin: "manual",
+						pin: "r",
+						intent: "exclude",
+						mode: "itemWithChildren",
+					}),
+					node("article-3", {
+						origin: "toc",
+						pin: "r",
+						intent: "exclude",
+						mode: "itemWithChildren",
+					}),
+				],
+			}),
+		]);
+		await screen.findByText("Catalogues explained");
+		const menu = await menuOf(user, "Dogs of the world");
+		expect(menu).toContain("Delete");
+		expect(menu).not.toContain("Bring back");
+		expect(menu.filter((label) => label?.startsWith("Leave out"))).toEqual([]);
+	});
+
 	it("leaves out every selected node in one action, and offers no root to select", async () => {
 		const user = userEvent.setup();
 		renderTree(sections());
