@@ -596,9 +596,8 @@ function twoLaws(): ManipulationNode[] {
 	];
 }
 
-// A keyboard drag is a dozen act() flushes of a whole SpecForm; on a loaded
-// machine one test of several drags passes the default 5s while doing nothing
-// wrong, so this block allows more, as the gate's `test:gate` does.
+// A pick, a toc answer and a dialog through a whole SpecForm: as the other
+// blocks of this file, more than the default 5s on a loaded machine.
 describe("ManipulationTreeField caps on an expansion", {
 	timeout: 20_000,
 }, () => {
@@ -738,6 +737,9 @@ describe("ManipulationTreeField caps on an expansion", {
 	});
 });
 
+// A keyboard drag is a dozen act() flushes of a whole SpecForm; on a loaded
+// machine one test of several drags passes the default 5s while doing nothing
+// wrong, so this block allows more, as the gate's `test:gate` does.
 describe("ManipulationTreeField moves", { timeout: 20_000 }, () => {
 	afterEach(() => {
 		vi.restoreAllMocks();

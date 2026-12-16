@@ -93,7 +93,9 @@ export interface ExpansionCapBreach {
  * report only on submit. Asking here lets the Field warn before the value
  * changes. The caps are taken as `referenceItemCap` and
  * `referenceDepthCeiling` read them: absent is no cap, and the ceiling is a
- * depth index, roots being 0.
+ * depth index, roots being 0. The answer's `depth` is in levels again, as
+ * `max_depth` counts them, because that is what the Author configured and
+ * reads in the warning.
  */
 export function expansionCapBreach({
 	node,
@@ -127,6 +129,20 @@ export function expansionCapBreach({
 		breach.depth = { levels: depth + deepest + 1, cap: depthCeiling + 1 };
 	}
 	return breach.items || breach.depth ? breach : null;
+}
+
+/** How many References a stored value holds for `max_items`: every array
+ * item at every level, a malformed one too, as `ReferenceTreeZodArray`
+ * counts — the rows a tree reads back drop what is not a Reference, and a
+ * warning counting those would stay silent where submit fails. */
+export function storedTreeSize(value: unknown): number {
+	if (!Array.isArray(value)) return 0;
+	let count = 0;
+	for (const item of value) {
+		count++;
+		if (isPlainObject(item)) count += storedTreeSize(item.children);
+	}
+	return count;
 }
 
 function isTocNode(value: unknown): value is TocNode {

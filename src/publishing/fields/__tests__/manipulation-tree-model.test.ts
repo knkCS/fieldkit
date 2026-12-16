@@ -38,6 +38,7 @@ import {
 	replacementOf,
 	selectionRun,
 	shrinkRun,
+	storedTreeSize,
 	topLevelContentIds,
 	withAnnotationAt,
 	withBroughtBackAt,
@@ -228,6 +229,19 @@ describe("expansionCapBreach", () => {
 			items: { adding: 4, total: 13, cap: 10 },
 			depth: { levels: 3, cap: 2 },
 		});
+	});
+});
+
+describe("storedTreeSize", () => {
+	it("counts every item at every level, a malformed one too, as the Schema does", () => {
+		expect(storedTreeSize(undefined)).toBe(0);
+		expect(
+			storedTreeSize([
+				{ _id: "a", id: "x", intent: "include", children: [{ _id: "b" }, 7] },
+				"broken",
+				{ children: [{ _id: "c" }] },
+			]),
+		).toBe(6);
 	});
 });
 

@@ -80,6 +80,7 @@ import {
 	replaceable,
 	replacementOf,
 	selectionRun,
+	storedTreeSize,
 	topLevelContentIds,
 	withAnnotationAt,
 	withBroughtBackAt,
@@ -485,7 +486,7 @@ export function ManipulationTreeField({
 						const breach = expansionCapBreach({
 							node,
 							depth,
-							treeSize: readReferenceTree(getValues(accessor)).length,
+							treeSize: storedTreeSize(getValues(accessor)),
 							itemCap,
 							depthCeiling,
 						});
