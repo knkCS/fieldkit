@@ -179,6 +179,15 @@ describe.each([
 	});
 });
 
+/**
+ * Find's waits (a Reveal, the counter, focus moving into and out of the search,
+ * the search closing) and Collapse all after a Reveal settle across anker's
+ * debounce and several re-renders of the Field. waitFor's default 1s held on an idle machine but
+ * timed out under load (test:gate on a busy machine, several lanes running
+ * the suite at once), so these waits get room of their own (#512).
+ */
+const FIND_WAIT = { timeout: 5000 };
+
 const FIND = "Find a Reference";
 
 /** The row on screen showing `name`, whichever renderer draws it. */
@@ -197,7 +206,7 @@ async function expectCount(expected: string) {
 		expect(screen.getByTestId("reference-find-count")).toHaveTextContent(
 			expected,
 		);
-	});
+	}, FIND_WAIT);
 }
 
 describe.each([
@@ -226,10 +235,14 @@ describe.each([
 
 		fireEvent.click(screen.getByRole("button", { name: FIND }));
 
-		const input = await screen.findByRole("searchbox", { name: FIND });
+		const input = await screen.findByRole(
+			"searchbox",
+			{ name: FIND },
+			FIND_WAIT,
+		);
 		await waitFor(() => {
 			expect(input).toHaveFocus();
-		});
+		}, FIND_WAIT);
 	});
 
 	it("opens on / while the Field has focus", async () => {
@@ -240,10 +253,14 @@ describe.each([
 
 		fireEvent.keyDown(fold, { key: "/" });
 
-		const input = await screen.findByRole("searchbox", { name: FIND });
+		const input = await screen.findByRole(
+			"searchbox",
+			{ name: FIND },
+			FIND_WAIT,
+		);
 		await waitFor(() => {
 			expect(input).toHaveFocus();
-		});
+		}, FIND_WAIT);
 	});
 
 	it("reveals a match inside a folded branch, counts and steps through the matches", async () => {
@@ -252,7 +269,11 @@ describe.each([
 		expect(rowNamed(mode, "Content 20")).toBeNull();
 
 		fireEvent.click(screen.getByRole("button", { name: FIND }));
-		const input = await screen.findByRole("searchbox", { name: FIND });
+		const input = await screen.findByRole(
+			"searchbox",
+			{ name: FIND },
+			FIND_WAIT,
+		);
 		fireEvent.change(input, { target: { value: "Content 20" } });
 
 		await waitFor(() => {
@@ -260,7 +281,7 @@ describe.each([
 				"data-revealed",
 				"true",
 			);
-		});
+		}, FIND_WAIT);
 		await expectCount("1 of 1");
 
 		// "Content 2" answers 2, 20 … 25 — seven, in tree order.
@@ -273,7 +294,7 @@ describe.each([
 				"data-revealed",
 				"true",
 			);
-		});
+		}, FIND_WAIT);
 		fireEvent.click(screen.getByRole("button", { name: "Previous match" }));
 		await expectCount("1 of 7");
 	});
@@ -282,7 +303,11 @@ describe.each([
 		renderTree(mode, 3);
 		await screen.findByText("Content 1");
 		fireEvent.click(screen.getByRole("button", { name: FIND }));
-		const input = await screen.findByRole("searchbox", { name: FIND });
+		const input = await screen.findByRole(
+			"searchbox",
+			{ name: FIND },
+			FIND_WAIT,
+		);
 		fireEvent.change(input, { target: { value: "Content 2" } });
 		await expectCount("1 of 1");
 
@@ -299,6 +324,6 @@ describe.each([
 		fireEvent.keyDown(input, { key: "Escape" });
 		await waitFor(() => {
 			expect(screen.queryByRole("searchbox", { name: FIND })).toBeNull();
-		});
+		}, FIND_WAIT);
 	});
 });
