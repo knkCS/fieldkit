@@ -21,6 +21,7 @@ import {
 	isDeletable,
 	isOutdatedPin,
 	leaveOutOptions,
+	leavesRunsHolding,
 	leftOut,
 	losesValues,
 	MANIPULATION_COUNTERS,
@@ -1607,5 +1608,84 @@ describe("leaving out beside a replacement's run (#518)", () => {
 			}
 		}
 		expect(offered).toBeGreaterThan(0);
+	});
+});
+
+describe("leaving out several nodes at once (#543)", () => {
+	// `a1`'s run fails: `x` and `y` show inside its stretch. `b`'s run holds
+	// and covers `c`. Leaving out `x` or `y` alone keeps `a1`'s failing, so
+	// each is offered; leaving out both makes it hold and take `c` from `b`.
+	function value(): ManipulationNode[] {
+		return [
+			{
+				_id: "law",
+				id: "law",
+				intent: "include",
+				children: [
+					{
+						_id: "a1",
+						id: "a1",
+						intent: "replace",
+						with: { id: "na" },
+						covers: ["c"],
+					},
+					{ _id: "x", id: "x", intent: "include" },
+					{ _id: "y", id: "y", intent: "include" },
+					{
+						_id: "b",
+						id: "b",
+						intent: "replace",
+						with: { id: "na" },
+						covers: ["c"],
+					},
+					{ _id: "c", id: "c", intent: "exclude" },
+				],
+			},
+		];
+	}
+
+	it("allows each node alone", () => {
+		const guard = coversGuard(value());
+		expect(guard.keeps("x", "itemWithChildren")).toBe(true);
+		expect(guard.keeps("y", "itemWithChildren")).toBe(true);
+		expect(leavesRunsHolding(value(), [[0, 1]], "itemWithChildren")).toBe(true);
+		expect(leavesRunsHolding(value(), [[0, 2]], "itemWithChildren")).toBe(true);
+	});
+
+	it("refuses both together, which makes a run claim a node another covers", () => {
+		expect(
+			leavesRunsHolding(
+				value(),
+				[
+					[0, 1],
+					[0, 2],
+				],
+				"itemWithChildren",
+			),
+		).toBe(false);
+	});
+
+	it("allows several nodes that touch no run", () => {
+		const tree: ManipulationNode[] = [
+			{
+				_id: "law",
+				id: "law",
+				intent: "include",
+				children: [
+					{ _id: "x", id: "x", intent: "include" },
+					{ _id: "y", id: "y", intent: "include" },
+				],
+			},
+		];
+		expect(
+			leavesRunsHolding(
+				tree,
+				[
+					[0, 0],
+					[0, 1],
+				],
+				"itemOnly",
+			),
+		).toBe(true);
 	});
 });

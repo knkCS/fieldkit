@@ -71,6 +71,7 @@ import {
 	isMoved,
 	isOutdatedPin,
 	leaveOutOptions,
+	leavesRunsHolding,
 	losesValues,
 	manipulationDropBounds,
 	manipulationMarks,
@@ -387,6 +388,16 @@ export function ManipulationTreeField({
 	const selection = rows.filter(
 		(row) => selected.has(row.reference._id) && selectable(row),
 	);
+	// Each selected node passing the guard alone is not enough: together they
+	// can make a failing run hold and claim a node another run covers (#543).
+	// One node is what `selectable` asked already.
+	const selectionLeavable =
+		selection.length < 2 ||
+		leavesRunsHolding(
+			entries,
+			selection.map((row) => row.path),
+			"itemWithChildren",
+		);
 	const nameOf = (row: ReferenceRow) =>
 		names[row.reference.id] ?? row.reference.id;
 	// The run the selection forms, if it forms one: what "Replace selected"
@@ -549,13 +560,12 @@ export function ManipulationTreeField({
 					const apply = () => {
 						// Read when applied, not when asked: a confirmation applies
 						// later, and the value may have moved on meanwhile.
-						formField.onChange(
-							withLeftOutAt(
-								getValues(accessor),
-								targets.map((row) => row.path),
-								mode,
-							),
-						);
+						const current = getValues(accessor);
+						const paths = targets.map((row) => row.path);
+						// Refused as a whole when together the nodes break a run
+						// that holds now, which none may do alone (#543).
+						if (!leavesRunsHolding(current, paths, mode)) return;
+						formField.onChange(withLeftOutAt(current, paths, mode));
 						setSelected(new Set());
 					};
 					const losing = targets.filter((row) =>
@@ -807,6 +817,7 @@ export function ManipulationTreeField({
 										<Button
 											size="xs"
 											variant="outline"
+											disabled={!selectionLeavable}
 											onClick={() =>
 												requestLeaveOut(selection, "itemWithChildren")
 											}

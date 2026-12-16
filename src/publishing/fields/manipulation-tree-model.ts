@@ -563,6 +563,28 @@ export function coversGuard(value: unknown): CoversGuard {
 	};
 }
 
+/**
+ * Whether leaving every node at `paths` out in `mode`, in one change, breaks
+ * no run that holds now — {@link CoversGuard.keeps} over a whole selection.
+ * Each node passing that guard alone is not enough: hiding two nodes inside a
+ * failing run's stretch can make the run hold, and it then claims a node a
+ * later run covers, which no single one of them does (#543). So the combined
+ * result is tried against the value's rule itself ({@link coversFailures});
+ * as for one node, a run failing already is no reason to refuse.
+ */
+export function leavesRunsHolding(
+	value: unknown,
+	paths: readonly (readonly number[])[],
+	mode: ManipulationMode,
+): boolean {
+	const entries: unknown[] = Array.isArray(value) ? value : [];
+	const key = (path: readonly (string | number)[]) => path.join("/");
+	const before = new Set(coversFailures(entries).map(key));
+	return coversFailures(withLeftOutAt(entries, paths, mode)).every((failure) =>
+		before.has(key(failure)),
+	);
+}
+
 /** Each `_id`'s index path — the first node holding it, as the runs read. */
 function idPaths(entries: readonly unknown[]): Map<string, number[]> {
 	const paths = new Map<string, number[]>();

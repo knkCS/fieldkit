@@ -1151,6 +1151,57 @@ describe("ManipulationTreeField leaving out", { timeout: 20_000 }, () => {
 		expect(screen.queryByRole("button", { name: /selected/ })).toBeNull();
 	});
 
+	it("refuses leaving out a selection that together breaks another run (#543)", async () => {
+		const user = userEvent.setup();
+		// Grace Hopper's run fails: Dogs of the world and Catalogues explained
+		// show inside it. Ada Lovelace's run holds and covers article-9.
+		// Leaving out either alone keeps Grace Hopper's run failing, so each
+		// is offered; both together would make it hold and take article-9
+		// from Ada Lovelace's run.
+		const value = [
+			node("article-1", {
+				pin: "article-1-r2",
+				children: [
+					node("author-2", {
+						origin: "toc",
+						intent: "replace",
+						with: { id: "x", pin: "r" },
+						covers: ["n-article-9"],
+					}),
+					node("article-2", { origin: "toc" }),
+					node("article-3", { origin: "toc" }),
+					node("author-1", {
+						origin: "toc",
+						intent: "replace",
+						with: { id: "x", pin: "r" },
+						covers: ["n-article-9"],
+					}),
+					node("article-9", {
+						origin: "toc",
+						intent: "exclude",
+						mode: "itemWithChildren",
+					}),
+				],
+			}),
+		];
+		renderTree(value);
+		await screen.findByText("Catalogues explained");
+		const before = stored();
+		select("Select Dogs of the world");
+		const alone = await screen.findByRole("button", {
+			name: "Leave out 1 selected",
+		});
+		expect((alone as HTMLButtonElement).disabled).toBe(false);
+		select("Select Catalogues explained");
+		const both = await screen.findByRole("button", {
+			name: "Leave out 2 selected",
+		});
+		expect((both as HTMLButtonElement).disabled).toBe(true);
+		fireEvent.click(both);
+		await user.click(both);
+		expect(stored()).toEqual(before);
+	});
+
 	it("asks before leaving out a node with values; cancelling changes nothing", async () => {
 		const user = userEvent.setup();
 		renderTree(
