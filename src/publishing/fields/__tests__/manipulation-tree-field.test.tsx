@@ -1685,11 +1685,15 @@ describe("ManipulationTreeField annotating", { timeout: 30_000 }, () => {
 		expect(stored()[0].children?.[0]).not.toHaveProperty("values");
 
 		// Unticked and ticked again: back at its default, and given all the same.
+		// By fireEvent, as `select()` does: user-event's focus on Zag's hidden
+		// input later blurs into a PointerEvent jsdom cannot construct.
 		await choose(user, "Dogs of the world", "Editorial details");
 		const drawer = await screen.findByTestId("manipulation-annotation-drawer");
 		const box = within(drawer).getByLabelText(/Ohne Seitenzahl/);
-		await user.click(box);
-		await user.click(box);
+		fireEvent.click(box);
+		await waitFor(() => expect((box as HTMLInputElement).checked).toBe(false));
+		fireEvent.click(box);
+		await waitFor(() => expect((box as HTMLInputElement).checked).toBe(true));
 		await user.click(screen.getByRole("button", { name: "Save" }));
 		await waitFor(() =>
 			expect(stored()[0].children?.[0]).toMatchObject({
@@ -1705,7 +1709,7 @@ describe("ManipulationTreeField annotating", { timeout: 30_000 }, () => {
 		// own, so the node is `include` again.
 		await choose(user, "Dogs of the world", "Editorial details");
 		const again = await screen.findByTestId("manipulation-annotation-drawer");
-		await user.click(within(again).getByLabelText(/Ohne Seitenzahl/));
+		fireEvent.click(within(again).getByLabelText(/Ohne Seitenzahl/));
 		await user.click(screen.getByRole("button", { name: "Save" }));
 		await waitFor(() =>
 			expect(stored()[0].children?.[0].intent).toBe("include"),
