@@ -2491,3 +2491,138 @@ describe("ManipulationTreeField counters and filter", {
 		await screen.findByText("No matches");
 	});
 });
+
+describe("ManipulationTreeRead's Reference Spec values", {
+	timeout: 30_000,
+}, () => {
+	function specField(
+		name: string,
+		accessor: string,
+		fieldType = "text",
+		extra: Partial<Field["config"]> = {},
+	): Field {
+		return {
+			field_type: fieldType,
+			config: {
+				name,
+				api_accessor: accessor,
+				required: false,
+				instructions: "",
+				...extra,
+			},
+			settings: {},
+			children: null,
+			system: false,
+		} as Field;
+	}
+
+	/** A Title's Field whose laws (`article`) follow a linked Reference Spec —
+	 * Verlegerdaten and a reference filter — and every other target the
+	 * embedded `spec`. */
+	function titleField(): Field {
+		return treeField({
+			blueprints: [
+				{
+					blueprint: "article",
+					spec_blueprint: "verlegerdaten-r1",
+					spec: [
+						specField("Verlag", "verlag"),
+						specField("Ausgeschlossen", "filter", "reference_filter"),
+					],
+				},
+				{ blueprint: "author" },
+			],
+			spec: [specField("Notiz", "notiz")],
+		});
+	}
+
+	function values(row: HTMLElement): string[] {
+		return within(row)
+			.queryAllByTestId("manipulation-read-value")
+			.map((each) => each.textContent ?? "");
+	}
+
+	it("shows a top-level node's values, by the Reference Spec its Blueprint chooses", async () => {
+		const value = law();
+		value[0].values = { verlag: "Beck", filter: ["article-2", "article-3"] };
+		value[1].values = { notiz: "Vorab" };
+		renderTree(value, { mode: "read", field: titleField() });
+		await waitFor(() =>
+			expect(values(rowOf("Cats of the world"))).toEqual([
+				expect.stringMatching(/Verlag.*Beck/),
+				expect.stringMatching(/Ausgeschlossen.*article-2.*article-3/),
+			]),
+		);
+		await waitFor(() =>
+			expect(values(rowOf("Ada Lovelace"))).toEqual([
+				expect.stringMatching(/Notiz.*Vorab/),
+			]),
+		);
+		expect(screen.queryByRole("button", { name: /^Actions for/ })).toBeNull();
+		expect(screen.queryByRole("button", { name: /^Edit/ })).toBeNull();
+		expect(screen.queryByRole("textbox", { name: /Verlag/ })).toBeNull();
+	});
+
+	it("leaves out a Field whose Condition does not hold in the node's values", async () => {
+		const field = treeField({
+			spec: [
+				specField("Verlag", "verlag"),
+				specField("Auflage", "auflage", "text", {
+					condition: { field: "verlag", operator: "eq", value: "Beck" },
+				}),
+			],
+		});
+		const value = law();
+		value[0].values = { verlag: "Nomos", auflage: "3" };
+		value[1].values = { verlag: "Beck", auflage: "5" };
+		renderTree(value, { mode: "read", field });
+		await waitFor(() =>
+			expect(values(rowOf("Ada Lovelace"))).toEqual([
+				expect.stringMatching(/Verlag.*Beck/),
+				expect.stringMatching(/Auflage.*5/),
+			]),
+		);
+		expect(values(rowOf("Cats of the world"))).toEqual([
+			expect.stringMatching(/Verlag.*Nomos/),
+		]);
+	});
+
+	it("renders a node without values as before", async () => {
+		renderTree(law(), { mode: "read", field: titleField() });
+		await screen.findByText("Cats of the world");
+		expect(screen.queryAllByTestId("manipulation-read-value")).toEqual([]);
+		expect(rows()).toHaveLength(4);
+	});
+
+	it("renders a node whose values are all Unset as one without values", async () => {
+		const value = law();
+		value[0].values = { verlag: "", filter: [] };
+		renderTree(value, { mode: "read", field: titleField() });
+		await screen.findByText("Cats of the world");
+		expect(screen.queryAllByTestId("manipulation-read-value")).toEqual([]);
+	});
+
+	it("shows an annotated node's annotation, not as Reference Spec values", async () => {
+		const value = law();
+		value[0].children = [
+			node("article-2", {
+				intent: "annotate",
+				pin: "r",
+				values: { verlag: "Nicht hier" },
+			}),
+		];
+		renderTree(value, {
+			mode: "read",
+			field: treeField({
+				spec: [specField("Verlag", "verlag")],
+				annotation_spec: [specField("Verlag", "verlag")],
+			}),
+		});
+		await screen.findByText("Dogs of the world");
+		expect(values(rowOf("Dogs of the world"))).toEqual([]);
+		expect(
+			within(rowOf("Dogs of the world")).getByTestId("manipulation-annotation")
+				.textContent,
+		).toBe("Nicht hier");
+	});
+});
