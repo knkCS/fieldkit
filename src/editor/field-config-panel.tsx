@@ -99,6 +99,8 @@ export type PanelLabels = Pick<
 	| "settingsRemoveItem"
 	| "settingsNotSet"
 	| "settingsReadOnly"
+	// The padlock of a setting frozen without a reason (setting-lock.tsx).
+	| "settingLocked"
 	// The choice types' settings editor (ChoiceSettingsLabels).
 	| "choiceOptions"
 	| "choiceOptionsEmpty"

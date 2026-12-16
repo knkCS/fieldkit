@@ -26,6 +26,7 @@ import { EditorToolbar } from "./editor-toolbar";
 import { FieldConfigPanel } from "./field-config-panel";
 import { DEFAULT_CHOICE_SETTINGS_LABELS } from "./field-settings/choice-settings";
 import { DEFAULT_REFERENCE_SETTINGS_LABELS } from "./field-settings/reference-settings-labels";
+import { DEFAULT_SETTING_LOCKED_LABEL } from "./field-settings/setting-lock";
 import { TryItView } from "./try-it-view";
 import { useSpecDraft } from "./use-spec-draft";
 
@@ -147,6 +148,10 @@ export interface EditorLabels {
 	settingsNotSet?: string;
 	/** Generic settings form: the note under a setting it can only show. */
 	settingsReadOnly?: string;
+	/** Every settings editor: accessible name of the padlock beside a setting
+	 * the Consumer froze without a reason (ADR-0011). A reason given is shown
+	 * as the Consumer wrote it and never translated. */
+	settingLocked?: string;
 	/** The choice types' settings editor (select, radio, checkboxes,
 	 * ADR-0028): its caption, empty state and add button. */
 	choiceOptions?: string;
@@ -372,6 +377,7 @@ export const DEFAULT_EDITOR_LABELS: Required<EditorLabels> = {
 	settingsRemoveItem: "Remove",
 	settingsNotSet: "Not set",
 	settingsReadOnly: "This setting can't be edited here — shown as stored.",
+	settingLocked: DEFAULT_SETTING_LOCKED_LABEL,
 	...DEFAULT_CHOICE_SETTINGS_LABELS,
 	...DEFAULT_REFERENCE_SETTINGS_LABELS,
 	panelChildren: "Children",

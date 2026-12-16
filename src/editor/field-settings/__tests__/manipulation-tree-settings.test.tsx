@@ -296,6 +296,25 @@ describe("ManipulationTreeSettingsEditor in the config panel", () => {
 		expect(screen.getByLabelText(/Pin references to/)).not.toBeDisabled();
 	});
 
+	it("names a padlock without a reason by the host's settingLocked label", async () => {
+		const user = userEvent.setup();
+		renderPanel(
+			// No reason: only reachable from a hand-authored Spec, but the lock
+			// still holds and the padlock is then the whole message.
+			treeField(undefined, [
+				{ key: "replacement_blueprints" } as LockedSetting,
+			]),
+			{ ...DEFAULT_EDITOR_LABELS, settingLocked: "Gesperrt" },
+		);
+		await openTypeSettings(user);
+
+		const lock = await screen.findByTestId(
+			"setting-locked-replacement_blueprints",
+		);
+		expect(within(lock).getByLabelText("Gesperrt")).toBeInTheDocument();
+		expect(within(lock).queryByLabelText("Locked")).toBeNull();
+	});
+
 	it("saves settings that pass validateSpec with the publishing types", async () => {
 		const user = userEvent.setup();
 		renderPanel();

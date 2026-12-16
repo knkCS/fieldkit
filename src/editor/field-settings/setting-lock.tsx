@@ -26,6 +26,17 @@ const NOTHING_FROZEN: LockedSetting[] = [];
 
 const SettingLockContext = createContext<LockedSetting[]>(NOTHING_FROZEN);
 
+/** The padlock's accessible name when no reason stands beside it: English
+ * unless the host says otherwise, so a control mounted outside the config
+ * panel still names its padlock. `EditorLabels.settingLocked` overrides it. */
+export const DEFAULT_SETTING_LOCKED_LABEL = "Locked";
+
+/** A context of its own beside the frozen list, so `useSettingLock`'s answer —
+ * and every control memoised on it — does not change with the host's labels. */
+const SettingLockedLabelContext = createContext<string>(
+	DEFAULT_SETTING_LOCKED_LABEL,
+);
+
 /** What `useSettingLock` tells a control about the setting it edits. */
 export interface SettingLock {
 	/** The settings key asked about — carried back so a control can render the
@@ -41,6 +52,10 @@ export interface SettingLockProviderProps {
 	/** Straight from the Field's `config.locked_settings`. Absent means nothing
 	 * is frozen, which is the ordinary case. */
 	locked: LockedSetting[] | undefined;
+	/** The padlock's accessible name where the Consumer froze a setting
+	 * without a reason — the host's `EditorLabels.settingLocked`. Absent means
+	 * `"Locked"`. */
+	lockedLabel?: string;
 	children: ReactNode;
 }
 
@@ -53,12 +68,15 @@ export interface SettingLockProviderProps {
  */
 export function SettingLockProvider({
 	locked,
+	lockedLabel = DEFAULT_SETTING_LOCKED_LABEL,
 	children,
 }: SettingLockProviderProps) {
 	const value = Array.isArray(locked) ? locked : NOTHING_FROZEN;
 	return (
 		<SettingLockContext.Provider value={value}>
-			{children}
+			<SettingLockedLabelContext.Provider value={lockedLabel}>
+				{children}
+			</SettingLockedLabelContext.Provider>
 		</SettingLockContext.Provider>
 	);
 }
@@ -92,7 +110,8 @@ export function useSettingLock(settingsKey: string): SettingLock {
  * The reason is displayed **as given**. It is deliberately not routed through
  * the editor's `labels` tables: only the Consumer can say "12 contents use this
  * blueprint", and fieldkit never sees that string among its own translations
- * (ADR-0011).
+ * (ADR-0011). The padlock's own name, which is fieldkit's string, is: it comes
+ * from `EditorLabels.settingLocked` through `SettingLockProvider`.
  *
  * `reason` is required on `LockedSetting`, so the no-reason branch below is
  * only reachable from a hand-authored Spec that omitted it. The lock still
@@ -101,6 +120,7 @@ export function useSettingLock(settingsKey: string): SettingLock {
  * the Consumer's to get right.
  */
 export function SettingLockReason({ lock }: { lock: SettingLock }) {
+	const lockedLabel = useContext(SettingLockedLabelContext);
 	if (!lock.locked) return null;
 	return (
 		<Flex
@@ -116,7 +136,7 @@ export function SettingLockReason({ lock }: { lock: SettingLock }) {
 			<Lock
 				size={12}
 				aria-hidden={lock.reason ? "true" : undefined}
-				aria-label={lock.reason ? undefined : "Locked"}
+				aria-label={lock.reason ? undefined : lockedLabel}
 			/>
 			{lock.reason && (
 				<Text fontSize="xs" color="fg.muted">

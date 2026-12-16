@@ -521,7 +521,10 @@ stays exported for the types still without a UI. Strings come through
 Its settings editor's strings, the Reference settings' it shares and the
 Blueprint picker's defaults are new, optional `EditorLabels` keys (#522):
 `reference*`, `manipulationTree*` and `blueprintPicker*` (`spec-editor.mdx`);
-nothing to migrate, the English stays the default.
+nothing to migrate, the English stays the default. So is `settingLocked`
+(#544), the accessible name of the padlock beside a setting locked without a
+`reason`, in every settings editor; `SettingLockProvider` takes it as its
+optional `lockedLabel` (default `"Locked"`).
 
 ### `@knkcs/fieldkit/rich-text` (#278)
 
