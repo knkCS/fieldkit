@@ -17,6 +17,7 @@ import { referenceSpecFor } from "../../schema/reference";
 import { declaredReferenceFields } from "../../schema/reference-spec";
 import { readReferenceTree } from "../../schema/reference-tree";
 import type { Field } from "../../schema/types";
+import { isPlainObject, isUnset } from "../../schema/unset";
 import type { ManipulationTreeSettings } from "../field-types/manipulation-tree";
 import {
 	fillLabel,
@@ -185,10 +186,13 @@ export function ManipulationTreeRead({
 					// annotation, read beside its name already. A node holding no
 					// values reads as it did before it could show any: a row of
 					// empty Fields under every law of a Title is noise.
-					const specFields =
+					const values =
 						referenceValuesEditable(row) && holdsValues(row.reference.values)
-							? shownInRecord(askedFor(row.reference.id), row.reference.values)
-							: [];
+							? row.reference.values
+							: undefined;
+					const specFields = values
+						? shownInRecord(askedFor(row.reference.id), values)
+						: [];
 					const content = (
 						<ManipulationRowContent
 							name={context.defaultContent}
@@ -209,13 +213,13 @@ export function ManipulationTreeRead({
 							}
 						/>
 					);
-					if (specFields.length === 0) return content;
+					if (!values || specFields.length === 0) return content;
 					return (
 						<Flex direction="column" gap="1" minWidth="0">
 							{content}
 							<ManipulationReadValues
 								fields={specFields}
-								values={row.reference.values}
+								values={values}
 								renderChild={renderChild}
 							/>
 						</Flex>
@@ -238,13 +242,12 @@ export function ManipulationTreeRead({
 }
 ManipulationTreeRead.displayName = "ManipulationTreeRead";
 
-/** Whether a node's `values` hold anything: a record with a key. */
+/** Whether a node's `values` hold anything: a record with a value that is
+ * not Unset (ADR-0021) — `{verlag: ""}` holds as little as no record. */
 function holdsValues(values: unknown): values is Record<string, unknown> {
 	return (
-		values !== null &&
-		typeof values === "object" &&
-		!Array.isArray(values) &&
-		Object.keys(values).length > 0
+		isPlainObject(values) &&
+		Object.values(values).some((each) => !isUnset(each))
 	);
 }
 
@@ -261,7 +264,7 @@ function ManipulationReadValues({
 }: {
 	/** The Fields to show, the hidden ones already left out. */
 	fields: readonly Field[];
-	values: Record<string, unknown> | undefined;
+	values: Record<string, unknown>;
 	renderChild: ReadProps["renderChild"];
 }) {
 	return (
@@ -278,7 +281,7 @@ function ManipulationReadValues({
 						{specField.config.name}
 					</Text>
 					<Box minWidth="0">
-						{renderChild(specField, values?.[specField.config.api_accessor])}
+						{renderChild(specField, values[specField.config.api_accessor])}
 					</Box>
 				</Flex>
 			))}

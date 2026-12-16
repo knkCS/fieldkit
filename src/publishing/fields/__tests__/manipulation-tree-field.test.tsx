@@ -2594,6 +2594,14 @@ describe("ManipulationTreeRead's Reference Spec values", {
 		expect(rows()).toHaveLength(4);
 	});
 
+	it("renders a node whose values are all Unset as one without values", async () => {
+		const value = law();
+		value[0].values = { verlag: "", filter: [] };
+		renderTree(value, { mode: "read", field: titleField() });
+		await screen.findByText("Cats of the world");
+		expect(screen.queryAllByTestId("manipulation-read-value")).toEqual([]);
+	});
+
 	it("shows an annotated node's annotation, not as Reference Spec values", async () => {
 		const value = law();
 		value[0].children = [
