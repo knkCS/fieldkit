@@ -125,6 +125,7 @@ export function ManipulationTreeRead({
 				onChange={IGNORE_WRITES}
 				reveal={reveal}
 				label={field.config.name}
+				fallbackLabel={labels.tree}
 				labelActions={
 					<ReferenceFind
 						rows={shown}

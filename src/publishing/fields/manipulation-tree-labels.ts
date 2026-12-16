@@ -13,6 +13,9 @@ import { useFieldTypeLabels } from "../../renderer/field-type-labels";
  * belong to.
  */
 export interface ManipulationTreeLabels {
+	/** What a long tree's scroll box is called for a screen reader where the
+	 * Field has no name. */
+	tree?: string;
 	/** The Add control, which opens the picker and appends a top-level node. */
 	addContent?: string;
 	/** What an empty tree says. */
@@ -143,6 +146,11 @@ export interface ManipulationTreeLabels {
 	valuesTitle?: string;
 	/** What `{spec}` reads where the Reference Spec has no name. */
 	values?: string;
+	/** The values drawer's closing button. */
+	valuesDone?: string;
+	/** What the values drawer says when the Reference Spec asks for
+	 * nothing. */
+	valuesEmpty?: string;
 	/** The row action opening a node's editorial details (the Field's
 	 * `annotation_spec`). */
 	editorialDetails?: string;
@@ -186,6 +194,9 @@ export interface ManipulationTreeLabels {
 	reexpandNothing?: string;
 	/** The dialog's confirming button. */
 	reexpandConfirm?: string;
+	/** A section of the re-expansion dialog, counted: `{heading}` (one of
+	 * the `reexpand…` headings below), `{count}` (the entries it lists). */
+	reexpandSection?: string;
 	/** The heading of the nodes the new table of contents brings. */
 	reexpandAdded?: string;
 	/** The heading of the nodes it no longer lists. */
@@ -236,6 +247,7 @@ export interface ManipulationTreeLabels {
 
 export const DEFAULT_MANIPULATION_TREE_LABELS: Required<ManipulationTreeLabels> =
 	{
+		tree: "References",
 		addContent: "Add content",
 		empty: "No contents yet.",
 		pickerTitle: "Add content",
@@ -301,6 +313,8 @@ export const DEFAULT_MANIPULATION_TREE_LABELS: Required<ManipulationTreeLabels> 
 		editNamedValues: "Edit {spec}",
 		valuesTitle: "{spec}: {name}",
 		values: "Values",
+		valuesDone: "Done",
+		valuesEmpty: "This reference carries no values.",
 		editorialDetails: "Editorial details",
 		editorialDetailsTitle: "Editorial details: {name}",
 		editorialDetailsHint:
@@ -324,6 +338,7 @@ export const DEFAULT_MANIPULATION_TREE_LABELS: Required<ManipulationTreeLabels> 
 		reexpandLoading: "Reading the table of contents…",
 		reexpandNothing: "Re-reading changes nothing.",
 		reexpandConfirm: "Apply",
+		reexpandSection: "{heading} ({count})",
 		reexpandAdded: "New",
 		reexpandRemoved: "Removed",
 		reexpandMoved: "Moved by the table of contents",

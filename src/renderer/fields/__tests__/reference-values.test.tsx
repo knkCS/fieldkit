@@ -15,6 +15,7 @@ import {
 } from "../../../test/fake-reference-adapter";
 import { FieldComponent } from "../../field-component";
 import { FieldKitProvider } from "../../provider";
+import { ReferenceValuesDrawer } from "../reference-values-drawer";
 
 const ACCESSOR = "related";
 
@@ -476,5 +477,56 @@ describe("values and the shape of the tree", () => {
 		// the count and the row are read from the same value the drawer writes.
 		const drawer = await openValues(user, "Content 1");
 		expect(within(drawer).getByLabelText(/Page/)).toHaveValue("one");
+	});
+});
+
+describe("the values drawer's own strings", () => {
+	function renderDrawer(
+		labels: { doneLabel?: string; emptyLabel?: string } = {},
+		referenceSpec: Field[] = [],
+	) {
+		const onClose = vi.fn();
+		function Harness() {
+			const methods = useForm({ defaultValues: { [ACCESSOR]: [] } });
+			return (
+				<ChakraProvider value={defaultSystem}>
+					<FormProvider {...methods}>
+						<ReferenceValuesDrawer
+							open
+							onClose={onClose}
+							referenceSpec={referenceSpec}
+							accessor={ACCESSOR}
+							path={[0]}
+							name="Cats of the world"
+							{...labels}
+						/>
+					</FormProvider>
+				</ChakraProvider>
+			);
+		}
+		render(<Harness />);
+		return onClose;
+	}
+
+	it("says today's English when given no labels", async () => {
+		renderDrawer();
+		expect(
+			await screen.findByText("This reference carries no values."),
+		).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Done" })).toBeTruthy();
+	});
+
+	it("says what its labels say", async () => {
+		const user = userEvent.setup();
+		const onClose = renderDrawer({
+			doneLabel: "Fertig",
+			emptyLabel: "Dieser Verweis trägt keine Werte.",
+		});
+		expect(
+			await screen.findByText("Dieser Verweis trägt keine Werte."),
+		).toBeTruthy();
+		expect(screen.queryByText("This reference carries no values.")).toBeNull();
+		await user.click(screen.getByRole("button", { name: "Fertig" }));
+		expect(onClose).toHaveBeenCalled();
 	});
 });

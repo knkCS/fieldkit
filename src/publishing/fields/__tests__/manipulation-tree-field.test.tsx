@@ -24,6 +24,7 @@ import {
 	type SpecFormLabels,
 } from "../../../renderer/spec-form/spec-form";
 import { builtInFieldTypes } from "../../../schema/field-types";
+import { REFERENCE_TREE_WINDOW_THRESHOLD } from "../../../schema/reference-tree";
 import type { Field } from "../../../schema/types";
 import { validateValue } from "../../../schema/validate-value";
 import {
@@ -909,6 +910,43 @@ describe("ManipulationTreeField with 10,000 nodes", () => {
 	}, 60_000);
 });
 
+describe("ManipulationTreeField's windowed scroll box", () => {
+	function windowedTree(): ManipulationNode[] {
+		return fakeCatalogue(REFERENCE_TREE_WINDOW_THRESHOLD + 1).map(
+			(content, index) =>
+				node(content.id, { _id: `n${String(index)}`, pin: `${content.id}-r1` }),
+		);
+	}
+	const unnamed = (): Field => {
+		const field = treeField();
+		return { ...field, config: { ...field.config, name: "" } };
+	};
+
+	it("is named after the Field", async () => {
+		renderTree(windowedTree());
+		expect(
+			await screen.findByRole("region", { name: "Composition" }),
+		).toBeTruthy();
+	});
+
+	it("falls back to SpecForm's labels when the Field has no name", async () => {
+		renderTree(windowedTree(), {
+			field: unnamed(),
+			labels: { fieldTypes: { manipulation_tree: { tree: "Inhalte" } } },
+		});
+		expect(await screen.findByRole("region", { name: "Inhalte" })).toBeTruthy();
+	});
+
+	it("falls back to the label in read mode too", async () => {
+		renderTree(windowedTree(), {
+			field: unnamed(),
+			mode: "read",
+			labels: { fieldTypes: { manipulation_tree: { tree: "Inhalte" } } },
+		});
+		expect(await screen.findByRole("region", { name: "Inhalte" })).toBeTruthy();
+	});
+});
+
 describe("ManipulationTreeField leaving out", { timeout: 20_000 }, () => {
 	/** A law with a section holding a paragraph, an annotated paragraph, and
 	 * a second law. */
@@ -1633,6 +1671,25 @@ describe("ManipulationTreeField annotating", { timeout: 30_000 }, () => {
 		);
 	});
 
+	it("closes the values drawer with the button SpecForm's labels name", async () => {
+		const user = userEvent.setup();
+		const field = treeField({ spec: [textField("Verlag", "verlag")] });
+		renderTree(law(), {
+			field,
+			labels: {
+				fieldTypes: { manipulation_tree: { valuesDone: "Fertig" } },
+			},
+		});
+		await screen.findByText("Cats of the world");
+		await choose(user, "Cats of the world", "Edit values");
+		await screen.findByTestId("reference-values-drawer");
+		expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
+		await user.click(screen.getByRole("button", { name: "Fertig" }));
+		await waitFor(() =>
+			expect(screen.queryByTestId("reference-values-drawer")).toBeNull(),
+		);
+	});
+
 	it("labels the values action after the linked Reference Spec", async () => {
 		const user = userEvent.setup();
 		const field = treeField({
@@ -2000,6 +2057,26 @@ describe("ManipulationTreeField re-expanding", { timeout: 30_000 }, () => {
 		// and the dialog opens again.
 		expect(document.body.style.pointerEvents).not.toBe("none");
 		await reexpandLaw(user);
+	});
+
+	it("counts each section of the diff through SpecForm's labels", async () => {
+		const user = userEvent.setup();
+		renderTree(composition(), {
+			adapter: tocAdapter([]),
+			labels: {
+				fieldTypes: {
+					manipulation_tree: {
+						reexpandAdded: "Neu",
+						reexpandSection: "{heading} – {count}",
+					},
+				},
+			},
+		});
+		const dialog = await reexpandLaw(user);
+		await waitFor(() =>
+			expect(within(dialog).getByText("Neu – 1")).toBeTruthy(),
+		);
+		expect(within(dialog).queryByText(/\(\d+\)/)).toBeNull();
 	});
 
 	it("applies the re-expanded tree on confirming, and the result is valid", async () => {
