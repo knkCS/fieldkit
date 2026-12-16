@@ -14,8 +14,13 @@ import meta, { Reexpand } from "../manipulation-tree-field.stories";
 afterEach(cleanup);
 
 /** The story is the place a reviewer sees Re-Expansion by hand; this keeps
- * it showing what it claims to: every section of the diff filled. */
-describe("the Reexpand story", { timeout: 30_000 }, () => {
+ * it showing what it claims to: every section of the diff filled.
+ *
+ * 60s, not the gate's 30s: the test renders the whole SpecForm, opens a menu
+ * and waits for the dialog. It took 23s on a quiet machine and ran past 30s
+ * twice under load (knkCS/fieldkit#525), so 30s added to the gate's
+ * load-sensitive failures. */
+describe("the Reexpand story", { timeout: 60_000 }, () => {
 	it("opens the diff with new, removed, moved and re-pinned entries", async () => {
 		const Story = composeStory(Reexpand, meta);
 		const user = userEvent.setup();
