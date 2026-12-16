@@ -9,12 +9,13 @@
 import { Stack, Text } from "@chakra-ui/react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { DrawerRoot } from "@knkcs/anker/components";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { FormConditionRecord } from "../../renderer/condition-record";
 import { FieldRenderer } from "../../renderer/field-renderer";
 import { useAdapterErrorReporter } from "../../renderer/hooks/use-adapter-error-reporter";
 import { useFieldKit } from "../../renderer/provider";
+import { conditionHolds } from "../../schema/condition";
 import { valueText } from "../../schema/content-walk";
 import type { FieldTypePlugin } from "../../schema/plugin";
 import {
@@ -125,29 +126,82 @@ export function linkedSpecName(
 	return entry?.spec_blueprint ? names[entry.spec_blueprint] : undefined;
 }
 
+/** Whether RHF's `dirtyFields` entry for one top-level key marks anything:
+ * `true` for a scalar, an object or array of such flags for a nested value. */
+function marksDirty(entry: unknown): boolean {
+	if (entry === true) return true;
+	if (Array.isArray(entry)) return entry.some(marksDirty);
+	if (entry && typeof entry === "object") {
+		return Object.values(entry).some(marksDirty);
+	}
+	return false;
+}
+
 /**
- * The values an Author gave: Unset stripped (ADR-0021), and so is a value
- * still at its Field's default. A boolean seeds `false` and a number may
- * seed `0`, and neither is Unset — without this, saving an untouched drawer
- * would annotate the node with defaults nobody chose, and a drawer holding
- * such a Field could never be cleared back to an `include`.
+ * The values an Author gave, Unset stripped (ADR-0021). What was given is
+ * judged by the draft form, never by equality with a Field's default (#520).
+ * A boolean seeds `false` and a number may seed `0`, neither Unset, and a
+ * comparison with the defaults kept an untouched drawer from annotating the
+ * node — but it also dropped a value an Author set equal to its default on
+ * purpose, and a required Field's default `handleSubmit` had just accepted,
+ * so the stored annotation then failed `validateValue`.
+ *
+ * So a key is given when `chosen` says so: the form marks it dirty, the
+ * Author changed it at all (set back to its default it is no longer dirty,
+ * yet it was chosen), or the node's annotation held it already.
+ *
+ * Given values that are all **blank** — each its type's own non-Unset seed,
+ * a boolean's `false` or a number's `0` — are no annotation: unticking the
+ * one box an annotation held clears it, as clearing a text does
+ * (annotate-a-node-of-a-title AC2). Only the type's seed is blank, never a
+ * Spec's `default_value`: a `true` given on purpose annotates.
+ *
+ * Once something is given, every required Field whose Condition holds
+ * (ADR-0032) keeps its value too, default or not, so the annotation passes
+ * `validateValue` on its own. Nothing given stays nothing, so an untouched
+ * drawer leaves an `include` as it is.
  */
 function givenValues(
 	values: Record<string, unknown>,
-	defaults: Record<string, unknown>,
+	{
+		spec,
+		plugins,
+		chosen,
+	}: {
+		spec: readonly Field[];
+		plugins: readonly FieldTypePlugin[];
+		chosen: (key: string) => boolean;
+	},
 ): Record<string, unknown> {
+	const fieldOf = new Map(
+		spec.map((field) => [field.config.api_accessor, field]),
+	);
+	const blank = (key: string, value: unknown): boolean => {
+		const field = fieldOf.get(key);
+		const seed = field
+			? plugins
+					.find((plugin) => plugin.id === field.field_type)
+					?.defaultValue?.(field as Field<unknown>)
+			: undefined;
+		// Only a primitive seed is compared: every object or array seed is Unset
+		// already, and a structural comparison would hang on key order.
+		return seed !== null && typeof seed !== "object" && value === seed;
+	};
 	const given: Record<string, unknown> = {};
 	for (const [key, value] of Object.entries(values)) {
+		if (!chosen(key)) continue;
 		const canonical = canonicalValue(value);
-		if (canonical === undefined) continue;
-		if (
-			key in defaults &&
-			JSON.stringify(canonicalValue(defaults[key])) ===
-				JSON.stringify(canonical)
-		) {
-			continue;
-		}
-		given[key] = canonical;
+		if (canonical !== undefined) given[key] = canonical;
+	}
+	if (Object.entries(given).every(([key, value]) => blank(key, value))) {
+		return {};
+	}
+	for (const field of spec) {
+		const key = field.config.api_accessor;
+		if (!field.config.required || key in given) continue;
+		if (!conditionHolds(field, values, spec)) continue;
+		const canonical = canonicalValue(values[key]);
+		if (canonical !== undefined) given[key] = canonical;
 	}
 	return given;
 }
@@ -183,17 +237,39 @@ export function ManipulationAnnotationDrawer({
 		() => zodResolver(specToZodSchema(spec, plugins)),
 		[spec, plugins],
 	);
-	const fieldDefaults = useMemo(
-		() => getDefaultValues(spec, plugins),
-		[spec, plugins],
-	);
 	const defaults = useMemo(
-		() => ({ ...fieldDefaults, ...initialValues }),
-		[fieldDefaults, initialValues],
+		() => ({ ...getDefaultValues(spec, plugins), ...initialValues }),
+		[spec, plugins, initialValues],
 	);
 	const methods = useForm({ resolver, defaultValues: defaults });
+	// Read during render: RHF's formState is a subscription proxy, and keeps
+	// `dirtyFields` current only for a component that read it.
+	void methods.formState.dirtyFields;
+	// Every top-level key the Author changed, back to its default or not.
+	// Only an input's own change event counts: a Field writing another by
+	// `setValue` (a slug following its source) is no choice of the Author's.
+	const changed = useRef(new Set<string>());
+	useEffect(() => {
+		const subscription = methods.watch((_, { name, type }) => {
+			if (name && type === "change") {
+				changed.current.add(name.split(".")[0]);
+			}
+		});
+		return () => subscription.unsubscribe();
+	}, [methods]);
+	const givenOf = (values: Record<string, unknown>) => {
+		const dirty = methods.formState.dirtyFields as Record<string, unknown>;
+		return givenValues(values, {
+			spec,
+			plugins,
+			chosen: (key) =>
+				marksDirty(dirty[key]) ||
+				changed.current.has(key) ||
+				(initialValues !== undefined && key in initialValues),
+		});
+	};
 	const submit = () => {
-		const given = givenValues(methods.getValues(), fieldDefaults);
+		const given = givenOf(methods.getValues());
 		// Nothing given is "no annotation", saved as it stands: the annotation
 		// Spec's own rules — a required Field — are for an annotation, and
 		// must not stand between an Author and clearing one.
@@ -201,9 +277,7 @@ export function ManipulationAnnotationDrawer({
 			onSave({});
 			return;
 		}
-		void methods.handleSubmit((values) =>
-			onSave(givenValues(values, fieldDefaults)),
-		)();
+		void methods.handleSubmit((values) => onSave(givenOf(values)))();
 	};
 
 	return (
