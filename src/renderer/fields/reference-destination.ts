@@ -112,15 +112,13 @@ export function describeInsert(
 	nameOf: ReferenceRowName,
 	strings: InsertStrings = {},
 ): string {
+	const said = { ...DEFAULT_INSERT_STRINGS, ...strings };
 	const opening =
 		relation.kind === "root"
-			? (strings.asRoot ?? DEFAULT_INSERT_STRINGS.asRoot)
-			: (
-					strings[relation.kind === "child" ? "asChild" : "asSibling"] ??
-					DEFAULT_INSERT_STRINGS[
-						relation.kind === "child" ? "asChild" : "asSibling"
-					]
-				)(nameOf(relation.row));
+			? said.asRoot
+			: (relation.kind === "child" ? said.asChild : said.asSibling)(
+					nameOf(relation.row),
+				);
 	if (adopted === 0) return opening;
 	const plural = adopted === 1 ? "Reference" : "References";
 	return `${opening}, adopting ${String(adopted)} ${plural}`;

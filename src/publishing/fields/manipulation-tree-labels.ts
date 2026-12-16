@@ -444,9 +444,9 @@ export function fillLabel(
 }
 
 /**
- * The labels the Reference Tree under the editor shows, as the tree asks for
- * them: functions of what they name, the plural chosen here between
- * `adoptingOne` and `adopting`.
+ * The labels the Reference Tree under the editor and the read view shows, as
+ * the tree asks for them: functions of what they name, the plural chosen here
+ * between `adoptingOne` and `adopting`.
  */
 export function referenceTreeStrings(
 	labels: Required<ManipulationTreeLabels>,

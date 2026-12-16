@@ -130,10 +130,9 @@ export interface ReferenceFindProps {
 	 * it on `/`. */
 	searchRef: RefObject<IconSearchHandle | null>;
 	/** The search's name — its icon button's, its input's and its tooltip's;
-	 * "Find a Reference" when absent. A caller translating it passes the
-	 * placeholder too. */
+	 * "Find a Reference" when absent. */
 	label?: string;
-	/** What the empty input shows; "Find a Reference…" when absent. */
+	/** What the empty input shows; the label and an ellipsis when absent. */
 	placeholder?: string;
 }
 
@@ -162,7 +161,9 @@ export function ReferenceFind({
 	onReveal,
 	searchRef,
 	label = FIND_LABEL,
-	placeholder = `${FIND_LABEL}…`,
+	// From the label, so a caller translating only the name is not left with
+	// an English placeholder under it.
+	placeholder = `${label}…`,
 }: ReferenceFindProps) {
 	// The query as the debounced search last settled it — what the matches are
 	// answered for.

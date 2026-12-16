@@ -1090,6 +1090,16 @@ describe("ManipulationTree's fold, Find, Reveal and insert strings", {
 		expect(englishLeft()).toEqual([]);
 	});
 
+	it("says the add drawer's sentence in German after the last law", async () => {
+		const user = userEvent.setup();
+		renderTree(law(), { labels: german });
+		await screen.findByText("Cats of the world");
+		await user.click(screen.getByRole("button", { name: "Add content" }));
+		await screen.findByTestId("reference-picker");
+		expect(screen.getByText("Neben Ada Lovelace einfügen")).toBeTruthy();
+		expect(englishLeft()).toEqual([]);
+	});
+
 	it("says them in German in read mode", async () => {
 		renderTree(law(), { labels: german, mode: "read" });
 		await screen.findByText("Cats of the world");
