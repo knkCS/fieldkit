@@ -74,6 +74,77 @@ export function addedNode({
 	return node;
 }
 
+/** Which of the Field's caps an added node would break, and by how much:
+ * `items` in References over the whole tree (`max_items`), `depth` in levels
+ * (`max_depth`), as the Schema counts them. */
+export interface ExpansionCapBreach {
+	items?: { adding: number; total: number; cap: number };
+	depth?: { levels: number; cap: number };
+}
+
+/**
+ * Whether an added node — with the branch its table of contents brought —
+ * would break `max_items` or `max_depth` placed at `depth`, or null where it
+ * fits (#521).
+ *
+ * The Add control and the insert strips are disabled only for the one node
+ * they place (`atItemCap`, `depthCeiling`); a law's table of contents can
+ * bring hundreds of nodes and several levels with it, which the Schema would
+ * report only on submit. Asking here lets the Field warn before the value
+ * changes. The caps are taken as `referenceItemCap` and
+ * `referenceDepthCeiling` read them: absent is no cap, and the ceiling is a
+ * depth index, roots being 0. The answer's `depth` is in levels again, as
+ * `max_depth` counts them, because that is what the Author configured and
+ * reads in the warning.
+ */
+export function expansionCapBreach({
+	node,
+	depth,
+	treeSize,
+	itemCap,
+	depthCeiling,
+}: {
+	node: ManipulationNode;
+	/** The depth index the node lands at. */
+	depth: number;
+	/** How many References the tree holds before the add, at every level. */
+	treeSize: number;
+	itemCap?: number;
+	depthCeiling?: number;
+}): ExpansionCapBreach | null {
+	let adding = 0;
+	let deepest = 0;
+	const walk = (each: ManipulationNode, below: number) => {
+		adding++;
+		deepest = Math.max(deepest, below);
+		for (const child of each.children ?? []) walk(child, below + 1);
+	};
+	walk(node, 0);
+	const breach: ExpansionCapBreach = {};
+	const total = treeSize + adding;
+	if (itemCap !== undefined && total > itemCap) {
+		breach.items = { adding, total, cap: itemCap };
+	}
+	if (depthCeiling !== undefined && depth + deepest > depthCeiling) {
+		breach.depth = { levels: depth + deepest + 1, cap: depthCeiling + 1 };
+	}
+	return breach.items || breach.depth ? breach : null;
+}
+
+/** How many References a stored value holds for `max_items`: every array
+ * item at every level, a malformed one too, as `ReferenceTreeZodArray`
+ * counts — the rows a tree reads back drop what is not a Reference, and a
+ * warning counting those would stay silent where submit fails. */
+export function storedTreeSize(value: unknown): number {
+	if (!Array.isArray(value)) return 0;
+	let count = 0;
+	for (const item of value) {
+		count++;
+		if (isPlainObject(item)) count += storedTreeSize(item.children);
+	}
+	return count;
+}
+
 function isTocNode(value: unknown): value is TocNode {
 	return (
 		isPlainObject(value) && typeof value.id === "string" && value.id !== ""
