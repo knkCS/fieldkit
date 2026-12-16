@@ -71,7 +71,6 @@ import {
 	isMoved,
 	isOutdatedPin,
 	leaveOutOptions,
-	leavesRunsHolding,
 	losesValues,
 	manipulationDropBounds,
 	manipulationMarks,
@@ -390,14 +389,11 @@ export function ManipulationTreeField({
 	);
 	// Each selected node passing the guard alone is not enough: together they
 	// can make a failing run hold and claim a node another run covers (#543).
-	// One node is what `selectable` asked already.
-	const selectionLeavable =
-		selection.length < 2 ||
-		leavesRunsHolding(
-			entries,
-			selection.map((row) => row.path),
-			"itemWithChildren",
-		);
+	// The guard caches its answer per value, so a re-render asks nothing anew.
+	const selectionLeavable = guard.keepsLeftOut(
+		selection.map((row) => row.reference._id),
+		"itemWithChildren",
+	);
 	const nameOf = (row: ReferenceRow) =>
 		names[row.reference.id] ?? row.reference.id;
 	// The run the selection forms, if it forms one: what "Replace selected"
@@ -562,9 +558,12 @@ export function ManipulationTreeField({
 						// later, and the value may have moved on meanwhile.
 						const current = getValues(accessor);
 						const paths = targets.map((row) => row.path);
+						const ids = targets.map((row) => row.reference._id);
 						// Refused as a whole when together the nodes break a run
-						// that holds now, which none may do alone (#543).
-						if (!leavesRunsHolding(current, paths, mode)) return;
+						// that holds now, which none may do alone (#543). The button
+						// is disabled then already; this catches a value that moved
+						// on while a confirmation was open.
+						if (!coversGuard(current).keepsLeftOut(ids, mode)) return;
 						formField.onChange(withLeftOutAt(current, paths, mode));
 						setSelected(new Set());
 					};

@@ -5,7 +5,10 @@ import { readReferenceTree } from "../../../schema/reference-tree";
 import type { Field } from "../../../schema/types";
 import { validateValue } from "../../../schema/validate-value";
 import { publishingFieldTypes } from "../..";
-import type { ManipulationNode } from "../../field-types/manipulation-tree";
+import {
+	coversFailures,
+	type ManipulationNode,
+} from "../../field-types/manipulation-tree";
 import { DEFAULT_MANIPULATION_TREE_LABELS as labels } from "../manipulation-tree-labels";
 import {
 	addedNode,
@@ -21,7 +24,6 @@ import {
 	isDeletable,
 	isOutdatedPin,
 	leaveOutOptions,
-	leavesRunsHolding,
 	leftOut,
 	losesValues,
 	MANIPULATION_COUNTERS,
@@ -1648,21 +1650,36 @@ describe("leaving out several nodes at once (#543)", () => {
 		const guard = coversGuard(value());
 		expect(guard.keeps("x", "itemWithChildren")).toBe(true);
 		expect(guard.keeps("y", "itemWithChildren")).toBe(true);
-		expect(leavesRunsHolding(value(), [[0, 1]], "itemWithChildren")).toBe(true);
-		expect(leavesRunsHolding(value(), [[0, 2]], "itemWithChildren")).toBe(true);
+		expect(guard.keepsLeftOut(["x"], "itemWithChildren")).toBe(true);
+		expect(guard.keepsLeftOut(["y"], "itemWithChildren")).toBe(true);
 	});
 
 	it("refuses both together, which makes a run claim a node another covers", () => {
+		const before = value();
 		expect(
-			leavesRunsHolding(
-				value(),
-				[
-					[0, 1],
-					[0, 2],
-				],
-				"itemWithChildren",
-			),
+			coversGuard(before).keepsLeftOut(["x", "y"], "itemWithChildren"),
 		).toBe(false);
+		// What it refuses is what the validator would refuse.
+		expect(
+			coversFailures(
+				withLeftOutAt(
+					before,
+					[
+						[0, 1],
+						[0, 2],
+					],
+					"itemWithChildren",
+				),
+			),
+		).toEqual([[0, "children", 3, "covers"]]);
+	});
+
+	it("allows several nodes that leave a failing run failing", () => {
+		const tree = value();
+		tree[0].children?.splice(3, 0, { _id: "z", id: "z", intent: "include" });
+		expect(coversGuard(tree).keepsLeftOut(["x", "y"], "itemWithChildren")).toBe(
+			true,
+		);
 	});
 
 	it("allows several nodes that touch no run", () => {
@@ -1677,15 +1694,6 @@ describe("leaving out several nodes at once (#543)", () => {
 				],
 			},
 		];
-		expect(
-			leavesRunsHolding(
-				tree,
-				[
-					[0, 0],
-					[0, 1],
-				],
-				"itemOnly",
-			),
-		).toBe(true);
+		expect(coversGuard(tree).keepsLeftOut(["x", "y"], "itemOnly")).toBe(true);
 	});
 });

@@ -1197,7 +1197,6 @@ describe("ManipulationTreeField leaving out", { timeout: 20_000 }, () => {
 			name: "Leave out 2 selected",
 		});
 		expect((both as HTMLButtonElement).disabled).toBe(true);
-		fireEvent.click(both);
 		await user.click(both);
 		expect(stored()).toEqual(before);
 	});
