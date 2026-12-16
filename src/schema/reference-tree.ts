@@ -541,7 +541,7 @@ export interface InsertProjectionInput<
 	 * Whether the insert may adopt the rows below it. On unless `false`, which
 	 * floors the depth at the row below's own, so no row already in the tree
 	 * changes parent — what a Manipulation Tree needs, where a `toc` node
-	 * re-parented by hand must carry `moved` (ADR-0033).
+	 * moved by hand must carry `moved` (ADR-0033).
 	 */
 	adopting?: boolean;
 }

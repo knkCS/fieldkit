@@ -140,6 +140,14 @@ _Avoid_: configurator, manipulation spec
 What a Manipulation Tree node does with the Content it names: `include` it (its values following the Field's Reference Spec), `exclude` it, `replace` it `with` another, or `annotate` it (its values following the node-level Reference Spec, `annotation_spec`). An `exclude` or a `replace` takes a mode — `itemWithChildren`, `itemOnly` or `childrenOnly` — and a `replace` may cover a run of nodes (`covers`). Each Intent is also the kind of the Content Graph edge the node yields.
 _Avoid_: op, operation, node type, manipulation
 
+**Leave out**:
+What an Author does to a Manipulation Tree node the Title shall not print, in one of three modes: the node with its branch, the node alone (its children moving up in its place), or only its children. It writes the `exclude` Intent with that mode (`itemWithChildren`, `itemOnly`, `childrenOnly`); a left-out node stays in the tree, greyed out, and "bring back" sets it to `include` again. "Leave out" is the Author's word in the UI and the docs; `exclude` is the stored Intent it writes, named so only where the value is meant. A node from a table of contents is left out, never deleted (ADR-0033).
+_Avoid_: exclude (for the action — it is the Intent), delete, remove, hide, skip
+
+**As printed**:
+The Manipulation Tree shown as the Title prints it: left-out nodes hidden, an `itemOnly` node's children in its place. A view the editor and read mode switch on, never a change to the value — the stored tree keeps every node with its Intent.
+_Avoid_: preview, printed view, hide excluded, filtered tree
+
 **Re-Expansion**:
 Reading a document root's table of contents again, at the Pins the host chooses now, into a Manipulation Tree that already holds it: matched nodes keep their Intents, new ones arrive included, a node the Author moved stays where it is, and the Author confirms the difference before it applies (ADR-0033).
 _Avoid_: refresh, re-import, sync
