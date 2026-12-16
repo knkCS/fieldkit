@@ -484,6 +484,10 @@ them and raises them all to the proposed Pins in the form.
 A Consumer that attached its own `fieldComponent` keeps it; `UnportedField`
 stays exported for the types still without a UI. Strings come through
 `labels.fieldTypes.manipulation_tree` (`DEFAULT_MANIPULATION_TREE_LABELS`).
+Its settings editor's strings, the Reference settings' it shares and the
+Blueprint picker's defaults are new, optional `EditorLabels` keys (#522):
+`reference*`, `manipulationTree*` and `blueprintPicker*` (`spec-editor.mdx`);
+nothing to migrate, the English stays the default.
 
 ### `@knkcs/fieldkit/rich-text` (#278)
 
