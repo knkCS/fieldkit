@@ -36,7 +36,7 @@ jobs:
       # cache key the merge check warms on main.
       go-version-file: go/go.mod
       working-directory: go
-      runs-on: ubuntu-latest
+      runs-on: knkcs
       # "testcontainers" is the mode that starts no service containers: its job
       # is a plain `go test`, and this module needs no containers at all.
       test-mode: testcontainers
@@ -53,7 +53,7 @@ jobs:
       mode: merge-check
       go-version-file: go/go.mod
       working-directory: go
-      runs-on: ubuntu-latest
+      runs-on: knkcs
       check-ent-drift: false
       check-gofmt: true
     secrets:

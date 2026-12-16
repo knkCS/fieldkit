@@ -22,7 +22,7 @@ concurrency:
 jobs:
   publish:
     name: Publish to npmjs.org and GitHub Packages
-    runs-on: ubuntu-latest
+    runs-on: knkcs
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4

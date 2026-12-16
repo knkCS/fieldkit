@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    runs-on: knkcs
     timeout-minutes: 15
     environment:
       name: github-pages

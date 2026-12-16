@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: knkcs
     # The Node suite plus the Go module's tests and fuzz: the shared
     # go-service-ci's `go` job default.
     timeout-minutes: 40
