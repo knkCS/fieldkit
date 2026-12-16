@@ -87,8 +87,11 @@ const RANK_NAME_BEGINS = 0;
 const RANK_WORD_BEGINS = 1;
 const RANK_APPEARS_ANYWHERE = 2;
 
+/** A letter, a digit or a combining mark, by Unicode's own reckoning. */
+const WORD_CHARACTER = /[\p{L}\p{N}\p{M}]/u;
+
 /**
- * Whether the text leading up to an occurrence ends mid-word.
+ * Whether the text before `end` — leading up to an occurrence — ends mid-word.
  *
  * Letters, digits and combining marks by Unicode's own reckoning, so a name in
  * any script the Adapter resolves is read the way that script is written rather
@@ -96,15 +99,29 @@ const RANK_APPEARS_ANYWHERE = 2;
  * bracket — begins a word, which is what an Author means by typing the start of
  * one.
  *
- * Anchored at the end of the preceding text rather than testing one character
- * pulled out of it: a character outside the basic plane is two UTF-16 units, and
- * the trailing half of one on its own is a letter in no script at all. Matched
- * against the prefix, the engine reads whole code points, so a name in an astral
- * script is not quietly treated as starting a word in the middle of a letter.
- * Marks count as word characters for the same reason — a letter written as a
- * base plus its accent must not read as a word boundary between the two.
+ * Read off the last whole code point of the preceding text rather than its last
+ * UTF-16 unit: a character outside the basic plane is two units, and the
+ * trailing half of one on its own is a letter in no script at all, so a name in
+ * an astral script would quietly read as starting a word in the middle of a
+ * letter. Marks count as word characters for the same reason — a letter written
+ * as a base plus its accent must not read as a word boundary between the two.
+ *
+ * Not anchored with `$`, as it once was (`/[\p{L}\p{N}\p{M}]$/u`): V8 in
+ * Node 26 answers a character class of property escapes anchored at the end
+ * wrongly for an astral code point — `/[\p{L}]$/u` does not match "𝐀" while
+ * `/[\p{L}]/u` and `/\p{L}$/u` do — so "𝐀berg" ranked "berg" as beginning a
+ * word (#514). Taking the code point out first and testing it unanchored asks
+ * the engine only what every runtime answers alike.
  */
-const ENDS_MID_WORD = /[\p{L}\p{N}\p{M}]$/u;
+function endsMidWord(text: string, end: number): boolean {
+	if (end === 0) return false;
+	// The last two units hold the last code point whole: a surrogate pair cut
+	// in front by the slice leaves a lone low surrogate first, never last.
+	const last = Array.from(
+		text.slice(Math.max(0, end - 2), end),
+	).pop() as string;
+	return WORD_CHARACTER.test(last);
+}
 
 /**
  * Every combining mark, which is what a decomposed accent becomes once its
@@ -181,7 +198,7 @@ function referenceMatchRank(haystack: string, needle: string): number | null {
 	// a word while a second starts one — "Bern in the world" answers "world"
 	// on its last word, not on the "worl" of nothing.
 	for (let at = first; at >= 0; at = haystack.indexOf(needle, at + 1)) {
-		if (!ENDS_MID_WORD.test(haystack.slice(0, at))) return RANK_WORD_BEGINS;
+		if (!endsMidWord(haystack, at)) return RANK_WORD_BEGINS;
 	}
 	return RANK_APPEARS_ANYWHERE;
 }
