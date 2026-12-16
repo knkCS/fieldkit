@@ -415,6 +415,26 @@ describe("findReferences — how the matches are ranked", () => {
 		).toEqual(["2", "0", "1"]);
 	});
 
+	it("reads a character beyond the basic plane as a whole, word or not", () => {
+		// The astral letter above must read as mid-word; an astral symbol must
+		// not, or the fix for one would be a rule that every astral character
+		// is a letter. Planted weakest-first, so walking the tree cannot pass.
+		const written = readReferenceTree([
+			{ id: "astral" },
+			{ id: "emoji" },
+		] satisfies Reference[]);
+
+		expect(
+			keys(
+				find(
+					written,
+					{ astral: "x\u{1D400}berg survey", emoji: "x\u{1F3D4}berg survey" },
+					"berg",
+				),
+			),
+		).toEqual(["1", "0"]);
+	});
+
 	it("ranks a folded match exactly as it ranks an unfolded one", () => {
 		// Folding is inside the ranking, not beside it. A name beginning with
 		// the unaccented query is a name that begins with the query — an answer
