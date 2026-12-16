@@ -32,6 +32,7 @@ import {
 	referenceValuesEditable,
 	replaceable,
 	replacedContents,
+	replacementContentId,
 	replacementOf,
 	selectionRun,
 	shrinkRun,
@@ -1131,5 +1132,29 @@ describe("counters and filter", () => {
 		expect(
 			filteredManipulationRows(readReferenceTree(tree), () => false),
 		).toEqual([]);
+	});
+});
+
+describe("replacementContentId", () => {
+	it("reads a replace node's `with` Content, and nothing on any other node", () => {
+		expect(
+			replacementContentId({
+				id: "a",
+				intent: "replace",
+				with: { id: "b", pin: "b-r1" },
+			}),
+		).toBe("b");
+		expect(replacementContentId({ id: "a", intent: "include" })).toBe(
+			undefined,
+		);
+		expect(
+			replacementContentId({ id: "a", intent: "exclude", with: { id: "b" } }),
+		).toBe(undefined);
+		expect(replacementContentId({ id: "a", intent: "replace" })).toBe(
+			undefined,
+		);
+		expect(
+			replacementContentId({ id: "a", intent: "replace", with: "b" }),
+		).toBe(undefined);
 	});
 });

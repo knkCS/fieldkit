@@ -1279,6 +1279,27 @@ describe("ManipulationTreeField replacing", { timeout: 30_000 }, () => {
 		const plain = await chooseContent(user, "Ada Lovelace");
 		expect(within(plain).queryByText("Preview")).toBeNull();
 	});
+
+	it("shows the replacing Content's name beside the mark in read mode", async () => {
+		const value = law();
+		value[1] = node("author-1", {
+			pin: "author-1-r2",
+			intent: "replace",
+			with: { id: "author-2" },
+		});
+		renderTree(value, { mode: "read" });
+		await screen.findByText("Ada Lovelace");
+		const row = rowOf("Ada Lovelace");
+		expect(within(row).getByText("Replaced")).toBeTruthy();
+		const replacement = await within(row).findByTestId(
+			"manipulation-replacement",
+		);
+		// Resolved through the reference Adapter, as the row's own name is —
+		// the id only until it arrives.
+		await waitFor(() =>
+			expect(replacement.textContent).toBe("by Grace Hopper"),
+		);
+	});
 });
 
 describe("ManipulationTreeField annotating", { timeout: 30_000 }, () => {

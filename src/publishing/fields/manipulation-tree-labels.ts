@@ -27,6 +27,8 @@ export interface ManipulationTreeLabels {
 	excluded?: string;
 	/** The mark of a `replace` node. */
 	replaced?: string;
+	/** Beside a `replace` node's mark: the Content replacing it; `{name}`. */
+	replacedBy?: string;
 	/** The mark of an `annotate` node. */
 	annotated?: string;
 	/** Appended to an `exclude`'s or `replace`'s mark for `itemOnly`. */
@@ -227,6 +229,7 @@ export const DEFAULT_MANIPULATION_TREE_LABELS: Required<ManipulationTreeLabels> 
 		gapDescription: "Nothing to pin to: no Release was In Force",
 		excluded: "Left out",
 		replaced: "Replaced",
+		replacedBy: "by {name}",
 		annotated: "Annotated",
 		modeItemOnly: "this node only",
 		modeChildrenOnly: "its children",
