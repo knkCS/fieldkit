@@ -913,7 +913,9 @@ export function ManipulationTreeField({
 							/>
 						</FieldLabelRowProvider>
 
-						{!readOnly && (
+						{/* Add writes the real value, which the printed view may
+						    not show, so Add is off while it is on, as every edit. */}
+						{editable && (
 							<Button
 								size="sm"
 								variant="outline"
@@ -926,7 +928,7 @@ export function ManipulationTreeField({
 							</Button>
 						)}
 
-						{!readOnly && (
+						{editable && (
 							<ReferencePickerDrawer
 								open={picking || insertRequest !== null}
 								onClose={closePicker}
