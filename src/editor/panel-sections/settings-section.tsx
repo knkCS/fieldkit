@@ -48,7 +48,7 @@ export function SettingsSection({
 	if (!SettingsComponent) {
 		if (settingsSchema && hasGenericSettings(settingsSchema)) {
 			return (
-				<SettingLockProvider locked={locked}>
+				<SettingLockProvider locked={locked} lockedLabel={labels.settingLocked}>
 					<GenericSettingsForm
 						schema={settingsSchema}
 						settings={settings}
@@ -71,7 +71,7 @@ export function SettingsSection({
 	}
 
 	return (
-		<SettingLockProvider locked={locked}>
+		<SettingLockProvider locked={locked} lockedLabel={labels.settingLocked}>
 			{/* The host's labels for fieldkit's own settings editors that render
 			    strings of their own (the choice types' Options, the reference
 			    types' and the Manipulation Tree's settings, the Blueprint

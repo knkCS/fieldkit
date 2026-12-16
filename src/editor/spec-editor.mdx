@@ -586,6 +586,10 @@ config: {
   pass through `labels`: only you can say "12 contents use this blueprint",
   so the panel displays a string fieldkit never sees among its own
   translations. Supply it already localized.
+  A lock without a `reason` shows the padlock alone, named by
+  `labels.settingLocked` (`"Locked"`); a settings editor mounted outside the
+  panel gets the same name from `SettingLockProvider`'s optional
+  `lockedLabel`.
 - Fieldkit forms no opinion about *why*. It cannot know whether content
   exists that a change would strand, so it never freezes anything itself.
   Nothing validates the list either — `validateSpec()` has no way to know
@@ -763,6 +767,7 @@ are shown.
 | `settingsRemoveItem` | `"Remove"` | Generic settings form: aria-label of a list item's remove button |
 | `settingsNotSet` | `"Not set"` | Generic settings form: placeholder of an unset choice setting |
 | `settingsReadOnly` | `"This setting can't be edited here — shown as stored."` | Generic settings form: note under a setting it shows as read-only JSON |
+| `settingLocked` | `"Locked"` | Every settings editor: accessible name of the padlock beside a setting frozen without a `reason` (`config.locked_settings`, ADR-0011); a given `reason` is shown as written instead |
 | `choiceOptions` | `"Options"` | Choice types' settings editor (select, radio, checkboxes; ADR-0028): caption of the Options list |
 | `choiceOptionsEmpty` | `"No options yet"` | Choice settings: shown while the Field has no Options |
 | `choiceOptionAdd` | `"Add option"` | Choice settings: appends an Option |
