@@ -20,7 +20,11 @@ export interface ManipulationTreeLabels {
 	/** A row's drag handle; `{name}`. Passed to the Reference Tree the
 	 * editor is built on, as the four below are. */
 	reorder?: string;
-	/** A row's Remove button, where the tree offers its own; `{name}`. */
+	/** A row's Remove button, where the tree offers its own; `{name}`.
+	 * The editor draws its own row actions today, so this and `valuesBadge`
+	 * reach the screen only for a Consumer whose row actions keep the tree's
+	 * (`ReferenceRowContext.defaultActions`). The English matches
+	 * `ReferenceTree`'s own defaults, and moves with them. */
 	remove?: string;
 	/** A row's values badge, where the tree offers its own; `{name}`,
 	 * `{filled}` and `{asked}` (how many of the Reference Spec's Fields hold

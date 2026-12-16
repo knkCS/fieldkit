@@ -298,12 +298,17 @@ function dropLanding(
  * The wording is the insertion strip's too — see `describeInsert`, whose
  * clause reads "…, adopting 2 References" off the same projection under the
  * same counting rule. Two affordances naming one outcome differently is how an
- * Author learns to distrust both, so the two strings move together or not at
- * all.
+ * Author learns to distrust both, so the two English strings move together.
+ * A caller translating `adopting` (`ReferenceTreeStrings`) leaves the strip's
+ * clause in English: the Manipulation Tree, the one caller that translates,
+ * inserts without adopting, so its strips never say that clause.
  */
-function adoptionNotice(count: number, strings: ReferenceTreeStrings): string {
+function adoptionNotice(
+	count: number,
+	strings: Required<ReferenceTreeStrings>,
+): string {
 	if (count <= 0) return "";
-	return (strings.adopting ?? DEFAULT_REFERENCE_TREE_STRINGS.adopting)(count);
+	return strings.adopting(count);
 }
 
 /**
@@ -326,7 +331,10 @@ export interface ReferenceTreeStrings {
 	 * asks for; "Values for {name}: {filled} of {asked} filled". */
 	values?: (name: string, filled: number, asked: number) => string;
 	/** What a drag says while a release would adopt `count` rows (never
-	 * asked for zero); "Adopting 1 Reference", "Adopting 2 References". */
+	 * asked for zero); "Adopting 1 Reference", "Adopting 2 References".
+	 * The insertion strip's "…, adopting 2 References" clause stays English:
+	 * translate this only on a tree that inserts without adopting
+	 * (`insertAdopts={false}`), or the two will disagree. */
 	adopting?: (count: number) => string;
 }
 
@@ -888,10 +896,16 @@ export function ReferenceTree({
 	labelActions,
 	label,
 	fallbackLabel,
-	strings = {},
+	strings: givenStrings,
 	renderRowContent,
 	renderRowActions,
 }: ReferenceTreeProps) {
+	// Merged once here, so the rows and the drag's announcement read the same
+	// strings and none of them falls back on its own.
+	const strings = useMemo(
+		() => ({ ...DEFAULT_REFERENCE_TREE_STRINGS, ...givenStrings }),
+		[givenStrings],
+	);
 	// Seeded once, from the tree as it first arrived: a threshold is about
 	// what opens on screen, so adding a Reference must not collapse the tree
 	// an Author is working in.
@@ -1538,7 +1552,7 @@ interface ReferenceTreeRowItemProps {
 	onToggle: () => void;
 	onRemove: () => void;
 	onOpenValues?: () => void;
-	strings: ReferenceTreeStrings;
+	strings: Required<ReferenceTreeStrings>;
 	renderContent?: ReferenceTreeProps["renderRowContent"];
 	renderActions?: ReferenceTreeProps["renderRowActions"];
 }
@@ -1563,7 +1577,6 @@ function ReferenceTreeRowItem({
 	renderContent,
 	renderActions,
 }: ReferenceTreeRowItemProps) {
-	const say = { ...DEFAULT_REFERENCE_TREE_STRINGS, ...strings };
 	const {
 		attributes,
 		listeners,
@@ -1631,7 +1644,7 @@ function ReferenceTreeRowItem({
 					// The count is on screen as well, but a name that reads
 					// "Values for Cats of the world: 1 of 2 filled" is the
 					// only version of it a screen reader gets in one go.
-					aria-label={say.values(name, valuesFilled, valuesAsked)}
+					aria-label={strings.values(name, valuesFilled, valuesAsked)}
 					data-testid="reference-values-button"
 				>
 					<Tags size={14} />
@@ -1642,7 +1655,7 @@ function ReferenceTreeRowItem({
 			)}
 			{!readOnly && (
 				<IconButton
-					aria-label={say.remove(name)}
+					aria-label={strings.remove(name)}
 					size="xs"
 					variant="ghost"
 					onClick={onRemove}
@@ -1755,7 +1768,7 @@ function ReferenceTreeRowItem({
 			<Flex align="center" gap="1" minWidth="0">
 				{!readOnly && reorderable && (
 					<IconButton
-						aria-label={say.reorder(name)}
+						aria-label={strings.reorder(name)}
 						size="xs"
 						variant="ghost"
 						{...attributes}

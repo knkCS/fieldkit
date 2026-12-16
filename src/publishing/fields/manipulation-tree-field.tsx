@@ -247,8 +247,8 @@ export function ManipulationTreeField({
 	const accessor = config.api_accessor;
 	const adapter = adapters.reference;
 	const labels = useManipulationTreeLabels();
-	// Memoised on the labels, which useFieldTypeLabels keeps stable: the
-	// tree's rows would otherwise get fresh functions on every render.
+	// Memoised on the labels, which useFieldTypeLabels keeps stable, so the
+	// tree's own merge of its strings runs once rather than on every render.
 	const treeStrings = useMemo(() => referenceTreeStrings(labels), [labels]);
 	const reportToc = useAdapterErrorReporter(
 		accessor,

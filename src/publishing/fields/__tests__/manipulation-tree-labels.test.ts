@@ -1,0 +1,31 @@
+// src/publishing/fields/__tests__/manipulation-tree-labels.test.ts
+import { describe, expect, it } from "vitest";
+import {
+	DEFAULT_MANIPULATION_TREE_LABELS,
+	referenceTreeStrings,
+} from "../manipulation-tree-labels";
+
+describe("referenceTreeStrings", () => {
+	it("says today's English with the default labels", () => {
+		const strings = referenceTreeStrings(DEFAULT_MANIPULATION_TREE_LABELS);
+		expect(strings.reorder?.("Cats")).toBe("Reorder Cats");
+		expect(strings.remove?.("Cats")).toBe("Remove Cats");
+		expect(strings.values?.("Cats", 1, 2)).toBe(
+			"Values for Cats: 1 of 2 filled",
+		);
+		expect(strings.adopting?.(1)).toBe("Adopting 1 Reference");
+		expect(strings.adopting?.(3)).toBe("Adopting 3 References");
+	});
+
+	it("fills a Consumer's labels, choosing the one for a single node", () => {
+		const strings = referenceTreeStrings({
+			...DEFAULT_MANIPULATION_TREE_LABELS,
+			adopting: "Übernimmt {count} Knoten",
+			adoptingOne: "Übernimmt einen Knoten",
+			valuesBadge: "{name}: {filled}/{asked}",
+		});
+		expect(strings.adopting?.(1)).toBe("Übernimmt einen Knoten");
+		expect(strings.adopting?.(4)).toBe("Übernimmt 4 Knoten");
+		expect(strings.values?.("Katzen", 0, 3)).toBe("Katzen: 0/3");
+	});
+});
