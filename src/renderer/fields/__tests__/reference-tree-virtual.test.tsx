@@ -44,6 +44,7 @@ import { FieldComponent } from "../../field-component";
 import { FieldKitProvider } from "../../provider";
 import { ReferenceReadValue } from "../reference-read";
 import { ReferenceTree } from "../reference-tree";
+import { SPRING_DWELL_MS } from "../use-spring-loaded-branch";
 
 /** jsdom ships no `PointerEvent` — see `reference-tree-folds.test.tsx`. */
 class TestPointerEvent extends MouseEvent {
@@ -117,6 +118,14 @@ function adapter() {
  * 30s. Only the DOM-size tests need all ten thousand.
  */
 const WINDOWED = 1_000;
+
+/**
+ * The tree the spring test drags across: a hundred rows past
+ * `REFERENCE_TREE_WINDOW_THRESHOLD`, so it windows, yet a third of WINDOWED's
+ * mount — that test does more after the mount than its siblings, under the
+ * same timeout.
+ */
+const SPRING_TREE = 300;
 
 /** Ten thousand References at the top level — every one of them on screen. */
 function flatTree(size = SIZE): Reference[] {
@@ -470,6 +479,83 @@ describe("a windowed Reference Tree", { timeout: TEST_TIMEOUT_MS }, () => {
 			expect(ids[500]).toBe("article-502");
 			expect(ids.indexOf("article-501")).toBeGreaterThan(690);
 			expect(ids).toHaveLength(WINDOWED);
+		});
+
+		it("springs open a folded Reference a scroll mounted mid-drag, and drops inside it", async () => {
+			// Past the window threshold, and so past the collapse threshold too:
+			// the tree opens folded, Content 251 standing in for its one child,
+			// far below the rows the box mounts when the drag lifts.
+			const tree = flatTree(SPRING_TREE);
+			tree[250] = { id: "article-251", children: [{ id: "article-1001" }] };
+			mockWindowRects();
+			renderTree(tree);
+			await screen.findByText("Content 1");
+			expect(rowNamed("Content 251")).toBeNull();
+
+			// The dwell runs on a clock the test moves, as in
+			// `reference-tree-folds.test.tsx`: on a loaded machine the real one
+			// could spring the branch before the pointer has come to rest.
+			vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+			try {
+				// Content 1 is row 0, drawn at the top of the box.
+				await pointerLift("Content 1", 25);
+				await pointerMoveTo(25 + 30);
+				// The box scrolls under the drag, as dnd-kit's auto-scroll does:
+				// it mounts Content 251, folded, at the top of the box.
+				await scrollTo(ROW_PX * 250);
+				expect(rowNamed("Content 251")).not.toBeNull();
+				expect(rowNamed("Content 1001")).toBeNull();
+				// The pointer comes to rest on it. Short of the dwell, nothing
+				// springs; once it elapses, the branch opens.
+				await pointerMoveTo(25);
+				await act(async () => {
+					vi.advanceTimersByTime(SPRING_DWELL_MS - 1);
+				});
+				expect(
+					screen.getByRole("button", { name: "Expand Content 251" }),
+				).toHaveAttribute("aria-expanded", "false");
+				await act(async () => {
+					vi.advanceTimersByTime(1);
+				});
+				expect(
+					screen.getByRole("button", { name: "Collapse Content 251" }),
+				).toHaveAttribute("aria-expanded", "true");
+				expect(rowNamed("Content 1001")).not.toBeNull();
+
+				// Down a row and one indent in (24px): the drop lands inside
+				// the branch that sprang. Where among its children is dnd-kit's
+				// scroll-adjusted collision to decide, not this test's.
+				await act(async () => {
+					fireEvent.pointerMove(document, {
+						clientX: 24,
+						clientY: 25 + ROW_PX,
+					});
+				});
+				await act(async () => {
+					fireEvent.pointerUp(document, { clientX: 24, clientY: 25 + ROW_PX });
+				});
+			} finally {
+				// Put down a drag a failed assertion left in flight, and wait out
+				// the PointerSensor's click blocker, which outlives the drag by
+				// 50ms — see `settleDrag` in `reference-tree-folds.test.tsx`. Left
+				// behind, it and the fake clock would break the next test.
+				await act(async () => {
+					fireEvent.pointerUp(document, { clientX: 0, clientY: 0 });
+					vi.advanceTimersByTime(100);
+				});
+				vi.useRealTimers();
+			}
+
+			const value = JSON.parse(
+				screen.getByTestId("stored").textContent ?? "[]",
+			) as Reference[];
+			expect(value.map((reference) => reference.id)).not.toContain("article-1");
+			const sprung = value.find((reference) => reference.id === "article-251");
+			expect(sprung?.children?.map((child) => child.id).sort()).toEqual([
+				"article-1",
+				"article-1001",
+			]);
+			expect(value).toHaveLength(SPRING_TREE - 1);
 		});
 
 		it("drops a pointer drag at the projected place", async () => {
