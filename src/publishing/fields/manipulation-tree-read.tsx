@@ -14,8 +14,15 @@ import { useFieldKit } from "../../renderer/provider";
 import type { ReadProps } from "../../schema/plugin";
 import { readReferenceTree } from "../../schema/reference-tree";
 import type { ManipulationTreeSettings } from "../field-types/manipulation-tree";
-import { useManipulationTreeLabels } from "./manipulation-tree-labels";
-import { isOutdatedPin, manipulationMarks } from "./manipulation-tree-model";
+import {
+	fillLabel,
+	useManipulationTreeLabels,
+} from "./manipulation-tree-labels";
+import {
+	isOutdatedPin,
+	manipulationMarks,
+	replacementContentId,
+} from "./manipulation-tree-model";
 import { useOutdatedPins } from "./manipulation-tree-outdated";
 import {
 	AsPrintedSwitch,
@@ -35,7 +42,8 @@ const IGNORE_WRITES = () => {};
  * A Manipulation Tree in read mode (ADR-0033): the same tree the editor
  * draws — the same rows, folds, Find and window, the same marks (Intent and
  * mode, `moved`, moved up, Gap, a newer release, a left-out branch greyed),
- * an annotated node's annotation beside its name, the same Pin labels, and
+ * an annotated node's annotation beside its name, a replaced node's
+ * replacing Content beside its mark, the same Pin labels, and
  * the "as printed" switch, the counters and their filter — with no editing
  * action: no grip, no strip, no
  * menu, no selection, no Pin choice, no "raise all".
@@ -67,8 +75,15 @@ export function ManipulationTreeRead({
 		filter,
 		outdated,
 	);
+	// The replacing Contents are asked for in the same lookup as the rows'
+	// own: one batched round trip, and a replacement's name arrives with the
+	// rest rather than after them. Find still searches only the rows — it is
+	// handed the rows, and a name keyed by an id no row holds matches none.
 	const { names, nameState } = useResolvedContentNames(
-		rows.map((row) => row.reference.id),
+		[
+			...rows.map((row) => row.reference.id),
+			...rows.flatMap((row) => replacementContentId(row.reference) ?? []),
+		],
 		accessor,
 	);
 	const find = useReferenceFindShortcut();
@@ -126,6 +141,7 @@ export function ManipulationTreeRead({
 				}
 				renderRowContent={(row, context) => {
 					const state = stateAt.get(row.key);
+					const replacing = replacementContentId(row.reference);
 					return (
 						<ManipulationRowContent
 							name={context.defaultContent}
@@ -135,6 +151,15 @@ export function ManipulationTreeRead({
 							})}
 							dimmed={state?.dimmed}
 							annotation={annotationText(row.reference, annotation, plugins)}
+							replacement={
+								replacing === undefined
+									? undefined
+									: // The id until the name arrives, or where none
+										// will, as a row's own name falls back.
+										fillLabel(labels.replacedBy, {
+											name: names[replacing] ?? replacing,
+										})
+							}
 						/>
 					);
 				}}

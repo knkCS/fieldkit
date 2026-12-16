@@ -310,13 +310,14 @@ export function ManipulationFilterEmpty({
 ManipulationFilterEmpty.displayName = "ManipulationFilterEmpty";
 
 /** What a row's content is: its selection box where it has one, its name,
- * its annotation, then its marks. */
+ * its annotation, then its marks, and beside them the Content replacing it. */
 export function ManipulationRowContent({
 	name,
 	marks,
 	dimmed,
 	select,
 	annotation,
+	replacement,
 }: {
 	name: ReactNode;
 	marks: ManipulationMark[];
@@ -327,6 +328,8 @@ export function ManipulationRowContent({
 	select?: ReactNode;
 	/** An `annotate` node's annotation as one line, beside the name. */
 	annotation?: string;
+	/** A `replace` node's replacing Content, read beside its mark ("by …"). */
+	replacement?: string;
 }) {
 	return (
 		<Flex align="center" gap="2" minWidth="0">
@@ -352,6 +355,17 @@ export function ManipulationRowContent({
 					</Text>
 				)}
 				<ManipulationMarks marks={marks} />
+				{replacement && (
+					<Text
+						as="span"
+						fontSize="sm"
+						color="fg.muted"
+						truncate
+						data-testid="manipulation-replacement"
+					>
+						{replacement}
+					</Text>
+				)}
 			</Flex>
 		</Flex>
 	);

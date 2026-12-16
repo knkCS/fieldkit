@@ -1013,6 +1013,19 @@ export function annotationOf(
 		: undefined;
 }
 
+/**
+ * The Content a `replace` node puts in its own place — its `with`'s `id`
+ * (ADR-0033) — or `undefined` for any other node, and for a `with` too
+ * malformed to name one: read mode draws what is stored, never refuses it.
+ */
+export function replacementContentId(node: object): string | undefined {
+	if (nodeKey(node, "intent") !== "replace") return undefined;
+	const replacement = nodeKey(node, "with");
+	if (typeof replacement !== "object" || replacement === null) return undefined;
+	const id = (replacement as { id?: unknown }).id;
+	return typeof id === "string" && id !== "" ? id : undefined;
+}
+
 /** Whether a node is a Gap: it holds no Pin — nothing was In Force to pin it
  * to (User Story 3). */
 export function isGap(node: object): boolean {
