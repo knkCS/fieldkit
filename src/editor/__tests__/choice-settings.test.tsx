@@ -5,6 +5,7 @@ import {
 	fireEvent,
 	render,
 	screen,
+	waitFor,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -78,7 +79,19 @@ async function openEditor(
 		</EditorWrap>,
 	);
 	await user.click(screen.getByTestId("shell-size"));
-	await user.click(screen.getByRole("tab", { name: "Type settings" }));
+	const tab = screen.getByRole("tab", { name: "Type settings" });
+	await user.click(tab);
+	// The panel's tab switches through Zag's state machine, and under load
+	// (test:gate on a busy machine) the first test of this file found the
+	// Type settings tab's content not yet there right after the click (#512).
+	// Answer only once the tab is selected and its settings are drawn.
+	await waitFor(
+		() => {
+			expect(tab).toHaveAttribute("aria-selected", "true");
+			expect(screen.getByTestId("choice-option-add")).toBeInTheDocument();
+		},
+		{ timeout: 5000 },
+	);
 	return { user, onCommit };
 }
 

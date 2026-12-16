@@ -180,8 +180,9 @@ describe.each([
 });
 
 /**
- * Find, a Reveal and Collapse all settle across anker's debounce and several
- * re-renders of the Field. waitFor's default 1s held on an idle machine but
+ * Find's waits (a Reveal, the counter, focus moving into and out of the search,
+ * the search closing) and Collapse all after a Reveal settle across anker's
+ * debounce and several re-renders of the Field. waitFor's default 1s held on an idle machine but
  * timed out under load (test:gate on a busy machine, several lanes running
  * the suite at once), so these waits get room of their own (#512).
  */
@@ -234,7 +235,11 @@ describe.each([
 
 		fireEvent.click(screen.getByRole("button", { name: FIND }));
 
-		const input = await screen.findByRole("searchbox", { name: FIND });
+		const input = await screen.findByRole(
+			"searchbox",
+			{ name: FIND },
+			FIND_WAIT,
+		);
 		await waitFor(() => {
 			expect(input).toHaveFocus();
 		}, FIND_WAIT);
@@ -248,7 +253,11 @@ describe.each([
 
 		fireEvent.keyDown(fold, { key: "/" });
 
-		const input = await screen.findByRole("searchbox", { name: FIND });
+		const input = await screen.findByRole(
+			"searchbox",
+			{ name: FIND },
+			FIND_WAIT,
+		);
 		await waitFor(() => {
 			expect(input).toHaveFocus();
 		}, FIND_WAIT);
@@ -260,7 +269,11 @@ describe.each([
 		expect(rowNamed(mode, "Content 20")).toBeNull();
 
 		fireEvent.click(screen.getByRole("button", { name: FIND }));
-		const input = await screen.findByRole("searchbox", { name: FIND });
+		const input = await screen.findByRole(
+			"searchbox",
+			{ name: FIND },
+			FIND_WAIT,
+		);
 		fireEvent.change(input, { target: { value: "Content 20" } });
 
 		await waitFor(() => {
@@ -290,7 +303,11 @@ describe.each([
 		renderTree(mode, 3);
 		await screen.findByText("Content 1");
 		fireEvent.click(screen.getByRole("button", { name: FIND }));
-		const input = await screen.findByRole("searchbox", { name: FIND });
+		const input = await screen.findByRole(
+			"searchbox",
+			{ name: FIND },
+			FIND_WAIT,
+		);
 		fireEvent.change(input, { target: { value: "Content 2" } });
 		await expectCount("1 of 1");
 

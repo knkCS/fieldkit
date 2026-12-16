@@ -37,8 +37,9 @@ import { REFERENCE_NAME_BATCH_SIZE } from "../../hooks/batch-ids";
 import { FieldKitProvider } from "../../provider";
 
 /**
- * Find, a Reveal and Collapse all settle across anker's debounce and several
- * re-renders of the Field. waitFor's default 1s held on an idle machine but
+ * Find's waits (a Reveal, the counter, focus moving into and out of the search,
+ * the search closing) and Collapse all after a Reveal settle across anker's
+ * debounce and several re-renders of the Field. waitFor's default 1s held on an idle machine but
  * timed out under load (test:gate on a busy machine, several lanes running
  * the suite at once), so these waits get room of their own (#512).
  */
@@ -1138,7 +1139,7 @@ describe("ReferenceField", () => {
 		const button = searchButton();
 		if (!button) throw new Error("no search icon");
 		fireEvent.click(button);
-		return screen.findByRole("searchbox", { name: FIND });
+		return screen.findByRole("searchbox", { name: FIND }, FIND_WAIT);
 	}
 
 	/** Types a query into Find. */
@@ -1245,7 +1246,11 @@ describe("ReferenceField", () => {
 
 				fireEvent.keyDown(grip, { key: "/" });
 
-				const input = await screen.findByRole("searchbox", { name: FIND });
+				const input = await screen.findByRole(
+					"searchbox",
+					{ name: FIND },
+					FIND_WAIT,
+				);
 				await waitFor(() => {
 					expect(input).toHaveFocus();
 				}, FIND_WAIT);
@@ -1743,8 +1748,8 @@ describe("ReferenceField", () => {
 				await screen.findByText("Content 1");
 
 				await openPicker(user);
-				await user.click(await screen.findByText("Content 21"));
-				await screen.findByText("Content 21");
+				await user.click(await screen.findByText("Content 21", {}, FIND_WAIT));
+				await screen.findByText("Content 21", {}, FIND_WAIT);
 
 				fireEvent.click(screen.getByRole("button", { name: "Collapse all" }));
 				// Every branch folded over the rows as they stand, the one just
