@@ -913,7 +913,9 @@ export function ManipulationTreeField({
 							/>
 						</FieldLabelRowProvider>
 
-						{!readOnly && (
+						{/* Off while printed, like every other edit: a Content added
+						    there may not show in the printed view. */}
+						{editable && (
 							<Button
 								size="sm"
 								variant="outline"
@@ -926,7 +928,7 @@ export function ManipulationTreeField({
 							</Button>
 						)}
 
-						{!readOnly && (
+						{editable && (
 							<ReferencePickerDrawer
 								open={picking || insertRequest !== null}
 								onClose={closePicker}

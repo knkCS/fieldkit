@@ -1014,6 +1014,25 @@ describe("ManipulationTreeField leaving out", { timeout: 20_000 }, () => {
 		await waitFor(() => expect(rows()).toHaveLength(5));
 	});
 
+	it("offers no Add while as printed is on, and Add again once it is off", async () => {
+		const user = userEvent.setup();
+		renderTree(sections({ intent: "exclude", mode: "itemOnly" }));
+		await screen.findByText("Catalogues explained");
+		expect(screen.getByRole("button", { name: "Add content" })).toBeTruthy();
+		// By `select`, not user-event: once focus leaves the switch for Add,
+		// Zag's blur handler constructs a PointerEvent, which jsdom has none of.
+		select("As printed");
+		await waitFor(() =>
+			expect(screen.queryByRole("button", { name: "Add content" })).toBeNull(),
+		);
+		expect(screen.queryByTestId("reference-picker")).toBeNull();
+		select("As printed");
+		await user.click(
+			await screen.findByRole("button", { name: "Add content" }),
+		);
+		expect(await screen.findByTestId("reference-picker")).toBeTruthy();
+	});
+
 	it("offers the as-printed switch in read mode too", async () => {
 		const user = userEvent.setup();
 		renderTree(sections({ intent: "exclude", mode: "itemOnly" }), {
