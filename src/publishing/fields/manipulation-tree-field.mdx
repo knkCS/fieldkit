@@ -111,7 +111,16 @@ the rows in view — are the Reference Tree's.
   `include` or `annotate` node below the top level offers *Editorial
   details*: a drawer over a draft of the annotation Spec's Fields. Saved with
   at least one value, the node is `annotate` with exactly those values; with
-  every value cleared, an `annotate` is `include` again. Without an
+  every value cleared, an `annotate` is `include` again. A value counts as
+  given when the Author changed it (the draft's dirty fields, or set back to
+  its default on purpose) or the annotation held it already — never by
+  equality with its Field's default, so an untouched drawer leaves the node
+  `include` while a value chosen equal to its default is stored. A type's
+  own blank seed — a boolean's `false`, a number's `0` — counts as cleared:
+  given alone, it annotates nothing. Once anything is given, every required
+  Field whose Condition holds is stored with it, its default included, so
+  the saved annotation passes `validateValue` (#520).
+  Without an
   `annotation_spec` the action is not offered. An annotated node shows the
   *Annotated* mark and its annotation, each value as text, beside its name
   (#490).

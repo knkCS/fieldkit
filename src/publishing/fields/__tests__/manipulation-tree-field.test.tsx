@@ -1654,6 +1654,94 @@ describe("ManipulationTreeField annotating", { timeout: 30_000 }, () => {
 		expect(stored()[0].children?.[0]).not.toHaveProperty("values");
 	});
 
+	it("stores a value the Author set equal to its default, and nothing from an untouched drawer", async () => {
+		const user = userEvent.setup();
+		// A boolean whose default is `true`, not the plugin's `false`.
+		const flag = {
+			field_type: "boolean",
+			config: {
+				name: "Ohne Seitenzahl",
+				api_accessor: "flag",
+				required: false,
+				instructions: "",
+				default_value: true,
+			},
+			settings: {},
+			children: null,
+			system: false,
+		} as Field;
+		const spec = [textField("Redaktioneller Titel", "redtitel"), flag];
+		renderTree(law(), { field: treeField({ annotation_spec: spec }) });
+		await screen.findByText("Dogs of the world");
+
+		// Untouched: the default `true` was never given, so no annotation.
+		await choose(user, "Dogs of the world", "Editorial details");
+		await screen.findByTestId("manipulation-annotation-drawer");
+		await user.click(screen.getByRole("button", { name: "Save" }));
+		await waitFor(() =>
+			expect(screen.queryByTestId("manipulation-annotation-drawer")).toBeNull(),
+		);
+		expect(stored()[0].children?.[0].intent).toBe("include");
+		expect(stored()[0].children?.[0]).not.toHaveProperty("values");
+
+		// Unticked and ticked again: back at its default, and given all the same.
+		await choose(user, "Dogs of the world", "Editorial details");
+		const drawer = await screen.findByTestId("manipulation-annotation-drawer");
+		const box = within(drawer).getByLabelText(/Ohne Seitenzahl/);
+		await user.click(box);
+		await user.click(box);
+		await user.click(screen.getByRole("button", { name: "Save" }));
+		await waitFor(() =>
+			expect(stored()[0].children?.[0]).toMatchObject({
+				intent: "annotate",
+				values: { flag: true },
+			}),
+		);
+		expect(
+			validateValue(spec, stored()[0].children?.[0].values, plugins),
+		).toEqual([]);
+
+		// Unticked: a boolean's `false` is cleared, not an annotation of its
+		// own, so the node is `include` again.
+		await choose(user, "Dogs of the world", "Editorial details");
+		const again = await screen.findByTestId("manipulation-annotation-drawer");
+		await user.click(within(again).getByLabelText(/Ohne Seitenzahl/));
+		await user.click(screen.getByRole("button", { name: "Save" }));
+		await waitFor(() =>
+			expect(stored()[0].children?.[0].intent).toBe("include"),
+		);
+		expect(stored()[0].children?.[0]).not.toHaveProperty("values");
+	});
+
+	it("stores a required Field's default beside the value the Author gave", async () => {
+		const user = userEvent.setup();
+		const base = textField("Redaktioneller Titel", "redtitel");
+		const required = {
+			...base,
+			config: { ...base.config, required: true, default_value: "Vorwort" },
+		} as Field;
+		const spec = [required, textField("Kolumnentitel", "kolumne")];
+		renderTree(law(), { field: treeField({ annotation_spec: spec }) });
+		await screen.findByText("Dogs of the world");
+
+		await choose(user, "Dogs of the world", "Editorial details");
+		const drawer = await screen.findByTestId("manipulation-annotation-drawer");
+		await user.type(
+			within(drawer).getByLabelText(/Kolumnentitel/),
+			"Einleitung",
+		);
+		await user.click(screen.getByRole("button", { name: "Save" }));
+		await waitFor(() =>
+			expect(stored()[0].children?.[0]).toMatchObject({
+				intent: "annotate",
+				values: { redtitel: "Vorwort", kolumne: "Einleitung" },
+			}),
+		);
+		expect(
+			validateValue(spec, stored()[0].children?.[0].values, plugins),
+		).toEqual([]);
+	});
+
 	it("shows the annotation beside the name in read mode", async () => {
 		const value = law();
 		value[0].children = [
