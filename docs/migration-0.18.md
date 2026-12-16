@@ -470,8 +470,9 @@ the Adapter's `toc` where it has one. Each node shows its Intent and mode,
 `"release"`), which it changes. A top-level or `origin: manual` node can be
 deleted — confirmed when nodes below are left out, replaced or annotated —
 and a `toc` node cannot. An insert never adopts a node already in the
-tree, and rows offer no drag yet: both would move a `toc` node without
-`moved`.
+tree: it would move a `toc` node without `moved`. Since #487 rows are moved
+by drag, by pointer and keyboard, and a `toc` node a drop moves carries
+`moved: true`.
 Since #489 a node, or a contiguous selection of nodes, is replaced through a
 drawer: a Content from the Field's `replacement_blueprints` (Save disabled
 until one is chosen), a mode for one node with children, and — a run — one

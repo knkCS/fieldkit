@@ -172,7 +172,7 @@ function leaveOutLabel(
 
 /**
  * A Title's Manipulation Tree, editable (ADR-0033) — the first slice of its
- * editor (#486), built on the Reference Tree's control: the rows, folds,
+ * editor (#486), built on the Reference Tree's control: the rows, folds, drag,
  * insertion strips, Find and the window for a large tree are
  * {@link ReferenceTree}'s; what this adds is what a node of a Manipulation
  * Tree is.
