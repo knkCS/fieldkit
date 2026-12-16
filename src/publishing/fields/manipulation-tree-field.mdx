@@ -261,4 +261,10 @@ Every string goes through SpecForm's labels, keyed by the type's id:
 ```
 
 The keys and their English defaults are `DEFAULT_MANIPULATION_TREE_LABELS`
-(`ManipulationTreeLabels`).
+(`ManipulationTreeLabels`). They include the strings of the Reference Tree the
+editor is drawn on: its drag handle (`reorder`, "Reorder {name}"), the
+announcement while a drag would take nodes under the dragged one
+(`adopting`, "Adopting {count} References", and `adoptingOne` for one), the
+tree's own Remove and values badge (`remove`, `valuesBadge`; shown only where
+a Consumer's row actions keep the tree's own, since the editor draws its
+menu instead) and the scroll box's name where the Field has none (`tree`).

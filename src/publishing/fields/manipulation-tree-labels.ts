@@ -1,5 +1,6 @@
 // src/publishing/fields/manipulation-tree-labels.ts
 import { useFieldTypeLabels } from "../../renderer/field-type-labels";
+import type { ReferenceTreeStrings } from "../../renderer/fields/reference-tree";
 
 /**
  * Every string the Manipulation Tree's editor and read view show, so a
@@ -16,6 +17,24 @@ export interface ManipulationTreeLabels {
 	/** What a long tree's scroll box is called for a screen reader where the
 	 * Field has no name. */
 	tree?: string;
+	/** A row's drag handle; `{name}`. Passed to the Reference Tree the
+	 * editor is built on, as the four below are. */
+	reorder?: string;
+	/** A row's Remove button, where the tree offers its own; `{name}`.
+	 * The editor draws its own row actions today, so this and `valuesBadge`
+	 * reach the screen only for a Consumer whose row actions keep the tree's
+	 * (`ReferenceRowContext.defaultActions`). The English matches
+	 * `ReferenceTree`'s own defaults, and moves with them. */
+	remove?: string;
+	/** A row's values badge, where the tree offers its own; `{name}`,
+	 * `{filled}` and `{asked}` (how many of the Reference Spec's Fields hold
+	 * a value, and how many it asks for). */
+	valuesBadge?: string;
+	/** What a drag announces while letting go would take `{count}` nodes
+	 * under the one dragged; `adoptingOne` where it is one. */
+	adopting?: string;
+	/** The same for exactly one node; `{count}`. */
+	adoptingOne?: string;
 	/** The Add control, which opens the picker and appends a top-level node. */
 	addContent?: string;
 	/** What an empty tree says. */
@@ -248,6 +267,11 @@ export interface ManipulationTreeLabels {
 export const DEFAULT_MANIPULATION_TREE_LABELS: Required<ManipulationTreeLabels> =
 	{
 		tree: "References",
+		reorder: "Reorder {name}",
+		remove: "Remove {name}",
+		valuesBadge: "Values for {name}: {filled} of {asked} filled",
+		adopting: "Adopting {count} References",
+		adoptingOne: "Adopting {count} Reference",
 		addContent: "Add content",
 		empty: "No contents yet.",
 		pickerTitle: "Add content",
@@ -383,4 +407,28 @@ export function fillLabel(
 	return template.replace(/\{(\w+)\}/g, (whole, key: string) =>
 		key in values ? values[key] : whole,
 	);
+}
+
+/**
+ * The labels the Reference Tree under the editor shows, as the tree asks for
+ * them: functions of what they name, the plural chosen here between
+ * `adoptingOne` and `adopting`.
+ */
+export function referenceTreeStrings(
+	labels: Required<ManipulationTreeLabels>,
+): ReferenceTreeStrings {
+	return {
+		reorder: (name) => fillLabel(labels.reorder, { name }),
+		remove: (name) => fillLabel(labels.remove, { name }),
+		values: (name, filled, asked) =>
+			fillLabel(labels.valuesBadge, {
+				name,
+				filled: String(filled),
+				asked: String(asked),
+			}),
+		adopting: (count) =>
+			fillLabel(count === 1 ? labels.adoptingOne : labels.adopting, {
+				count: String(count),
+			}),
+	};
 }

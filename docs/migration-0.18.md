@@ -515,6 +515,13 @@ prop (default `true`, the behaviour so far; `false` opens every branch of a
 tree past the collapse threshold, read once at mount), which the Manipulation
 Tree's counter filter passes so the rows it narrowed to are not folded away.
 Additive; nothing to migrate.
+Since #545 `ReferenceTree` takes an optional `strings` prop
+(`ReferenceTreeStrings`: `reorder`, `remove`, `values` and `adopting`, each a
+function of what it names, each defaulting to today's English), and the
+Manipulation Tree passes its own through five new optional labels —
+`reorder`, `remove`, `valuesBadge`, `adopting` and `adoptingOne`. The scroll
+box's name was already `tree` (`fallbackLabel`). A plain Reference Field
+passes none and renders as before. Additive; nothing to migrate.
 A Consumer that attached its own `fieldComponent` keeps it; `UnportedField`
 stays exported for the types still without a UI. Strings come through
 `labels.fieldTypes.manipulation_tree` (`DEFAULT_MANIPULATION_TREE_LABELS`).
