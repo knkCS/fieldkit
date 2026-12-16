@@ -419,8 +419,7 @@ export function leaveOutOptions(
 	const id = nodeKey(node, "_id");
 	const offered =
 		row.height > 0 ? LEAVE_OUT_MODES : LEAVE_OUT_MODES.slice(0, 1);
-	const keeps = (mode: ManipulationMode) =>
-		guard.keeps(id, (value, path) => withLeftOutAt(value, [path], mode));
+	const keeps = (mode: ManipulationMode) => guard.keeps(id, mode);
 	if (intent === "include" || intent === "annotate") {
 		return { modes: offered.filter(keeps), bringBack: false };
 	}
@@ -429,9 +428,7 @@ export function leaveOutOptions(
 		const mode = nodeKey(node, "mode") ?? "itemWithChildren";
 		return {
 			modes: offered.filter((each) => each !== mode && keeps(each)),
-			bringBack: guard.keeps(id, (value, path) =>
-				withBroughtBackAt(value, path),
-			),
+			bringBack: guard.keeps(id, "bringBack"),
 		};
 	}
 	return none;
@@ -446,12 +443,9 @@ export function leaveOutOptions(
 export interface CoversGuard {
 	/** {@link coveredNodeIds} of the value. */
 	covered: ReadonlySet<string>;
-	/** Whether `edit`, applied to the value at the node with `_id` `id`,
-	 * breaks no run that holds now. */
-	keeps(
-		id: unknown,
-		edit: (value: unknown[], path: readonly number[]) => unknown[],
-	): boolean;
+	/** Whether leaving the node with `_id` `id` out in a mode, or bringing
+	 * it back, breaks no run that holds now. */
+	keeps(id: unknown, change: ManipulationMode | "bringBack"): boolean;
 }
 
 /**
@@ -470,19 +464,30 @@ export function coversGuard(value: unknown): CoversGuard {
 	// Read only once a node in reach asks.
 	let paths: Map<string, number[]> | undefined;
 	let failing: Set<string> | undefined;
+	// Each answer once per value: the field asks for every row it draws, on
+	// every render, and each try walks the whole tree.
+	const answers = new Map<string, boolean>();
 	const key = (path: readonly (string | number)[]) => path.join("/");
 	return {
 		covered,
-		keeps(id, edit) {
+		keeps(id, change) {
 			if (typeof id !== "string" || !reach.has(id)) return true;
+			const asked = `${change}\u0000${id}`;
+			const known = answers.get(asked);
+			if (known !== undefined) return known;
 			paths ??= idPaths(entries);
 			failing ??= new Set(coversFailures(entries).map(key));
 			const path = paths.get(id);
-			if (!path) return true;
-			const known = failing;
-			return coversFailures(edit(entries, path)).every((failure) =>
-				known.has(key(failure)),
-			);
+			const before = failing;
+			const answer =
+				!path ||
+				coversFailures(
+					change === "bringBack"
+						? withBroughtBackAt(entries, path)
+						: withLeftOutAt(entries, [path], change),
+				).every((failure) => before.has(key(failure)));
+			answers.set(asked, answer);
+			return answer;
 		},
 	};
 }

@@ -369,6 +369,10 @@ interface CoverRuns {
 	/** Each run that holds, as its members' places in `order`: the `replace`
 	 * first, then what it covers. */
 	held: number[][];
+	/** Each failing run, as the places of its `replace` and of the last node
+	 * its `covers` names after it: the stretch an edit could make it hold
+	 * over. */
+	failing: [number, number][];
 }
 
 /**
@@ -427,6 +431,7 @@ function coverRuns(nodes: unknown[]): CoverRuns {
 	const covered = new Set<string>();
 	const failures: (string | number)[][] = [];
 	const held: number[][] = [];
+	const failing: [number, number][] = [];
 	order.forEach(({ node, path }, index) => {
 		const covers = node.covers;
 		if (node.intent !== "replace" || !Array.isArray(covers)) return;
@@ -451,9 +456,17 @@ function coverRuns(nodes: unknown[]): CoverRuns {
 		if (holds) {
 			for (const id of covers) covered.add(id);
 			held.push(members);
-		} else failures.push([...path, "covers"]);
+		} else {
+			failures.push([...path, "covers"]);
+			let last = index;
+			for (const id of covers) {
+				const next = at.get(id as string);
+				if (next !== undefined && next > last) last = next;
+			}
+			failing.push([index, last]);
+		}
 	});
-	return { order, failures, held };
+	return { order, failures, held, failing };
 }
 
 /** The paths of the failing `covers` ({@link coverRuns}), by index — what the
@@ -463,26 +476,31 @@ export function coversFailures(nodes: unknown[]): (string | number)[][] {
 }
 
 /**
- * The `_id`s of the nodes an edit could break a holding run through: each
- * node between two members of a run in reading order — which must stay
+ * The `_id`s of the nodes an edit could break a run through: each node
+ * between two members of a holding run in reading order — which must stay
  * hidden for the run to hold — and every ancestor of one, whose branch goes
- * with it. A run's members are not among them unless they also lie in
- * another run's stretch. Editing any other node's Intent or mode cannot
- * change what a run's stretch shows, so its result keeps every run.
+ * with it. A failing run's whole stretch counts too, up to the last node its
+ * `covers` names: hiding a node there can make it hold, and then claim a node
+ * a later run covers, which breaks that one. A holding run's members are not
+ * among them unless they also lie in another run's stretch. Editing any other
+ * node's Intent or mode cannot change what a stretch shows, so its result
+ * keeps every run.
  */
 export function coverStretchReach(nodes: unknown[]): Set<string> {
-	const { order, held } = coverRuns(nodes);
+	const { order, held, failing } = coverRuns(nodes);
 	const reach = new Set<number>();
-	for (const members of held) {
-		const own = new Set(members);
-		const last = members[members.length - 1];
-		for (let index = members[0] + 1; index < last; index++) {
-			if (own.has(index)) continue;
+	const add = (from: number, to: number, skip: ReadonlySet<number>) => {
+		for (let index = from + 1; index < to; index++) {
+			if (skip.has(index)) continue;
 			for (let at = index; at >= 0 && !reach.has(at); at = order[at].parent) {
 				reach.add(at);
 			}
 		}
+	};
+	for (const members of held) {
+		add(members[0], members[members.length - 1], new Set(members));
 	}
+	for (const [from, to] of failing) add(from, to, new Set());
 	const ids = new Set<string>();
 	for (const index of reach) {
 		const id = order[index].node._id;

@@ -1437,6 +1437,41 @@ describe("leaving out beside a replacement's run (#518)", () => {
 		});
 	});
 
+	it("offers nothing that would make a failing run claim a node another run covers", () => {
+		// `a1`'s run fails, `x` showing inside it; `b`'s holds. Leaving `x`
+		// out would make `a1`'s hold and take `c` from `b`'s.
+		const value: ManipulationNode[] = [
+			{
+				_id: "law",
+				id: "law",
+				intent: "include",
+				children: [
+					{
+						_id: "a1",
+						id: "a1",
+						intent: "replace",
+						with: { id: "na" },
+						covers: ["c"],
+					},
+					{ _id: "x", id: "x", intent: "include" },
+					{
+						_id: "b",
+						id: "b",
+						intent: "replace",
+						with: { id: "na" },
+						covers: ["c"],
+					},
+					{ _id: "c", id: "c", intent: "exclude" },
+				],
+			},
+		];
+		expect(errors(value)).toHaveLength(1);
+		expect(errors(withLeftOutAt(value, [[0, 1]], "itemWithChildren"))).toEqual([
+			expect.objectContaining({ path: "/title/law/children/b/covers" }),
+		]);
+		expect(optionsOf(value, "x")).toEqual({ modes: [], bringBack: false });
+	});
+
 	it("keeps today's options on nodes outside every run's stretch", () => {
 		expect(optionsOf(tree(), "e")).toEqual({
 			modes: ["itemWithChildren", "childrenOnly"],
