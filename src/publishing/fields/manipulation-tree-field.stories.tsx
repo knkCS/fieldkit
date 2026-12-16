@@ -1,5 +1,6 @@
 import { Box } from "@chakra-ui/react";
 import type { Meta, StoryObj } from "@storybook/react";
+import { useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import type { FieldKitAdapters, TocNode } from "../../renderer/adapters";
 import { FieldKitProvider } from "../../renderer/provider";
@@ -86,6 +87,92 @@ function withToc(): NonNullable<FieldKitAdapters["reference"]> {
 	};
 }
 
+/** A law's table of contents as the host read it when the law was added,
+ * and as it reads it after a new Release: "Grace Hopper" (left out) gone,
+ * "Catalogues explained" new, "Ada Lovelace" moved up out of "Dogs of the
+ * world", which is re-pinned, as is the law itself. */
+const firstToc: TocNode = {
+	id: "article-1",
+	pin: "article-1-r1",
+	children: [
+		{
+			id: "article-2",
+			pin: "article-2-r1",
+			children: [{ id: "author-1", pin: "author-1-r1" }],
+		},
+		{ id: "author-2", pin: "author-2-r1" },
+	],
+};
+
+const changedToc: TocNode = {
+	id: "article-1",
+	pin: "article-1-r2",
+	children: [
+		{ id: "article-3", pin: "article-3-r1" },
+		{ id: "article-2", pin: "article-2-r2" },
+		{ id: "author-1", pin: "author-1-r1" },
+	],
+};
+
+/** The Title as `firstToc` expanded it, with "Grace Hopper" left out since,
+ * so the diff has a manipulation losing its target too. */
+const expandedOnce: ManipulationNode[] = [
+	{
+		_id: "law",
+		id: "article-1",
+		intent: "include",
+		pin: "article-1-r1",
+		children: [
+			{
+				_id: "dogs",
+				id: "article-2",
+				intent: "include",
+				origin: "toc",
+				pin: "article-2-r1",
+				children: [
+					{
+						_id: "ada",
+						id: "author-1",
+						intent: "include",
+						origin: "toc",
+						pin: "author-1-r1",
+					},
+				],
+			},
+			{
+				_id: "grace",
+				id: "author-2",
+				intent: "exclude",
+				mode: "itemWithChildren",
+				origin: "toc",
+				pin: "author-2-r1",
+			},
+		],
+	},
+];
+
+/**
+ * A host whose `toc` answers `firstToc` on a Content's first call and
+ * `changedToc` on every call after, as if a new Release came out in between.
+ * `readBefore` names the Contents whose first call already happened — when
+ * the stored value was expanded — so the story's first "Re-read table of
+ * contents" is the second call and shows a difference.
+ */
+function withChangingToc(
+	readBefore: readonly string[],
+): NonNullable<FieldKitAdapters["reference"]> {
+	const calls = new Map(readBefore.map((id) => [id, 1]));
+	return {
+		...createFakeReferenceAdapter(),
+		toc: async (contentId: string): Promise<TocNode> => {
+			const call = (calls.get(contentId) ?? 0) + 1;
+			calls.set(contentId, call);
+			if (contentId !== "article-1") return { id: contentId };
+			return call === 1 ? firstToc : changedToc;
+		},
+	};
+}
+
 function Form({
 	value,
 	mode,
@@ -93,16 +180,21 @@ function Form({
 }: {
 	value: ManipulationNode[];
 	mode: "edit" | "read";
-	toc: boolean;
+	/** `changing`: the table of contents changes after its first read. */
+	toc: boolean | "changing";
 }) {
+	// Made once per mount, so the changing `toc` keeps its count while the
+	// story is open.
+	const [reference] = useState(() =>
+		toc === "changing"
+			? withChangingToc(value.map((root) => root.id))
+			: toc
+				? withToc()
+				: createFakeReferenceAdapter(),
+	);
 	const methods = useForm({ defaultValues: { composition: value } });
 	return (
-		<FieldKitProvider
-			plugins={plugins}
-			adapters={{
-				reference: toc ? withToc() : createFakeReferenceAdapter(),
-			}}
-		>
+		<FieldKitProvider plugins={plugins} adapters={{ reference }}>
 			<FormProvider {...methods}>
 				<Box maxW="2xl">
 					<SpecForm
@@ -143,4 +235,15 @@ export const EmptyWithoutToc: Story = {
 /** The same tree in read mode: every mark, no action. */
 export const Read: Story = {
 	args: { value: composition, mode: "read", toc: true },
+};
+
+/**
+ * Re-Expansion: open "Cats of the world"'s actions and choose "Re-read table
+ * of contents" (or the toolbar's "Re-read all tables of contents"). The law's
+ * table of contents has changed since it was expanded, so the dialog lists a
+ * new, a removed, a moved and two re-pinned nodes, and the left-out node losing
+ * its target; Cancel leaves the tree, Apply takes the new one.
+ */
+export const Reexpand: Story = {
+	args: { value: expandedOnce, mode: "edit", toc: "changing" },
 };
