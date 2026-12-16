@@ -64,7 +64,7 @@ import {
 	addedNode,
 	annotatable,
 	annotationOf,
-	coveredNodeIds,
+	coversGuard,
 	hasAuthoredIntentsBelow,
 	isDeletable,
 	isMoved,
@@ -294,7 +294,7 @@ export function ManipulationTreeField({
 		filter,
 		outdated,
 	);
-	const covered = useMemo(() => coveredNodeIds(entries), [entries]);
+	const guard = useMemo(() => coversGuard(entries), [entries]);
 	const rowAt = useMemo(
 		() => new Map(rows.map((row) => [row.key, row])),
 		[rows],
@@ -374,7 +374,7 @@ export function ManipulationTreeField({
 	// on the branch it really has.
 	const wholeRow = (row: ReferenceRow) => rowAt.get(row.key) ?? row;
 	const optionsOf = (row: ReferenceRow) =>
-		leaveOutOptions(wholeRow(row), covered);
+		leaveOutOptions(wholeRow(row), guard);
 	const selectable = (row: ReferenceRow) => {
 		const options = optionsOf(row);
 		return !options.bringBack && options.modes.length > 0;

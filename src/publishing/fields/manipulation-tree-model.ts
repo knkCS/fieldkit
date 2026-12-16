@@ -10,11 +10,13 @@ import type { ContentPin, TocNode } from "../../renderer/adapters";
 import type { DepthBounds, FlatReference } from "../../schema/reference-tree";
 import { mintId } from "../../schema/row-ids";
 import { canonicalValue, isPlainObject } from "../../schema/unset";
-import type {
-	ManipulationMode,
-	ManipulationNode,
-	ManipulationOrigin,
-	ManipulationReplacement,
+import {
+	coverStretchReach,
+	coversFailures,
+	type ManipulationMode,
+	type ManipulationNode,
+	type ManipulationOrigin,
+	type ManipulationReplacement,
 } from "../field-types/manipulation-tree";
 import type { ManipulationTreeLabels } from "./manipulation-tree-labels";
 
@@ -400,33 +402,111 @@ export interface LeaveOutOptions {
  * - an `exclude` the modes it is not in, and bringing it back;
  * - a `replace`, and an `exclude` a replacement covers, nothing: undoing or
  *   changing those is the replacement's, and an edit here would break the
- *   run its `covers` states.
- *
- * `covered` is {@link coveredNodeIds} of the value.
+ *   run its `covers` states;
+ * - and on a node whose branch reaches into a run's stretch — an uncovered
+ *   `exclude` between a `replace` and a node it covers, say — none of the
+ *   above whose result would show a node in that stretch, which would break
+ *   the run as well (#518): {@link CoversGuard} tries each.
  */
 export function leaveOutOptions(
 	row: ManipulationRowLike & { height: number },
-	covered: ReadonlySet<string>,
+	guard: CoversGuard,
 ): LeaveOutOptions {
 	const none: LeaveOutOptions = { modes: [], bringBack: false };
 	if (row.depth === 0) return none;
 	const node = row.reference;
 	const intent = nodeKey(node, "intent");
+	const id = nodeKey(node, "_id");
 	const offered =
 		row.height > 0 ? LEAVE_OUT_MODES : LEAVE_OUT_MODES.slice(0, 1);
+	const keeps = (mode: ManipulationMode) => guard.keeps(id, mode);
 	if (intent === "include" || intent === "annotate") {
-		return { modes: [...offered], bringBack: false };
+		return { modes: offered.filter(keeps), bringBack: false };
 	}
 	if (intent === "exclude") {
-		const id = nodeKey(node, "_id");
-		if (typeof id === "string" && covered.has(id)) return none;
+		if (typeof id === "string" && guard.covered.has(id)) return none;
 		const mode = nodeKey(node, "mode") ?? "itemWithChildren";
 		return {
-			modes: offered.filter((each) => each !== mode),
-			bringBack: true,
+			modes: offered.filter((each) => each !== mode && keeps(each)),
+			bringBack: guard.keeps(id, "bringBack"),
 		};
 	}
 	return none;
+}
+
+/**
+ * What {@link leaveOutOptions} needs of the whole value to keep its runs
+ * (ADR-0033): the nodes a replacement covers, and whether an edit of one
+ * node leaves every run that holds now holding. Built once per value by
+ * {@link coversGuard}.
+ */
+export interface CoversGuard {
+	/** {@link coveredNodeIds} of the value. */
+	covered: ReadonlySet<string>;
+	/** Whether leaving the node with `_id` `id` out in a mode, or bringing
+	 * it back, breaks no run that holds now. */
+	keeps(id: unknown, change: ManipulationMode | "bringBack"): boolean;
+}
+
+/**
+ * The {@link CoversGuard} of a value. Only a node whose branch reaches into a
+ * run's stretch ({@link coverStretchReach}) can break a run by its Intent or
+ * mode, so only an edit of one of those is tried — against the value's rule
+ * itself ({@link coversFailures}), so the editor and the validator cannot
+ * disagree. Any other edit keeps every run without a look, which keeps a
+ * 10,000-node tree's rows cheap. A run failing already is no reason to refuse
+ * an edit elsewhere: only a failure the value does not have yet counts.
+ */
+export function coversGuard(value: unknown): CoversGuard {
+	const entries: unknown[] = Array.isArray(value) ? value : [];
+	const covered = coveredNodeIds(entries);
+	const reach = coverStretchReach(entries);
+	// Read only once a node in reach asks.
+	let paths: Map<string, number[]> | undefined;
+	let failing: Set<string> | undefined;
+	// Each answer once per value: the field asks for every row it draws, on
+	// every render, and each try walks the whole tree.
+	const answers = new Map<string, boolean>();
+	const key = (path: readonly (string | number)[]) => path.join("/");
+	return {
+		covered,
+		keeps(id, change) {
+			if (typeof id !== "string" || !reach.has(id)) return true;
+			const asked = `${change}\u0000${id}`;
+			const known = answers.get(asked);
+			if (known !== undefined) return known;
+			paths ??= idPaths(entries);
+			failing ??= new Set(coversFailures(entries).map(key));
+			const path = paths.get(id);
+			const before = failing;
+			const answer =
+				!path ||
+				coversFailures(
+					change === "bringBack"
+						? withBroughtBackAt(entries, path)
+						: withLeftOutAt(entries, [path], change),
+				).every((failure) => before.has(key(failure)));
+			answers.set(asked, answer);
+			return answer;
+		},
+	};
+}
+
+/** Each `_id`'s index path — the first node holding it, as the runs read. */
+function idPaths(entries: readonly unknown[]): Map<string, number[]> {
+	const paths = new Map<string, number[]>();
+	const walk = (list: readonly unknown[], prefix: number[]) => {
+		list.forEach((node, index) => {
+			if (!isPlainObject(node)) return;
+			const path = [...prefix, index];
+			if (typeof node._id === "string" && !paths.has(node._id)) {
+				paths.set(node._id, path);
+			}
+			if (Array.isArray(node.children)) walk(node.children, path);
+		});
+	};
+	walk(entries, []);
+	return paths;
 }
 
 /** The `_id`s every `replace` of the nodes given covers — read off the nodes

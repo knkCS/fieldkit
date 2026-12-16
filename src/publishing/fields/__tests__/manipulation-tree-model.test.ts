@@ -13,6 +13,7 @@ import {
 	asPrinted,
 	countedBy,
 	coveredNodeIds,
+	coversGuard,
 	extendRun,
 	filteredManipulationRows,
 	hasAuthoredIntentsBelow,
@@ -307,7 +308,7 @@ describe("leaving out", () => {
 
 	it("offers the three modes on a node with children, one on a leaf, none on a root", () => {
 		const rows = readReferenceTree(tree());
-		const covered = new Set<string>();
+		const covered = coversGuard(tree());
 		expect(leaveOutOptions(rows[0], covered)).toEqual({
 			modes: [],
 			bringBack: false,
@@ -325,14 +326,14 @@ describe("leaving out", () => {
 	it("offers bringing back and the other modes on a left-out node", () => {
 		const value = withLeftOutAt(tree(), [[0, 0]], "itemOnly");
 		const rows = readReferenceTree(value);
-		expect(leaveOutOptions(rows[1], new Set())).toEqual({
+		expect(leaveOutOptions(rows[1], coversGuard(value))).toEqual({
 			modes: ["itemWithChildren", "childrenOnly"],
 			bringBack: true,
 		});
 	});
 
 	it("offers nothing on a covered node or a replaced one: that is the replacement's", () => {
-		const rows = readReferenceTree([
+		const value: ManipulationNode[] = [
 			{
 				_id: "law",
 				id: "law",
@@ -348,9 +349,12 @@ describe("leaving out", () => {
 					{ _id: "b", id: "b", intent: "exclude", mode: "itemWithChildren" },
 				],
 			},
-		]);
-		const covered = coveredNodeIds(rows.map((row) => row.reference));
-		expect(covered).toEqual(new Set(["b"]));
+		];
+		const rows = readReferenceTree(value);
+		expect(coveredNodeIds(rows.map((row) => row.reference))).toEqual(
+			new Set(["b"]),
+		);
+		const covered = coversGuard(value);
 		expect(leaveOutOptions(rows[1], covered)).toEqual({
 			modes: [],
 			bringBack: false,
@@ -1310,5 +1314,208 @@ describe("replacementContentId", () => {
 		expect(
 			replacementContentId({ id: "a", intent: "replace", with: "b" }),
 		).toBe(undefined);
+	});
+});
+
+describe("leaving out beside a replacement's run (#518)", () => {
+	const spec = [
+		{
+			field_type: "manipulation_tree",
+			config: {
+				name: "Composition",
+				api_accessor: "title",
+				required: false,
+				instructions: "",
+			},
+			settings: { blueprints: [{ blueprint: "law" }] },
+			children: null,
+			system: false,
+		},
+	] as Field[];
+	const plugins = [...builtInFieldTypes, ...publishingFieldTypes];
+	const errors = (value: unknown) =>
+		validateValue(spec, { title: value }, plugins);
+
+	// `a` replaces itself and `c`; `b` lies between them, left out but not
+	// covered, and so does `p`'s branch, whose `x` its `itemWithChildren`
+	// hides. `d` comes after the run, `e`'s branch before it.
+	function tree(): ManipulationNode[] {
+		return [
+			{
+				_id: "law",
+				id: "law",
+				intent: "include",
+				children: [
+					{
+						_id: "e",
+						id: "e",
+						intent: "exclude",
+						mode: "itemOnly",
+						children: [{ _id: "e1", id: "e1", intent: "include" }],
+					},
+					{
+						_id: "a",
+						id: "a",
+						intent: "replace",
+						with: { id: "na" },
+						covers: ["c"],
+					},
+					{
+						_id: "b",
+						id: "b",
+						intent: "exclude",
+						mode: "itemWithChildren",
+						children: [{ _id: "b1", id: "b1", intent: "include" }],
+					},
+					{
+						_id: "p",
+						id: "p",
+						intent: "exclude",
+						children: [{ _id: "x", id: "x", intent: "include" }],
+					},
+					{ _id: "c", id: "c", intent: "exclude", mode: "itemWithChildren" },
+					{
+						_id: "d",
+						id: "d",
+						intent: "exclude",
+						mode: "itemOnly",
+						children: [{ _id: "d1", id: "d1", intent: "include" }],
+					},
+				],
+			},
+		];
+	}
+
+	function optionsOf(value: unknown[], id: string) {
+		const row = readReferenceTree(value).find(
+			(each) => each.reference._id === id,
+		);
+		if (!row) throw new Error(id);
+		return leaveOutOptions(row, coversGuard(value));
+	}
+
+	it("starts from a value the validator takes", () => {
+		expect(errors(tree())).toEqual([]);
+	});
+
+	it("offers no mode switch and no bring-back on an uncovered exclude inside the run", () => {
+		expect(optionsOf(tree(), "b")).toEqual({ modes: [], bringBack: false });
+	});
+
+	it("offers on a node above the run's stretch only what keeps it hidden", () => {
+		// Its own place is before `a`, so `childrenOnly` showing it is fine;
+		// any option showing `x` is not.
+		const value: ManipulationNode[] = [
+			{
+				_id: "law",
+				id: "law",
+				intent: "include",
+				children: [
+					{
+						_id: "p",
+						id: "p",
+						intent: "exclude",
+						children: [
+							{
+								_id: "a",
+								id: "a",
+								intent: "replace",
+								with: { id: "na" },
+								covers: ["c"],
+							},
+							{ _id: "x", id: "x", intent: "include" },
+							{ _id: "c", id: "c", intent: "exclude" },
+						],
+					},
+				],
+			},
+		];
+		expect(errors(value)).toEqual([]);
+		expect(optionsOf(value, "p")).toEqual({
+			modes: ["childrenOnly"],
+			bringBack: false,
+		});
+	});
+
+	it("offers nothing that would make a failing run claim a node another run covers", () => {
+		// `a1`'s run fails, `x` showing inside it; `b`'s holds. Leaving `x`
+		// out would make `a1`'s hold and take `c` from `b`'s.
+		const value: ManipulationNode[] = [
+			{
+				_id: "law",
+				id: "law",
+				intent: "include",
+				children: [
+					{
+						_id: "a1",
+						id: "a1",
+						intent: "replace",
+						with: { id: "na" },
+						covers: ["c"],
+					},
+					{ _id: "x", id: "x", intent: "include" },
+					{
+						_id: "b",
+						id: "b",
+						intent: "replace",
+						with: { id: "na" },
+						covers: ["c"],
+					},
+					{ _id: "c", id: "c", intent: "exclude" },
+				],
+			},
+		];
+		expect(errors(value)).toHaveLength(1);
+		expect(errors(withLeftOutAt(value, [[0, 1]], "itemWithChildren"))).toEqual([
+			expect.objectContaining({ path: "/title/law/children/b/covers" }),
+		]);
+		expect(optionsOf(value, "x")).toEqual({ modes: [], bringBack: false });
+	});
+
+	it("keeps today's options on nodes outside every run's stretch", () => {
+		expect(optionsOf(tree(), "e")).toEqual({
+			modes: ["itemWithChildren", "childrenOnly"],
+			bringBack: true,
+		});
+		expect(optionsOf(tree(), "d")).toEqual({
+			modes: ["itemWithChildren", "childrenOnly"],
+			bringBack: true,
+		});
+		expect(optionsOf(tree(), "d1")).toEqual({
+			modes: ["itemWithChildren"],
+			bringBack: false,
+		});
+		// Hidden by `b`, `b1` stays hidden whatever it is set to.
+		expect(optionsOf(tree(), "b1")).toEqual({
+			modes: ["itemWithChildren"],
+			bringBack: false,
+		});
+	});
+
+	it("offers only options whose result the validator takes", () => {
+		const value = tree();
+		const guard = coversGuard(value);
+		const rows = readReferenceTree(value);
+		const paths = new Map<string, number[]>();
+		const walk = (nodes: ManipulationNode[], prefix: number[]) =>
+			nodes.forEach((node, index) => {
+				paths.set(node._id, [...prefix, index]);
+				walk(node.children ?? [], [...prefix, index]);
+			});
+		walk(value, []);
+		let offered = 0;
+		for (const row of rows) {
+			const path = paths.get(row.reference._id) ?? [];
+			const options = leaveOutOptions(row, guard);
+			for (const mode of options.modes) {
+				offered += 1;
+				expect(errors(withLeftOutAt(value, [path], mode))).toEqual([]);
+			}
+			if (options.bringBack) {
+				offered += 1;
+				expect(errors(withBroughtBackAt(value, path))).toEqual([]);
+			}
+		}
+		expect(offered).toBeGreaterThan(0);
 	});
 });

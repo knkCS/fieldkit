@@ -350,13 +350,29 @@ function manipulationNodeSchema(
 }
 
 /** A node in reading order — depth-first, a node before its branch — with its
- * index path and whether it is visible: not left out by itself (an `exclude`
- * or `replace` that is not `childrenOnly`) nor by an ancestor (one whose
- * branch goes with it: any mode but `itemOnly`). */
+ * index path, its parent's place in that order (-1 for a root), and whether
+ * it is visible: not left out by itself (an `exclude` or `replace` that is
+ * not `childrenOnly`) nor by an ancestor (one whose branch goes with it: any
+ * mode but `itemOnly`). */
 interface ReadNode {
 	node: Record<string, unknown>;
 	path: (string | number)[];
+	parent: number;
 	visible: boolean;
+}
+
+/** What {@link coverRuns} reads off a tree. */
+interface CoverRuns {
+	order: ReadNode[];
+	/** The paths of the failing `covers`, by index. */
+	failures: (string | number)[][];
+	/** Each run that holds, as its members' places in `order`: the `replace`
+	 * first, then what it covers. */
+	held: number[][];
+	/** Each failing run, as the places of its `replace` and of the last node
+	 * its `covers` names after it: the stretch an edit could make it hold
+	 * over. */
+	failing: [number, number][];
 }
 
 /**
@@ -368,15 +384,15 @@ interface ReadNode {
  * node between the two, and not one a `replace` earlier in reading order
  * already covers. A run may cross a parent's end: reading order runs on past
  * it. A failing run is one `invalid_value` at its `covers`, and covers
- * nothing. Answers the paths of the failing `covers`, by index. Go's
- * `coversErrors`.
+ * nothing. Go's `coversErrors`.
  */
-function coversFailures(nodes: unknown[]): (string | number)[][] {
+function coverRuns(nodes: unknown[]): CoverRuns {
 	const order: ReadNode[] = [];
 	const at = new Map<string, number>();
 	const read = (
 		list: unknown[],
 		prefix: (string | number)[],
+		parent: number,
 		hidden: boolean,
 	) => {
 		list.forEach((node, index) => {
@@ -385,21 +401,24 @@ function coversFailures(nodes: unknown[]): (string | number)[][] {
 			if (typeof node._id === "string" && !at.has(node._id)) {
 				at.set(node._id, order.length);
 			}
+			const own = order.length;
 			order.push({
 				node,
 				path,
+				parent,
 				visible: !hidden && !(removes(node) && !keepsItself(node)),
 			});
 			if (Array.isArray(node.children)) {
 				read(
 					node.children,
 					[...path, "children"],
+					own,
 					hidden || (removes(node) && node.mode !== "itemOnly"),
 				);
 			}
 		});
 	};
-	read(nodes, [], false);
+	read(nodes, [], -1, false);
 
 	// visibleBefore[k] — how many of order[0..k) are visible, so a stretch
 	// between two members is checked in constant time.
@@ -411,10 +430,13 @@ function coversFailures(nodes: unknown[]): (string | number)[][] {
 	}
 	const covered = new Set<string>();
 	const failures: (string | number)[][] = [];
+	const held: number[][] = [];
+	const failing: [number, number][] = [];
 	order.forEach(({ node, path }, index) => {
 		const covers = node.covers;
 		if (node.intent !== "replace" || !Array.isArray(covers)) return;
 		if (!covers.every((id) => typeof id === "string")) return;
+		const members = [index];
 		let previous = index;
 		const holds = covers.every((id: string) => {
 			const next = at.get(id);
@@ -427,13 +449,64 @@ function coversFailures(nodes: unknown[]): (string | number)[][] {
 			) {
 				return false;
 			}
+			members.push(next);
 			previous = next;
 			return true;
 		});
-		if (holds) for (const id of covers) covered.add(id);
-		else failures.push([...path, "covers"]);
+		if (holds) {
+			for (const id of covers) covered.add(id);
+			held.push(members);
+		} else {
+			failures.push([...path, "covers"]);
+			let last = index;
+			for (const id of covers) {
+				const next = at.get(id as string);
+				if (next !== undefined && next > last) last = next;
+			}
+			failing.push([index, last]);
+		}
 	});
-	return failures;
+	return { order, failures, held, failing };
+}
+
+/** The paths of the failing `covers` ({@link coverRuns}), by index — what the
+ * value rule reports, and what the editor asks before it offers an edit. */
+export function coversFailures(nodes: unknown[]): (string | number)[][] {
+	return coverRuns(nodes).failures;
+}
+
+/**
+ * The `_id`s of the nodes an edit could break a run through: each node
+ * between two members of a holding run in reading order — which must stay
+ * hidden for the run to hold — and every ancestor of one, whose branch goes
+ * with it. A failing run's whole stretch counts too, up to the last node its
+ * `covers` names: hiding a node there can make it hold, and then claim a node
+ * a later run covers, which breaks that one. A holding run's members are not
+ * among them unless they also lie in another run's stretch. Editing any other
+ * node's Intent or mode cannot change what a stretch shows, so its result
+ * keeps every run.
+ */
+export function coverStretchReach(nodes: unknown[]): Set<string> {
+	const { order, held, failing } = coverRuns(nodes);
+	const reach = new Set<number>();
+	const add = (from: number, to: number, skip: ReadonlySet<number>) => {
+		for (let index = from + 1; index < to; index++) {
+			if (skip.has(index)) continue;
+			for (let at = index; at >= 0 && !reach.has(at); at = order[at].parent) {
+				reach.add(at);
+			}
+		}
+	};
+	for (const members of held) {
+		add(members[0], members[members.length - 1], new Set(members));
+	}
+	for (const [from, to] of failing) add(from, to, new Set());
+	const ids = new Set<string>();
+	for (const index of reach) {
+		const id = order[index].node._id;
+		if (typeof id === "string") ids.add(id);
+	}
+	return ids;
 }
 
 /** Whether a node may be a run's covered member: an `exclude` with
