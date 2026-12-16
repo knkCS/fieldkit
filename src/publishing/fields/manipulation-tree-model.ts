@@ -1021,9 +1021,11 @@ export function annotationOf(
 export function replacementContentId(node: object): string | undefined {
 	if (nodeKey(node, "intent") !== "replace") return undefined;
 	const replacement = nodeKey(node, "with");
-	if (typeof replacement !== "object" || replacement === null) return undefined;
-	const id = (replacement as { id?: unknown }).id;
-	return typeof id === "string" && id !== "" ? id : undefined;
+	return isPlainObject(replacement) &&
+		typeof replacement.id === "string" &&
+		replacement.id !== ""
+		? replacement.id
+		: undefined;
 }
 
 /** Whether a node is a Gap: it holds no Pin — nothing was In Force to pin it

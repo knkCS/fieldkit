@@ -75,15 +75,16 @@ export function ManipulationTreeRead({
 		filter,
 		outdated,
 	);
-	// The replacing Contents are asked for in the same lookup as the rows'
-	// own: one batched round trip, and a replacement's name arrives with the
-	// rest rather than after them. Find still searches only the rows — it is
-	// handed the rows, and a name keyed by an id no row holds matches none.
 	const { names, nameState } = useResolvedContentNames(
-		[
-			...rows.map((row) => row.reference.id),
-			...rows.flatMap((row) => replacementContentId(row.reference) ?? []),
-		],
+		rows.map((row) => row.reference.id),
+		accessor,
+	);
+	// The replacing Contents' names in a lookup of their own, not the rows':
+	// Find reads the rows' lookup's state, and a replacement's name that fails
+	// to arrive must not tell it the rows' names are incomplete. A tree with
+	// no replacement asks nothing here — an empty list is no round trip.
+	const { names: replacingNames } = useResolvedContentNames(
+		rows.flatMap((row) => replacementContentId(row.reference) ?? []),
 		accessor,
 	);
 	const find = useReferenceFindShortcut();
@@ -157,7 +158,7 @@ export function ManipulationTreeRead({
 									: // The id until the name arrives, or where none
 										// will, as a row's own name falls back.
 										fillLabel(labels.replacedBy, {
-											name: names[replacing] ?? replacing,
+											name: replacingNames[replacing] ?? replacing,
 										})
 							}
 						/>
