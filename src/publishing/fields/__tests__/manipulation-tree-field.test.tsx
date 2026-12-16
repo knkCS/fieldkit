@@ -892,6 +892,97 @@ describe("ManipulationTreeField moves", { timeout: 20_000 }, () => {
 	});
 });
 
+describe("ManipulationTreeField's Reference Tree strings", {
+	timeout: 20_000,
+}, () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	const german: SpecFormLabels = {
+		fieldTypes: {
+			manipulation_tree: {
+				reorder: "{name} verschieben",
+				adopting: "Übernimmt {count} Knoten",
+				adoptingOne: "Übernimmt {count} Knoten (einen)",
+			},
+		},
+	};
+
+	/** A law whose first paragraph holds one more, then a paragraph added
+	 * by hand: lifting the last and going up once lands it between the
+	 * first paragraph and its child, which it would then take. */
+	function adoptingLaw(): ManipulationNode[] {
+		return [
+			node("article-1", {
+				pin: "article-1-r2",
+				children: [
+					node("article-2", {
+						origin: "toc",
+						pin: "article-2-r1",
+						children: [node("author-1", { origin: "toc" })],
+					}),
+					node("article-3", { origin: "manual" }),
+				],
+			}),
+		];
+	}
+
+	it("names the drag handle and announces an adoption with SpecForm's labels", async () => {
+		mockRowRects();
+		renderTree(adoptingLaw(), { labels: german });
+		await screen.findByText("Catalogues explained");
+		expect(screen.queryAllByRole("button", { name: /^Reorder / })).toEqual([]);
+		const grip = screen.getByRole("button", {
+			name: "Catalogues explained verschieben",
+		});
+		grip.focus();
+		fireEvent.keyDown(grip, { code: "Space" });
+		await act(async () => {
+			await new Promise((resolve) => setTimeout(resolve, 0));
+		});
+		await act(async () => {
+			fireEvent.keyDown(document.activeElement ?? document.body, {
+				code: "ArrowUp",
+			});
+		});
+		const notice = screen.getByText("Übernimmt 1 Knoten (einen)");
+		expect(notice.getAttribute("role")).toBe("status");
+		await act(async () => {
+			fireEvent.keyDown(document.activeElement ?? document.body, {
+				code: "Escape",
+			});
+		});
+	});
+
+	it("keeps the English strings with no labels given", async () => {
+		mockRowRects();
+		renderTree(adoptingLaw());
+		await screen.findByText("Catalogues explained");
+		const grip = screen.getByRole("button", {
+			name: "Reorder Catalogues explained",
+		});
+		grip.focus();
+		fireEvent.keyDown(grip, { code: "Space" });
+		await act(async () => {
+			await new Promise((resolve) => setTimeout(resolve, 0));
+		});
+		await act(async () => {
+			fireEvent.keyDown(document.activeElement ?? document.body, {
+				code: "ArrowUp",
+			});
+		});
+		expect(screen.getByTestId("reference-adoption-notice").textContent).toBe(
+			"Adopting 1 Reference",
+		);
+		await act(async () => {
+			fireEvent.keyDown(document.activeElement ?? document.body, {
+				code: "Escape",
+			});
+		});
+	});
+});
+
 describe("ManipulationTreeField with 10,000 nodes", () => {
 	it("mounts only the visible rows and renders within the budget", async () => {
 		const catalogue = fakeCatalogue(SIZE);

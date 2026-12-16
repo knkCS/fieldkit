@@ -69,6 +69,7 @@ export {
 	type ReferenceRowContext,
 	ReferenceTree,
 	type ReferenceTreeProps,
+	type ReferenceTreeStrings,
 } from "./fields/reference-tree";
 export type { FieldKitProviderProps } from "./provider";
 // Provider

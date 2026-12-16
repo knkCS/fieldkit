@@ -58,6 +58,7 @@ import {
 import {
 	fillLabel,
 	type ManipulationTreeLabels,
+	referenceTreeStrings,
 	useManipulationTreeLabels,
 } from "./manipulation-tree-labels";
 import {
@@ -246,6 +247,9 @@ export function ManipulationTreeField({
 	const accessor = config.api_accessor;
 	const adapter = adapters.reference;
 	const labels = useManipulationTreeLabels();
+	// Memoised on the labels, which useFieldTypeLabels keeps stable: the
+	// tree's rows would otherwise get fresh functions on every render.
+	const treeStrings = useMemo(() => referenceTreeStrings(labels), [labels]);
 	const reportToc = useAdapterErrorReporter(
 		accessor,
 		"Reference adapter failed",
@@ -889,6 +893,7 @@ export function ManipulationTreeField({
 								reveal={reveal}
 								label={config.name}
 								fallbackLabel={labels.tree}
+								strings={treeStrings}
 								labelActions={
 									<ReferenceFind
 										// What the tree shows — filtered, or as printed — so
