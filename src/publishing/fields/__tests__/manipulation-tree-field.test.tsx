@@ -161,22 +161,36 @@ async function openMenu(
 		expect(getTrigger().getAttribute("aria-expanded")).not.toBe("true"),
 	);
 	await user.click(getTrigger());
-	return waitFor(
-		async () => {
-			const trigger = getTrigger();
-			if (trigger.getAttribute("aria-expanded") !== "true") {
-				// The click was swallowed after all: ask again, and look
-				// once more on the next try.
-				await user.click(trigger);
-				throw new Error(`Menu for ${label} not open`);
-			}
-			const id = trigger.getAttribute("aria-controls");
-			const found = id ? document.getElementById(id) : null;
-			if (!found) throw new Error(`No menu for ${label}`);
-			return found;
-		},
-		{ timeout: 5_000 },
-	);
+	// Wait for the menu to open without clicking again: a second click from
+	// inside a polling waitFor could land after the first click opened the
+	// menu but before aria-expanded said so, and close it again; the polls
+	// then alternate open and closed until the timeout (#553). Only once
+	// this wait has failed was the click really swallowed, and it is asked
+	// again exactly once.
+	try {
+		return await waitFor(() => openMenuContent(getTrigger(), label), {
+			timeout: 1_500,
+		});
+	} catch {
+		await user.click(getTrigger());
+		return waitFor(() => openMenuContent(getTrigger(), label), {
+			timeout: 3_500,
+		});
+	}
+}
+
+/** The content of the menu a trigger controls; throws while it is not open. */
+function openMenuContent(
+	trigger: HTMLElement,
+	label: string | null,
+): HTMLElement {
+	if (trigger.getAttribute("aria-expanded") !== "true") {
+		throw new Error(`Menu for ${label} not open`);
+	}
+	const id = trigger.getAttribute("aria-controls");
+	const found = id ? document.getElementById(id) : null;
+	if (!found) throw new Error(`No menu for ${label}`);
+	return found;
 }
 
 /** A row's menu items, read and the menu closed again. */
