@@ -755,53 +755,91 @@ export function replacementOf(
 
 /**
  * The run grown by the neighbouring node on one side (User Story 17), or
- * null where there is none to take: below, the node right after the last
- * member's branch; above, the row right before the first member — the last
- * of a branch above, when there is one, so a run grows across a parent's end
- * either way. Never an ancestor of the run, which would take the run into its
- * own branch, nor a law, nor a node that is not a plain `include`
- * ({@link joinable}), nor one inside a left-out branch: taken in above, it
- * would become the `replace`, which that branch takes out of the print, and
- * the run would print nothing in its place.
+ * null where there is none to take — the same rule `validateValue` holds a
+ * `replace`'s `covers` to (ADR-0033), so every run offered saves:
+ *
+ * - `below`: the first node after the last member's branch that the Title
+ *   shows, stepping over nodes already left out between ({@link
+ *   manipulationRowStates}), which stay as they are.
+ * - `above`: the first row before the first member that the Title shows,
+ *   stepping over left-out ones the same way — the last of a branch above,
+ *   when there is one, so a run grows across a parent's end either way.
+ * - `aboveBranch`: that row's outermost ancestor that is not the run's own
+ *   — the previous sibling, rather than its last descendant — taken with
+ *   its whole branch, which goes with it as the run's `itemWithChildren`
+ *   says. Null where that row has no such ancestor: `above` takes it already.
+ *
+ * Never an ancestor of the run, which would take the run into its own
+ * branch, nor a law, nor a node that is not a plain `include` ({@link
+ * joinable}), nor one inside a left-out branch: taken in above, it would
+ * become the `replace`, which that branch takes out of the print, and the run
+ * would print nothing in its place. A visible node is never stepped over;
+ * the run's own parent is, when it is an `itemOnly` `exclude`: its children
+ * print in its place, beside what comes before it, and the covers rule reads
+ * it as the left-out node it is.
+ *
+ * `previous` is the run as it is stored, when an existing replacement is
+ * edited: its nodes are read as {@link withReplacement} leaves those the
+ * draft drops — plain includes again — so a node shrunk out of the run is
+ * taken back in rather than stepped over as left out.
  */
 export function extendRun(
 	rows: readonly RunRow[],
 	ids: readonly string[],
-	side: "above" | "below",
+	side: "above" | "below" | "aboveBranch",
+	previous: readonly string[] = [],
 ): string[] | null {
-	const at = indexById(rows);
 	if (ids.length === 0) return null;
+	const released = new Set(previous);
+	const view: readonly RunRow[] =
+		released.size === 0
+			? rows
+			: rows.map((row) => {
+					const id = idOf(row.reference);
+					return id !== undefined && released.has(id)
+						? {
+								...row,
+								reference: asInclude(row.reference as Record<string, unknown>),
+							}
+						: row;
+				});
+	const at = indexById(view);
+	const states = manipulationRowStates(view);
+	const takes = (index: number) =>
+		joinable(view[index]) ? [idOf(view[index].reference) as string] : null;
+
 	if (side === "below") {
 		const last = at.get(ids[ids.length - 1]);
 		if (last === undefined) return null;
-		const index = pastBranch(rows, last);
-		const candidate = rows[index];
-		if (!candidate || !joinable(candidate) || dimmedAt(rows, index)) {
-			return null;
-		}
-		return [...ids, idOf(candidate.reference) as string];
+		let index = pastBranch(view, last);
+		while (index < view.length && states[index].dimmed) index++;
+		if (index >= view.length) return null;
+		const taken = takes(index);
+		return taken && [...ids, ...taken];
 	}
-	const first = at.get(ids[0]);
-	if (first === undefined || first === 0) return null;
-	const candidate = rows[first - 1];
-	// The row right before a node is its parent, or the end of a branch
-	// beside it: shallower means the parent.
-	if (
-		candidate.depth < rows[first].depth ||
-		!joinable(candidate) ||
-		dimmedAt(rows, first - 1)
-	) {
-		return null;
-	}
-	return [idOf(candidate.reference) as string, ...ids];
-}
 
-/** Whether the row at `index` sits inside a left-out branch. */
-function dimmedAt(
-	rows: readonly ManipulationRowLike[],
-	index: number,
-): boolean {
-	return manipulationRowStates(rows)[index]?.dimmed ?? false;
+	const first = at.get(ids[0]);
+	if (first === undefined) return null;
+	// Whether the row at `index` holds the run's first node in its branch.
+	const holdsRun = (index: number) => pastBranch(view, index) > first;
+	let index = first - 1;
+	while (index >= 0 && states[index].dimmed) index--;
+	if (index < 0 || holdsRun(index)) return null;
+	if (side === "above") {
+		const taken = takes(index);
+		return taken && [...taken, ...ids];
+	}
+	// Climb to the outermost ancestor of that row not holding the run: the
+	// nearest shallower row before a row is its parent.
+	let outer = index;
+	for (let k = index - 1; k >= 0; k--) {
+		if (view[k].depth >= view[outer].depth) continue;
+		if (holdsRun(k)) break;
+		outer = k;
+	}
+	if (outer === index || states[outer].dimmed) return null;
+	const taken = takes(outer);
+	return taken && [...taken, ...ids];
 }
 
 /** The run without its first or last node; null where only one is left —

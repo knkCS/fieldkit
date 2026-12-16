@@ -760,6 +760,160 @@ describe("replacing", () => {
 			).toEqual(["a2", "a3", "b1", "b2"]);
 		});
 
+		it("steps over nodes already left out, on either side", () => {
+			const left = readReferenceTree(
+				title({ a2: { intent: "exclude", mode: "itemOnly" } }),
+			);
+			expect(extendRun(left, ["a1"], "below")).toEqual(["a1", "a3"]);
+			// Above a3, past the left-out a2, comes a1y, the last of a1's branch.
+			expect(extendRun(left, ["a3"], "above")).toEqual(["a1y", "a3"]);
+			// Below a1x, past a left-out a1y and a2, past a1's end, comes a3.
+			const two = readReferenceTree(
+				title({ a1y: { intent: "exclude" }, a2: { intent: "exclude" } }),
+			);
+			expect(extendRun(two, ["a1x"], "below")).toEqual(["a1x", "a3"]);
+			// Above a2, past the left-out branch of a1, comes the law: refused.
+			const branch = readReferenceTree(
+				title({ a1: { intent: "exclude", mode: "itemWithChildren" } }),
+			);
+			expect(extendRun(branch, ["a2"], "above")).toBeNull();
+			expect(extendRun(branch, ["a2"], "aboveBranch")).toBeNull();
+		});
+
+		it("steps over its own parent where that parent is left out by itself", () => {
+			// a2 left out itemOnly: its child a2x prints in its place, beside
+			// a1, so growing a2x upwards passes a2 the way the print does.
+			const value = title({
+				a2: { intent: "exclude", mode: "itemOnly", children: [n("a2x")] },
+			});
+			const tree = readReferenceTree(value);
+			expect(extendRun(tree, ["a2x"], "above")).toEqual(["a1y", "a2x"]);
+			expect(extendRun(tree, ["a2x"], "aboveBranch")).toEqual(["a1", "a2x"]);
+			const saved = withReplacement(value, {
+				ids: ["a1", "a2x"],
+				with: { id: "na" },
+				mode: "itemWithChildren",
+			});
+			expect(errors(saved)).toEqual([]);
+		});
+
+		it("takes the sibling above with its whole branch", () => {
+			expect(extendRun(rows, ["a2"], "aboveBranch")).toEqual(["a1", "a2"]);
+			expect(extendRun(rows, ["a2", "a3"], "aboveBranch")).toEqual([
+				"a1",
+				"a2",
+				"a3",
+			]);
+			const left = readReferenceTree(title({ a2: { intent: "exclude" } }));
+			expect(extendRun(left, ["a3"], "aboveBranch")).toEqual(["a1", "a3"]);
+			const next = withReplacement(title(), {
+				ids: ["a1", "a2"],
+				with: { id: "na" },
+				mode: "itemWithChildren",
+			});
+			expect(errors(next)).toEqual([]);
+		});
+
+		it("refuses a branch above that is no sibling's, or one it may not take", () => {
+			// a1x has no sibling above, only its parent.
+			expect(extendRun(rows, ["a1x"], "aboveBranch")).toBeNull();
+			// The row above a1y is a leaf: no branch beyond what "above" takes.
+			expect(extendRun(rows, ["a1y"], "aboveBranch")).toBeNull();
+			expect(extendRun(rows, ["a3"], "aboveBranch")).toBeNull();
+			expect(extendRun(rows, ["b1"], "aboveBranch")).toBeNull();
+			const annotated = readReferenceTree(
+				title({ a1: { intent: "annotate", values: { t: "x" } } }),
+			);
+			expect(extendRun(annotated, ["a2"], "aboveBranch")).toBeNull();
+			// A visible node is never stepped over.
+			expect(extendRun(rows, ["a1x"], "below")).toEqual(["a1x", "a1y"]);
+			expect(extendRun(rows, ["a3"], "above")).toEqual(["a2", "a3"]);
+			const blocked = readReferenceTree(
+				title({ a2: { intent: "annotate", values: { t: "x" } } }),
+			);
+			expect(extendRun(blocked, ["a3"], "above")).toBeNull();
+			expect(extendRun(blocked, ["a3"], "aboveBranch")).toBeNull();
+			expect(extendRun(blocked, ["a1y"], "below")).toBeNull();
+		});
+
+		it("reads an edited replacement's own nodes as they come back when it is saved", () => {
+			const before = withReplacement(title(), {
+				ids: ["a1y", "a2", "a3"],
+				with: { id: "na" },
+				mode: "itemWithChildren",
+			});
+			const stored = readReferenceTree(before);
+			const previous = ["a1y", "a2", "a3"];
+			// Shrunk to a2, its old first node a1y returns as an include: the
+			// next above is a1y again, never a1x past it.
+			expect(extendRun(stored, ["a2"], "above", previous)).toEqual([
+				"a1y",
+				"a2",
+			]);
+			expect(extendRun(stored, ["a2"], "below", previous)).toEqual([
+				"a2",
+				"a3",
+			]);
+			expect(extendRun(stored, ["a2"], "aboveBranch", previous)).toEqual([
+				"a1",
+				"a2",
+			]);
+			const grown = withReplacement(
+				before,
+				{ ids: ["a1", "a2"], with: { id: "na" }, mode: "itemWithChildren" },
+				previous,
+			);
+			expect(errors(grown)).toEqual([]);
+		});
+
+		it("offers only runs the covers rule accepts", () => {
+			const variants: Record<string, Partial<ManipulationNode>>[] = [
+				{},
+				{ a2: { intent: "exclude" } },
+				{ a2: { intent: "exclude", mode: "itemOnly" } },
+				{ a1: { intent: "exclude", mode: "itemOnly" } },
+				{ a1: { intent: "exclude", mode: "childrenOnly" } },
+				{ a1y: { intent: "exclude" }, a3: { intent: "exclude" } },
+				{ a1: { intent: "exclude" }, b1: { intent: "exclude" } },
+				{ a2: { intent: "replace", mode: "itemOnly", with: { id: "x" } } },
+				{ a1x: { intent: "exclude" }, a1y: { intent: "exclude" } },
+				{ a2: { intent: "exclude", mode: "itemOnly", children: [n("a2x")] } },
+			];
+			const sides = ["above", "below", "aboveBranch"] as const;
+			const saved = (value: ManipulationNode[], ids: string[]) =>
+				withReplacement(value, {
+					ids,
+					with: { id: "na" },
+					mode: "itemWithChildren",
+				});
+			let offered = 0;
+			for (const edit of variants) {
+				const value = title(edit);
+				expect(errors(value)).toEqual([]);
+				const tree = readReferenceTree(value);
+				const states = manipulationRowStates(tree);
+				const starts = tree
+					.filter((row, index) => replaceable(row, states[index].dimmed))
+					.map((row) => [row.reference._id]);
+				for (const start of starts) {
+					for (const side of sides) {
+						const ids = extendRun(tree, start, side);
+						if (!ids) continue;
+						offered++;
+						const label = `${JSON.stringify(edit)} ${start} ${side}`;
+						expect(errors(saved(value, ids)), label).toEqual([]);
+						// Grown once more, from the run as it stands.
+						for (const again of sides) {
+							const more = extendRun(tree, ids, again);
+							if (!more) continue;
+							expect(errors(saved(value, more)), label).toEqual([]);
+						}
+					}
+				}
+			}
+			expect(offered).toBeGreaterThan(20);
+		});
+
 		it("shrinks by the first or last node, never to nothing", () => {
 			expect(shrinkRun(["a2", "a3", "b2"], "above")).toEqual(["a3", "b2"]);
 			expect(shrinkRun(["a2", "a3", "b2"], "below")).toEqual(["a2", "a3"]);

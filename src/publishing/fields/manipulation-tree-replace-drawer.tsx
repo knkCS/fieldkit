@@ -77,7 +77,8 @@ export interface ManipulationReplaceDrawerProps {
  * saved a replacement replacing with nothing, a defect not ported. The mode
  * is offered for one node with children only: a leaf has no branch to treat
  * apart, and a run is `itemWithChildren` by rule. Extending and shrinking
- * move the run's ends by the neighbouring row ({@link extendRun}), across a
+ * move the run's ends by the neighbouring row ({@link extendRun}) — stepping
+ * over nodes left out already, or taking the whole branch above — across a
  * parent's end too. The picker opens in place of the drawer, not on top of
  * it, so one drawer is open at a time.
  */
@@ -131,8 +132,12 @@ export function ManipulationReplaceDrawer({
 	);
 	const preview = useReplacementPreview(chosen, covers, fieldId);
 
-	const above = extendRun(rows, draft.ids, "above");
-	const below = extendRun(rows, draft.ids, "below");
+	// Editing, the stored run's nodes are read as they come back on save, so
+	// a node shrunk out can be taken in again.
+	const previous = editing ? initial.ids : [];
+	const above = extendRun(rows, draft.ids, "above", previous);
+	const aboveBranch = extendRun(rows, draft.ids, "aboveBranch", previous);
+	const below = extendRun(rows, draft.ids, "below", previous);
 	const fewer = draft.ids.length > 1;
 	const setIds = (ids: string[] | null) => {
 		if (ids) setDraft((last) => ({ ...last, ids }));
@@ -180,6 +185,17 @@ export function ManipulationReplaceDrawer({
 							>
 								{labels.extendAbove}
 							</Button>
+							{/* Only where the row above lies inside a sibling's branch:
+							    elsewhere "Extend above" takes that sibling already. */}
+							{aboveBranch && (
+								<Button
+									size="xs"
+									variant="outline"
+									onClick={() => setIds(aboveBranch)}
+								>
+									{labels.extendAboveBranch}
+								</Button>
+							)}
 							<Button
 								size="xs"
 								variant="outline"
