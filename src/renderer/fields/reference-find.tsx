@@ -70,9 +70,13 @@ function reservation(
 	state: ReferenceFindState,
 	strings: Required<ReferenceFindStrings>,
 ): string {
-	if (state === "resolving") return ` · ${strings.resolvingReservation}`;
-	if (state === "partial") return ` · ${strings.partialReservation}`;
-	return "";
+	// Keyed exhaustively: a fourth state would not compile.
+	const words: Record<ReferenceFindState, string> = {
+		complete: "",
+		resolving: strings.resolvingReservation,
+		partial: strings.partialReservation,
+	};
+	return words[state] === "" ? "" : ` · ${words[state]}`;
 }
 
 /**
