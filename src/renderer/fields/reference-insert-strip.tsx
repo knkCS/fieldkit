@@ -95,7 +95,9 @@ export interface ReferenceInsertStripProps {
 	 * the affordance silently missing. */
 	disabled?: boolean;
 	/** What the strip says while `disabled`, translated;
-	 * {@link INSERT_AT_CAP_LABEL} when absent. */
+	 * {@link INSERT_AT_CAP_LABEL} when absent. Apart from `strings` because
+	 * `InsertStrings` is the add drawer's sentence too, and the drawer never
+	 * says the cap. */
 	atCapLabel?: string;
 	/**
 	 * Where a click landed — the slot among the rows on screen, the depth the
