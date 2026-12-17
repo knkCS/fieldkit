@@ -56,6 +56,9 @@ export interface ManipulationTreeLabels {
 	/** An insertion strip's sentence placing a node beside `{name}` — also
 	 * the add drawer's where it appends after the last top-level node. */
 	insertAsSibling?: string;
+	/** What every insertion strip says, inert, while the tree holds
+	 * `max_items`. */
+	insertAtCap?: string;
 	/** Find's name: its button's, its input's and its tooltip's. */
 	find?: string;
 	/** What Find's empty input shows. */
@@ -320,6 +323,7 @@ export const DEFAULT_MANIPULATION_TREE_LABELS: Required<ManipulationTreeLabels> 
 		insertAsRoot: "Insert as a root Reference",
 		insertAsChild: "Insert as a child of {name}",
 		insertAsSibling: "Insert as a sibling of {name}",
+		insertAtCap: "Maximum number of References reached",
 		find: "Find a Reference",
 		findPlaceholder: "Find a Reference…",
 		findPrevious: "Previous match",
@@ -497,6 +501,7 @@ export function referenceTreeStrings(
 			asChild: (name) => fillLabel(labels.insertAsChild, { name }),
 			asSibling: (name) => fillLabel(labels.insertAsSibling, { name }),
 		},
+		insertAtCap: labels.insertAtCap,
 	};
 }
 

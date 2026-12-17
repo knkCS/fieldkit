@@ -94,6 +94,11 @@ export interface ReferenceInsertStripProps {
 	/** At `max_items`: offered but inert, so the limit is visible rather than
 	 * the affordance silently missing. */
 	disabled?: boolean;
+	/** What the strip says while `disabled`, translated;
+	 * {@link INSERT_AT_CAP_LABEL} when absent. Apart from `strings` because
+	 * `InsertStrings` is the add drawer's sentence too, and the drawer never
+	 * says the cap. */
+	atCapLabel?: string;
 	/**
 	 * Where a click landed — the slot among the rows on screen, the depth the
 	 * strip was offering when it happened, and the sentence it was showing.
@@ -148,6 +153,7 @@ export function ReferenceInsertStrip({
 	depthCeiling,
 	adopting = true,
 	disabled = false,
+	atCapLabel = INSERT_AT_CAP_LABEL,
 	onInsert,
 	onAnnounce,
 	strings,
@@ -244,7 +250,7 @@ export function ReferenceInsertStrip({
 			depth,
 			adopted: adopted.length,
 			destination,
-			label: disabled ? INSERT_AT_CAP_LABEL : destination,
+			label: disabled ? atCapLabel : destination,
 		};
 	}
 

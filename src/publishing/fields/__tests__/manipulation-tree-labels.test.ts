@@ -26,6 +26,7 @@ describe("referenceTreeStrings", () => {
 		expect(strings.insert?.asSibling?.("Cats")).toBe(
 			"Insert as a sibling of Cats",
 		);
+		expect(strings.insertAtCap).toBe("Maximum number of References reached");
 	});
 
 	it("fills a Consumer's labels, choosing the one for a single node", () => {

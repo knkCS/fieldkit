@@ -75,6 +75,7 @@ import type { InsertStrings } from "./reference-destination";
 import { ReferenceDropIndicator } from "./reference-drop-indicator";
 import { ReferenceFoldAll } from "./reference-fold-all";
 import {
+	INSERT_AT_CAP_LABEL,
 	ReferenceInsertSpacer,
 	ReferenceInsertStrip,
 } from "./reference-insert-strip";
@@ -351,6 +352,9 @@ export interface ReferenceTreeStrings {
 	/** The insertion strip's sentence — the strip's name, and what the add
 	 * drawer repeats — but its adoption clause; see `InsertStrings`. */
 	insert?: InsertStrings;
+	/** What an insertion strip says while the Field holds `max_items`;
+	 * "Maximum number of References reached". */
+	insertAtCap?: string;
 }
 
 const DEFAULT_REFERENCE_TREE_STRINGS: Required<ReferenceTreeStrings> = {
@@ -367,6 +371,7 @@ const DEFAULT_REFERENCE_TREE_STRINGS: Required<ReferenceTreeStrings> = {
 	revealed: (name) => `Revealed ${name}`,
 	// Empty: `describeInsert` holds the English, for the callers outside a tree.
 	insert: {},
+	insertAtCap: INSERT_AT_CAP_LABEL,
 };
 
 /**
@@ -1414,6 +1419,7 @@ export function ReferenceTree({
 				onInsert={handleInsert}
 				onAnnounce={setInsertPreview}
 				strings={strings.insert}
+				atCapLabel={strings.insertAtCap}
 			/>
 		);
 	}

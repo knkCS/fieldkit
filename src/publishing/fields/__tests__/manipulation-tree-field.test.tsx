@@ -1140,6 +1140,52 @@ describe("ManipulationTree's fold, Find, Reveal and insert strings", {
 	});
 });
 
+describe("ManipulationTree's insertion strip at max_items", {
+	timeout: 20_000,
+}, () => {
+	// law() holds four nodes, so a cap of four puts the tree at it.
+	const atCap = { field: treeField({ max_items: 4 }) };
+
+	it("says the cap notice in the Consumer's words", async () => {
+		renderTree(law(), {
+			...atCap,
+			labels: {
+				fieldTypes: {
+					manipulation_tree: {
+						insertAtCap: "Höchstzahl an Inhalten erreicht",
+					},
+				},
+			},
+		});
+		await screen.findByText("Cats of the world");
+		const strips = screen.queryAllByTestId("reference-insert-strip");
+		expect(strips.length).toBeGreaterThan(0);
+		for (const strip of strips) {
+			expect(strip.getAttribute("aria-label")).toBe(
+				"Höchstzahl an Inhalten erreicht",
+			);
+			expect((strip as HTMLButtonElement).disabled).toBe(true);
+		}
+		expect(
+			document.querySelector(
+				'[aria-label="Maximum number of References reached"]',
+			),
+		).toBeNull();
+	});
+
+	it("keeps today's English with no labels given", async () => {
+		renderTree(law(), atCap);
+		await screen.findByText("Cats of the world");
+		const strips = screen.queryAllByTestId("reference-insert-strip");
+		expect(strips.length).toBeGreaterThan(0);
+		for (const strip of strips) {
+			expect(strip.getAttribute("aria-label")).toBe(
+				"Maximum number of References reached",
+			);
+		}
+	});
+});
+
 describe("ManipulationTree's Find counter strings", { timeout: 20_000 }, () => {
 	const german: SpecFormLabels = {
 		fieldTypes: {
