@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	DEFAULT_MANIPULATION_TREE_LABELS,
+	referenceFindStrings,
 	referenceTreeStrings,
 } from "../manipulation-tree-labels";
 
@@ -37,5 +38,26 @@ describe("referenceTreeStrings", () => {
 		expect(strings.adopting?.(1)).toBe("Übernimmt einen Knoten");
 		expect(strings.adopting?.(4)).toBe("Übernimmt 4 Knoten");
 		expect(strings.values?.("Katzen", 0, 3)).toBe("Katzen: 0/3");
+	});
+});
+
+describe("referenceFindStrings", () => {
+	it("says today's English with the default labels", () => {
+		const strings = referenceFindStrings(DEFAULT_MANIPULATION_TREE_LABELS);
+		expect(strings.previous).toBe("Previous match");
+		expect(strings.next).toBe("Next match");
+		expect(strings.noMatches).toBe("No matches");
+		expect(strings.resolving).toBe("Resolving names…");
+		expect(strings.count?.(2, 3)).toBe("2 of 3");
+		expect(strings.resolvingReservation).toBe("resolving names");
+		expect(strings.partialReservation).toBe("some names unresolved");
+	});
+
+	it("fills a Consumer's count", () => {
+		const strings = referenceFindStrings({
+			...DEFAULT_MANIPULATION_TREE_LABELS,
+			findCount: "{position} von {total}",
+		});
+		expect(strings.count?.(2, 3)).toBe("2 von 3");
 	});
 });
