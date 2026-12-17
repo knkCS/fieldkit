@@ -1140,6 +1140,102 @@ describe("ManipulationTree's fold, Find, Reveal and insert strings", {
 	});
 });
 
+describe("ManipulationTree's Find counter strings", { timeout: 20_000 }, () => {
+	const german: SpecFormLabels = {
+		fieldTypes: {
+			manipulation_tree: {
+				find: "Inhalt suchen",
+				findPrevious: "Vorheriger Treffer",
+				findNext: "Nächster Treffer",
+				findNoMatches: "Keine Treffer",
+				findResolving: "Namen werden aufgelöst…",
+				findCount: "{position} von {total}",
+				findResolvingNames: "Namen werden aufgelöst",
+				findNamesUnresolved: "einige Namen fehlen",
+			},
+		},
+	};
+
+	async function search(query: string) {
+		if (!screen.queryByRole("searchbox")) {
+			fireEvent.click(screen.getByRole("button", { name: "Inhalt suchen" }));
+		}
+		const input = await screen.findByRole("searchbox", {
+			name: "Inhalt suchen",
+		});
+		fireEvent.change(input, { target: { value: query } });
+	}
+
+	async function expectCount(text: string) {
+		await waitFor(() =>
+			expect(screen.getByTestId("reference-find-count").textContent).toBe(text),
+		);
+	}
+
+	for (const mode of ["edit", "read"] as const) {
+		describe(`in ${mode} mode`, () => {
+			it("counts, steps and finds nothing in the Consumer's words", async () => {
+				renderTree(law(), { labels: german, mode });
+				await screen.findByText("Cats of the world");
+				await search("Dogs");
+				await expectCount("1 von 1");
+				expect(
+					screen.getByRole("button", { name: "Vorheriger Treffer" }),
+				).toBeTruthy();
+				expect(
+					screen.getByRole("button", { name: "Nächster Treffer" }),
+				).toBeTruthy();
+				await search("Pyrenees");
+				await expectCount("Keine Treffer");
+				expect(screen.queryByRole("button", { name: /match/ })).toBeNull();
+			});
+
+			it("says names are still arriving in the Consumer's words", async () => {
+				renderTree(law(), {
+					labels: german,
+					mode,
+					adapter: createFakeReferenceAdapter({ holdFetch: true }),
+				});
+				await waitFor(() => expect(rows().length).toBeGreaterThan(0));
+				await search("article-2");
+				await expectCount("1 von 1 · Namen werden aufgelöst");
+				await search("Pyrenees");
+				await expectCount("Namen werden aufgelöst…");
+			});
+
+			it("says some names never came in the Consumer's words", async () => {
+				renderTree(law(), {
+					labels: german,
+					mode,
+					adapter: createFakeReferenceAdapter({
+						failFetch: new Error("gateway down"),
+					}),
+				});
+				await waitFor(() => expect(rows().length).toBeGreaterThan(0));
+				await search("article-2");
+				await expectCount("1 von 1 · einige Namen fehlen");
+				await search("Pyrenees");
+				await expectCount("Keine Treffer · einige Namen fehlen");
+			});
+		});
+	}
+
+	it("keeps today's English with no labels given", async () => {
+		renderTree(law());
+		await screen.findByText("Cats of the world");
+		fireEvent.click(screen.getByRole("button", { name: "Find a Reference" }));
+		const input = await screen.findByRole("searchbox", {
+			name: "Find a Reference",
+		});
+		fireEvent.change(input, { target: { value: "Dogs" } });
+		await expectCount("1 of 1");
+		expect(screen.getByRole("button", { name: "Previous match" })).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Next match" })).toBeTruthy();
+		fireEvent.change(input, { target: { value: "Pyrenees" } });
+		await expectCount("No matches");
+	});
+});
+
 describe("ManipulationTreeField with 10,000 nodes", () => {
 	it("mounts only the visible rows and renders within the budget", async () => {
 		const catalogue = fakeCatalogue(SIZE);

@@ -1,5 +1,6 @@
 // src/publishing/fields/manipulation-tree-labels.ts
 import { useFieldTypeLabels } from "../../renderer/field-type-labels";
+import type { ReferenceFindStrings } from "../../renderer/fields/reference-find";
 import type { ReferenceTreeStrings } from "../../renderer/fields/reference-tree";
 
 /**
@@ -59,6 +60,21 @@ export interface ManipulationTreeLabels {
 	find?: string;
 	/** What Find's empty input shows. */
 	findPlaceholder?: string;
+	/** Find's button stepping to the previous match. */
+	findPrevious?: string;
+	/** Find's button stepping to the next match. */
+	findNext?: string;
+	/** What Find's counter says when nothing matched. */
+	findNoMatches?: string;
+	/** What it says instead while names are still arriving and nothing
+	 * matched yet. */
+	findResolving?: string;
+	/** Find's counter; `{position}` (the match it is on) and `{total}`. */
+	findCount?: string;
+	/** Appended to the counter, after " · ", while names still arrive. */
+	findResolvingNames?: string;
+	/** Appended to the counter, after " · ", where some names never came. */
+	findNamesUnresolved?: string;
 	/** The Add control, which opens the picker and appends a top-level node. */
 	addContent?: string;
 	/** What an empty tree says. */
@@ -306,6 +322,13 @@ export const DEFAULT_MANIPULATION_TREE_LABELS: Required<ManipulationTreeLabels> 
 		insertAsSibling: "Insert as a sibling of {name}",
 		find: "Find a Reference",
 		findPlaceholder: "Find a Reference…",
+		findPrevious: "Previous match",
+		findNext: "Next match",
+		findNoMatches: "No matches",
+		findResolving: "Resolving names…",
+		findCount: "{position} of {total}",
+		findResolvingNames: "resolving names",
+		findNamesUnresolved: "some names unresolved",
 		addContent: "Add content",
 		empty: "No contents yet.",
 		pickerTitle: "Add content",
@@ -474,5 +497,25 @@ export function referenceTreeStrings(
 			asChild: (name) => fillLabel(labels.insertAsChild, { name }),
 			asSibling: (name) => fillLabel(labels.insertAsSibling, { name }),
 		},
+	};
+}
+
+/** The labels Find shows in the editor and the read view, as Find asks for
+ * them. */
+export function referenceFindStrings(
+	labels: Required<ManipulationTreeLabels>,
+): ReferenceFindStrings {
+	return {
+		previous: labels.findPrevious,
+		next: labels.findNext,
+		noMatches: labels.findNoMatches,
+		resolving: labels.findResolving,
+		count: (position, total) =>
+			fillLabel(labels.findCount, {
+				position: String(position),
+				total: String(total),
+			}),
+		resolvingReservation: labels.findResolvingNames,
+		partialReservation: labels.findNamesUnresolved,
 	};
 }

@@ -20,6 +20,42 @@ import type { ReferenceRow } from "../../schema/reference-tree";
 const FIND_LABEL = "Find a Reference";
 
 /**
+ * The strings Find shows besides its name, for a control built on it that
+ * translates them — the Manipulation Tree passes its
+ * `labels.fieldTypes.manipulation_tree` through here. One left out keeps its
+ * English default.
+ */
+export interface ReferenceFindStrings {
+	/** The counter's step back; "Previous match". */
+	previous?: string;
+	/** The counter's step forward; "Next match". */
+	next?: string;
+	/** What the counter says when nothing matched; "No matches". */
+	noMatches?: string;
+	/** What it says instead while names are still arriving and nothing
+	 * matched yet; "Resolving names…". */
+	resolving?: string;
+	/** Where the current match is among them all; "{position} of {total}". */
+	count?: (position: number, total: number) => string;
+	/** The reservation appended to a count while names still arrive;
+	 * "resolving names". */
+	resolvingReservation?: string;
+	/** The reservation appended where some names never came; "some names
+	 * unresolved". */
+	partialReservation?: string;
+}
+
+const DEFAULT_REFERENCE_FIND_STRINGS: Required<ReferenceFindStrings> = {
+	previous: "Previous match",
+	next: "Next match",
+	noMatches: "No matches",
+	resolving: "Resolving names…",
+	count: (position, total) => `${String(position)} of ${String(total)}`,
+	resolvingReservation: "resolving names",
+	partialReservation: "some names unresolved",
+};
+
+/**
  * What the count says about the names behind it, where they are not all in.
  *
  * Appended rather than replacing the count: what Find *did* find is true in
@@ -27,37 +63,38 @@ const FIND_LABEL = "Find a Reference";
  * completeness of the number changes (#149, #152). Two reservations, because
  * they ask for different things: names still arriving will answer on their
  * own, names that failed will not. Short, because they sit in a label row
- * beside an open input.
+ * beside an open input. The separator stays here, so a translation supplies
+ * only the words.
  */
-const RESERVATIONS: Record<ReferenceFindState, string> = {
-	complete: "",
-	resolving: " · resolving names",
-	partial: " · some names unresolved",
-};
+function reservation(
+	state: ReferenceFindState,
+	strings: Required<ReferenceFindStrings>,
+): string {
+	if (state === "resolving") return ` · ${strings.resolvingReservation}`;
+	if (state === "partial") return ` · ${strings.partialReservation}`;
+	return "";
+}
 
 /**
- * What Find says when nothing matched, by the state of the names.
+ * The counter's sentence: where the current match is among them all, and how
+ * far that total can be trusted.
  *
- * "No matches" over a set that is still arriving is a control lying about what
- * the tree contains, which is the one thing matching in the browser buys
- * (ADR-0013) — so while names arrive the sentence does not mention matching at
- * all. Keyed exhaustively: a fourth state would not compile.
+ * With nothing matched, "No matches" over a set that is still arriving is a
+ * control lying about what the tree contains, which is the one thing matching
+ * in the browser buys (ADR-0013) — so while names arrive the sentence does not
+ * mention matching at all.
  */
-const NOTHING_MATCHED: Record<ReferenceFindState, string> = {
-	complete: "No matches",
-	resolving: "Resolving names…",
-	partial: `No matches${RESERVATIONS.partial}`,
-};
-
-/** The counter's sentence: where the current match is among them all, and
- * how far that total can be trusted. */
 function describeCount(
 	position: number,
 	total: number,
 	state: ReferenceFindState,
+	strings: Required<ReferenceFindStrings>,
 ): string {
-	if (total === 0) return NOTHING_MATCHED[state];
-	return `${position} of ${total}${RESERVATIONS[state]}`;
+	if (total === 0) {
+		if (state === "resolving") return strings.resolving;
+		return `${strings.noMatches}${reservation(state, strings)}`;
+	}
+	return `${strings.count(position, total)}${reservation(state, strings)}`;
 }
 
 /** Whether a key press landed where typing a "/" means a "/". */
@@ -134,6 +171,9 @@ export interface ReferenceFindProps {
 	label?: string;
 	/** What the empty input shows; the label and an ellipsis when absent. */
 	placeholder?: string;
+	/** The counter's strings and its buttons' names; English where absent —
+	 * see {@link ReferenceFindStrings}. */
+	strings?: ReferenceFindStrings;
 }
 
 /**
@@ -164,7 +204,12 @@ export function ReferenceFind({
 	// From the label, so a caller translating only the name is not left with
 	// an English placeholder under it.
 	placeholder = `${label}…`,
+	strings: givenStrings,
 }: ReferenceFindProps) {
+	const strings = useMemo(
+		() => ({ ...DEFAULT_REFERENCE_FIND_STRINGS, ...givenStrings }),
+		[givenStrings],
+	);
 	// The query as the debounced search last settled it — what the matches are
 	// answered for.
 	const [query, setQuery] = useState("");
@@ -305,10 +350,10 @@ export function ReferenceFind({
 								whiteSpace="nowrap"
 								data-testid="reference-find-count"
 							>
-								{describeCount(position, matches.length, nameState)}
+								{describeCount(position, matches.length, nameState, strings)}
 							</Text>
 							<IconButton
-								aria-label="Previous match"
+								aria-label={strings.previous}
 								size="2xs"
 								variant="ghost"
 								disabled={matches.length === 0}
@@ -317,7 +362,7 @@ export function ReferenceFind({
 								<ChevronUp size={14} />
 							</IconButton>
 							<IconButton
-								aria-label="Next match"
+								aria-label={strings.next}
 								size="2xs"
 								variant="ghost"
 								disabled={matches.length === 0}

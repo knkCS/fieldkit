@@ -58,6 +58,7 @@ import {
 import {
 	fillLabel,
 	type ManipulationTreeLabels,
+	referenceFindStrings,
 	referenceTreeStrings,
 	useManipulationTreeLabels,
 } from "./manipulation-tree-labels";
@@ -250,6 +251,7 @@ export function ManipulationTreeField({
 	// Memoised on the labels, which useFieldTypeLabels keeps stable, so the
 	// tree's own merge of its strings runs once rather than on every render.
 	const treeStrings = useMemo(() => referenceTreeStrings(labels), [labels]);
+	const findStrings = useMemo(() => referenceFindStrings(labels), [labels]);
 	const reportToc = useAdapterErrorReporter(
 		accessor,
 		"Reference adapter failed",
@@ -905,6 +907,7 @@ export function ManipulationTreeField({
 										searchRef={find.searchRef}
 										label={labels.find}
 										placeholder={labels.findPlaceholder}
+										strings={findStrings}
 										onReveal={(key) =>
 											setReveal((last) => ({
 												key,

@@ -21,6 +21,7 @@ import { isPlainObject, isUnset } from "../../schema/unset";
 import type { ManipulationTreeSettings } from "../field-types/manipulation-tree";
 import {
 	fillLabel,
+	referenceFindStrings,
 	referenceTreeStrings,
 	useManipulationTreeLabels,
 } from "./manipulation-tree-labels";
@@ -127,6 +128,7 @@ export function ManipulationTreeRead({
 	);
 	const find = useReferenceFindShortcut();
 	const treeStrings = useMemo(() => referenceTreeStrings(labels), [labels]);
+	const findStrings = useMemo(() => referenceFindStrings(labels), [labels]);
 
 	return (
 		<Box onKeyDown={find.onKeyDown}>
@@ -174,6 +176,7 @@ export function ManipulationTreeRead({
 						searchRef={find.searchRef}
 						label={labels.find}
 						placeholder={labels.findPlaceholder}
+						strings={findStrings}
 						onReveal={(key) =>
 							setReveal((last) => ({
 								key,
