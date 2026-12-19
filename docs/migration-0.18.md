@@ -653,6 +653,26 @@ dependencies unless you use it yourself. fieldkit's own API is unchanged.
   a table) at its top level. Pin a Text Type to offer less. A Field whose Pin
   cannot be loaded still shows its document read-only, as before.
 
+### `@knkcs/fieldkit/template` (#566)
+
+A new, opt-in subpath (ADR-0034), as `/rich-text` is (ADR-0026): knkeditor's
+template field editor for the Template Text (`computed_text`).
+`knkTemplateTextPlugin` is `{ ...computedTextPlugin, settingsComponent:
+TemplateTextSettingsEditor }`; pass it in place of the built-in plugin among
+the plugins. On `{{` the editor offers the paths `templateRoots(spec)` finds:
+the Spec's top-level Fields and paths through single-record containers, never
+a list or a `computed_text`. A template beyond the editor's placeholder
+subset (`with`, `if`, a pipe) is shown and kept as plain text, unchanged on
+save. Its one optional peer is `@knkcms/knkeditor-extension-template-field`
+`^0.2.0`, plus the peers it declares (knkeditor's core, autocomplete and
+undo-redo extensions, TipTap 3, emotion); no other subpath imports it
+(`npm run verify-peers`). Without the subpath, the config panel edits
+`template` in a plain text area — nothing to migrate.
+
+For it, `SettingsProps` gains an optional `spec`, the whole draft Spec the
+config panel edits, beside `field`: additive, and a settings editor mounted
+outside the panel still renders without it.
+
 ## Go API
 
 - **New:** `MintIDs` (#211), `ValidateResolvedValue` (#216),
