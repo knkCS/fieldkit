@@ -1,0 +1,218 @@
+{
+	"description": "A computed_text whose template reads only Fields of the Spec, each the way ADR-0034 admits, is valid in both languages: with and its else, if/else, range over a Group's rows and its variables, $.… inside bodies, a Fieldset's Fields, the helpers on their types, built-ins, a defined template — and a path from a with's or range's dot, which is not checked",
+	"spec": [
+		{
+			"field_type": "text",
+			"config": {
+				"name": "court",
+				"api_accessor": "court",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "textarea",
+			"config": {
+				"name": "note",
+				"api_accessor": "note",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "rich_text",
+			"config": {
+				"name": "body",
+				"api_accessor": "body",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "date",
+			"config": {
+				"name": "decided",
+				"api_accessor": "decided",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "number",
+			"config": {
+				"name": "year",
+				"api_accessor": "year",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "select",
+			"config": {
+				"name": "kind",
+				"api_accessor": "kind",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"options": [
+					{
+						"key": "judgment",
+						"label": "Urteil"
+					},
+					{
+						"key": "order",
+						"label": "Beschluss"
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "checkboxes",
+			"config": {
+				"name": "tags",
+				"api_accessor": "tags",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"options": [
+					{
+						"key": "tax",
+						"label": "Steuern"
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "list",
+			"config": {
+				"name": "aliases",
+				"api_accessor": "aliases",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "group",
+			"config": {
+				"name": "authors",
+				"api_accessor": "authors",
+				"required": false,
+				"instructions": ""
+			},
+			"children": [
+				{
+					"field_type": "text",
+					"config": {
+						"name": "name",
+						"api_accessor": "name",
+						"required": false,
+						"instructions": ""
+					},
+					"system": false
+				}
+			],
+			"system": false
+		},
+		{
+			"field_type": "fieldset",
+			"config": {
+				"name": "info",
+				"api_accessor": "info",
+				"required": false,
+				"instructions": ""
+			},
+			"children": [
+				{
+					"field_type": "text",
+					"config": {
+						"name": "court",
+						"api_accessor": "court",
+						"required": false,
+						"instructions": ""
+					},
+					"system": false
+				},
+				{
+					"field_type": "date",
+					"config": {
+						"name": "decided",
+						"api_accessor": "decided",
+						"required": false,
+						"instructions": ""
+					},
+					"system": false
+				}
+			],
+			"system": false
+		},
+		{
+			"field_type": "blocks",
+			"config": {
+				"name": "content",
+				"api_accessor": "content",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"allowed_blocks": [
+					{
+						"type": "quote",
+						"name": "Quote",
+						"fields": [
+							{
+								"field_type": "text",
+								"config": {
+									"name": "quote",
+									"api_accessor": "quote",
+									"required": false,
+									"instructions": ""
+								},
+								"system": false
+							}
+						]
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "title",
+				"api_accessor": "title",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{.court}}{{with .info.court}}, {{.}}{{else}}, ohne Gericht{{end}}{{if .decided}} vom {{date \"02.01.2006\" .decided}}{{else}} (undatiert){{end}}{{range $i, $a := .authors}}{{if $i}}; {{end}}{{$a.name}} ({{$.court}}){{end}}{{with .kind}} – {{label $.kind}}{{end}}{{if eq .year 2026.0}}!{{end}} {{join \", \" .aliases}}{{with .info}}{{.whatever}}{{end}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "defined",
+				"api_accessor": "defined",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{define \"x\"}}{{.anything}}{{end}}{{template \"x\" .court}}"
+			},
+			"system": false
+		}
+	],
+	"expect": {
+		"validateSpec": []
+	}
+}

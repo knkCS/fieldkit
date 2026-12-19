@@ -46,7 +46,8 @@ type fixture struct {
 		MaxDepth   *int `json:"maxDepth,omitempty"`
 	} `json:"resolveOptions,omitempty"`
 	// GoOnly are operations of this fixture the TS runner skips: rich text,
-	// which only Go reads through knkeditor (#216). This runner runs them
+	// which only Go reads through knkeditor (#216), or a computed_text's
+	// template, whose rules only Go checks (ADR-0034). This runner runs them
 	// all, and only checks that each is expected.
 	GoOnly []string `json:"goOnly,omitempty"`
 	// Targets are the Blueprint of each referenced Content, by its id, for

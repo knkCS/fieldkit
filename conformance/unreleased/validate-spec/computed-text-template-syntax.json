@@ -1,0 +1,264 @@
+{
+	"description": "A computed_text whose template does not parse is invalid_template (reason syntax, ADR-0034) at its settings/template: an action never closed, an {{end}} closing nothing, an {{if}} never ended, a stray token. TS's validateSpec checks only that the template is a non-empty string and accepts it (ADR-0034's departure from ADR-0018), so validateSpec is goOnly",
+	"goOnly": [
+		"validateSpec"
+	],
+	"spec": [
+		{
+			"field_type": "text",
+			"config": {
+				"name": "court",
+				"api_accessor": "court",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "textarea",
+			"config": {
+				"name": "note",
+				"api_accessor": "note",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "rich_text",
+			"config": {
+				"name": "body",
+				"api_accessor": "body",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "date",
+			"config": {
+				"name": "decided",
+				"api_accessor": "decided",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "number",
+			"config": {
+				"name": "year",
+				"api_accessor": "year",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "select",
+			"config": {
+				"name": "kind",
+				"api_accessor": "kind",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"options": [
+					{
+						"key": "judgment",
+						"label": "Urteil"
+					},
+					{
+						"key": "order",
+						"label": "Beschluss"
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "checkboxes",
+			"config": {
+				"name": "tags",
+				"api_accessor": "tags",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"options": [
+					{
+						"key": "tax",
+						"label": "Steuern"
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "list",
+			"config": {
+				"name": "aliases",
+				"api_accessor": "aliases",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "group",
+			"config": {
+				"name": "authors",
+				"api_accessor": "authors",
+				"required": false,
+				"instructions": ""
+			},
+			"children": [
+				{
+					"field_type": "text",
+					"config": {
+						"name": "name",
+						"api_accessor": "name",
+						"required": false,
+						"instructions": ""
+					},
+					"system": false
+				}
+			],
+			"system": false
+		},
+		{
+			"field_type": "fieldset",
+			"config": {
+				"name": "info",
+				"api_accessor": "info",
+				"required": false,
+				"instructions": ""
+			},
+			"children": [
+				{
+					"field_type": "text",
+					"config": {
+						"name": "court",
+						"api_accessor": "court",
+						"required": false,
+						"instructions": ""
+					},
+					"system": false
+				},
+				{
+					"field_type": "date",
+					"config": {
+						"name": "decided",
+						"api_accessor": "decided",
+						"required": false,
+						"instructions": ""
+					},
+					"system": false
+				}
+			],
+			"system": false
+		},
+		{
+			"field_type": "blocks",
+			"config": {
+				"name": "content",
+				"api_accessor": "content",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"allowed_blocks": [
+					{
+						"type": "quote",
+						"name": "Quote",
+						"fields": [
+							{
+								"field_type": "text",
+								"config": {
+									"name": "quote",
+									"api_accessor": "quote",
+									"required": false,
+									"instructions": ""
+								},
+								"system": false
+							}
+						]
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "unclosed",
+				"api_accessor": "unclosed",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{.court"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "stray_end",
+				"api_accessor": "stray_end",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{.court}} {{end}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "missing_end",
+				"api_accessor": "missing_end",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{if .court}}{{.court}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "bad_token",
+				"api_accessor": "bad_token",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{.court ]}}"
+			},
+			"system": false
+		}
+	],
+	"expect": {
+		"validateSpec": [
+			{
+				"path": "/unclosed/settings/template",
+				"code": "invalid_template"
+			},
+			{
+				"path": "/stray_end/settings/template",
+				"code": "invalid_template"
+			},
+			{
+				"path": "/missing_end/settings/template",
+				"code": "invalid_template"
+			},
+			{
+				"path": "/bad_token/settings/template",
+				"code": "invalid_template"
+			}
+		]
+	}
+}

@@ -273,7 +273,7 @@ const tickFunc = "_fieldkit_tick"
 func renderTemplate(source string, view map[string]any, helpers *templateHelpers) (string, *Warning) {
 	var cancelled atomic.Bool
 	funcs := helpers.funcs(&cancelled)
-	tmpl, err := template.New("template").Funcs(funcs).Parse(source)
+	tmpl, err := template.New(templateName).Funcs(funcs).Parse(source)
 	if err != nil {
 		return "", &Warning{Code: WarningComputeFailed, Message: err.Error()}
 	}

@@ -1,0 +1,334 @@
+{
+	"description": "A computed_text whose template reads, at the root or as $.… anywhere, a path naming no Field of the Spec is invalid_template (reason unknown_field, ADR-0034): a missing top-level Field, one missing in a Fieldset, a path past a value, a Marker-free miss in a with's pipe, in an if body and by $ inside a with body. A path read from the dot of a with or range body is not checked. TS's validateSpec checks only that the template is a non-empty string and accepts it (ADR-0034's departure from ADR-0018), so validateSpec is goOnly. Nor is a path past a value that is an object of its own (a Single Reference's id), whose keys are no Fields",
+	"goOnly": [
+		"validateSpec"
+	],
+	"spec": [
+		{
+			"field_type": "text",
+			"config": {
+				"name": "court",
+				"api_accessor": "court",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "textarea",
+			"config": {
+				"name": "note",
+				"api_accessor": "note",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "rich_text",
+			"config": {
+				"name": "body",
+				"api_accessor": "body",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "date",
+			"config": {
+				"name": "decided",
+				"api_accessor": "decided",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "number",
+			"config": {
+				"name": "year",
+				"api_accessor": "year",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "select",
+			"config": {
+				"name": "kind",
+				"api_accessor": "kind",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"options": [
+					{
+						"key": "judgment",
+						"label": "Urteil"
+					},
+					{
+						"key": "order",
+						"label": "Beschluss"
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "checkboxes",
+			"config": {
+				"name": "tags",
+				"api_accessor": "tags",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"options": [
+					{
+						"key": "tax",
+						"label": "Steuern"
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "list",
+			"config": {
+				"name": "aliases",
+				"api_accessor": "aliases",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "group",
+			"config": {
+				"name": "authors",
+				"api_accessor": "authors",
+				"required": false,
+				"instructions": ""
+			},
+			"children": [
+				{
+					"field_type": "text",
+					"config": {
+						"name": "name",
+						"api_accessor": "name",
+						"required": false,
+						"instructions": ""
+					},
+					"system": false
+				}
+			],
+			"system": false
+		},
+		{
+			"field_type": "fieldset",
+			"config": {
+				"name": "info",
+				"api_accessor": "info",
+				"required": false,
+				"instructions": ""
+			},
+			"children": [
+				{
+					"field_type": "text",
+					"config": {
+						"name": "court",
+						"api_accessor": "court",
+						"required": false,
+						"instructions": ""
+					},
+					"system": false
+				},
+				{
+					"field_type": "date",
+					"config": {
+						"name": "decided",
+						"api_accessor": "decided",
+						"required": false,
+						"instructions": ""
+					},
+					"system": false
+				}
+			],
+			"system": false
+		},
+		{
+			"field_type": "blocks",
+			"config": {
+				"name": "content",
+				"api_accessor": "content",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"allowed_blocks": [
+					{
+						"type": "quote",
+						"name": "Quote",
+						"fields": [
+							{
+								"field_type": "text",
+								"config": {
+									"name": "quote",
+									"api_accessor": "quote",
+									"required": false,
+									"instructions": ""
+								},
+								"system": false
+							}
+						]
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "single_reference",
+			"config": {
+				"name": "ref",
+				"api_accessor": "ref",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "missing",
+				"api_accessor": "missing",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{.court}} {{.nope}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "in_fieldset",
+				"api_accessor": "in_fieldset",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{.info.nope}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "past_value",
+				"api_accessor": "past_value",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{.court.x}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "with_pipe",
+				"api_accessor": "with_pipe",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{with .nope}}{{.}}{{end}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "if_body",
+				"api_accessor": "if_body",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{if .court}}{{.nope}}{{end}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "dollar",
+				"api_accessor": "dollar",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{with .court}}{{$.nope}}{{end}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "in_bodies",
+				"api_accessor": "in_bodies",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{with .info}}{{.nope}}{{end}}{{range .authors}}{{.nope}}{{end}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "object_value",
+				"api_accessor": "object_value",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{.ref.id}}"
+			},
+			"system": false
+		}
+	],
+	"expect": {
+		"validateSpec": [
+			{
+				"path": "/missing/settings/template",
+				"code": "invalid_template"
+			},
+			{
+				"path": "/in_fieldset/settings/template",
+				"code": "invalid_template"
+			},
+			{
+				"path": "/past_value/settings/template",
+				"code": "invalid_template"
+			},
+			{
+				"path": "/with_pipe/settings/template",
+				"code": "invalid_template"
+			},
+			{
+				"path": "/if_body/settings/template",
+				"code": "invalid_template"
+			},
+			{
+				"path": "/dollar/settings/template",
+				"code": "invalid_template"
+			}
+		]
+	}
+}

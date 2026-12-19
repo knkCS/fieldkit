@@ -1,6 +1,26 @@
 {
-	"description": "A computed_text (Template Text, ADR-0034) takes one setting, template, a non-empty string — Unset, empty, not a string or beside another key it is refused — has text for config.search to weigh, and sits at the Spec's top level only: below it, in a Group's or Fieldset's children (which pass the root Position on), a Virtual Table's row, a Block Type or a Reference Spec, it is invalid_position. Whether the template parses is Go's later rule, not this fixture's",
+	"description": "A computed_text (Template Text, ADR-0034) takes one setting, template, a non-empty string — Unset, empty, not a string or beside another key it is refused — has text for config.search to weigh, and sits at the Spec's top level only: below it, in a Group's or Fieldset's children (which pass the root Position on), a Virtual Table's row, a Block Type or a Reference Spec, it is invalid_position. What the template may hold is Go's rule alone (computed-text-template-*.json)",
 	"spec": [
+		{
+			"field_type": "text",
+			"config": {
+				"name": "court",
+				"api_accessor": "court",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "number",
+				"api_accessor": "number",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
 		{
 			"field_type": "computed_text",
 			"config": {
@@ -60,7 +80,7 @@
 				"instructions": ""
 			},
 			"settings": {
-				"template": "{{.a}}",
+				"template": "{{.court}}",
 				"mode": "go"
 			},
 			"system": false

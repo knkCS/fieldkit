@@ -1,0 +1,260 @@
+{
+	"description": "A computed_text whose template calls a function other than plain, label, date, join and text/template's built-ins is invalid_template (reason unknown_function, ADR-0034) — Compute's own internal functions included; the built-ins and helpers pass. TS's validateSpec checks only that the template is a non-empty string and accepts it (ADR-0034's departure from ADR-0018), so validateSpec is goOnly",
+	"goOnly": [
+		"validateSpec"
+	],
+	"spec": [
+		{
+			"field_type": "text",
+			"config": {
+				"name": "court",
+				"api_accessor": "court",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "textarea",
+			"config": {
+				"name": "note",
+				"api_accessor": "note",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "rich_text",
+			"config": {
+				"name": "body",
+				"api_accessor": "body",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "date",
+			"config": {
+				"name": "decided",
+				"api_accessor": "decided",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "number",
+			"config": {
+				"name": "year",
+				"api_accessor": "year",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "select",
+			"config": {
+				"name": "kind",
+				"api_accessor": "kind",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"options": [
+					{
+						"key": "judgment",
+						"label": "Urteil"
+					},
+					{
+						"key": "order",
+						"label": "Beschluss"
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "checkboxes",
+			"config": {
+				"name": "tags",
+				"api_accessor": "tags",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"options": [
+					{
+						"key": "tax",
+						"label": "Steuern"
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "list",
+			"config": {
+				"name": "aliases",
+				"api_accessor": "aliases",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "group",
+			"config": {
+				"name": "authors",
+				"api_accessor": "authors",
+				"required": false,
+				"instructions": ""
+			},
+			"children": [
+				{
+					"field_type": "text",
+					"config": {
+						"name": "name",
+						"api_accessor": "name",
+						"required": false,
+						"instructions": ""
+					},
+					"system": false
+				}
+			],
+			"system": false
+		},
+		{
+			"field_type": "fieldset",
+			"config": {
+				"name": "info",
+				"api_accessor": "info",
+				"required": false,
+				"instructions": ""
+			},
+			"children": [
+				{
+					"field_type": "text",
+					"config": {
+						"name": "court",
+						"api_accessor": "court",
+						"required": false,
+						"instructions": ""
+					},
+					"system": false
+				},
+				{
+					"field_type": "date",
+					"config": {
+						"name": "decided",
+						"api_accessor": "decided",
+						"required": false,
+						"instructions": ""
+					},
+					"system": false
+				}
+			],
+			"system": false
+		},
+		{
+			"field_type": "blocks",
+			"config": {
+				"name": "content",
+				"api_accessor": "content",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"allowed_blocks": [
+					{
+						"type": "quote",
+						"name": "Quote",
+						"fields": [
+							{
+								"field_type": "text",
+								"config": {
+									"name": "quote",
+									"api_accessor": "quote",
+									"required": false,
+									"instructions": ""
+								},
+								"system": false
+							}
+						]
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "upper",
+				"api_accessor": "upper",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{upper .court}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "internal",
+				"api_accessor": "internal",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{_fieldkit_text .court}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "piped",
+				"api_accessor": "piped",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{.court | lower}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "allowed",
+				"api_accessor": "allowed",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{if and (eq .kind \"judgment\") (not .year)}}{{printf \"%s\" .court}} {{len .aliases}} {{index .aliases 0}} {{print .year}}{{end}}"
+			},
+			"system": false
+		}
+	],
+	"expect": {
+		"validateSpec": [
+			{
+				"path": "/upper/settings/template",
+				"code": "invalid_template"
+			},
+			{
+				"path": "/internal/settings/template",
+				"code": "invalid_template"
+			},
+			{
+				"path": "/piped/settings/template",
+				"code": "invalid_template"
+			}
+		]
+	}
+}

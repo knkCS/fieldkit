@@ -48,8 +48,13 @@ Settings are strict (ADR-0018): a key a type does not declare is
   and `isComputedField` (`/schema`) tells such a Field. Its text is its value
   (`texts`, `Texts`), and Compare reads it as any Field. It is not the
   publishing type `template_text`, which is unchanged. The template's own
-  rules (parsing, paths, helper arguments) are Go's `ValidateSpec`'s, coming
-  in #565; TS checks only the setting (ADR-0034, departing from ADR-0018).
+  rules are Go's `ValidateSpec`'s (#565): a template that does not parse,
+  calls a function other than `plain`, `label`, `date`, `join` and
+  `text/template`'s built-ins, reads a path naming no Field, passes through a
+  list other than by `range`, hands a helper a Field of the wrong type or
+  reads a `computed_text` is `invalid_template` at
+  `/<field>/settings/template`, its `reason`, `line` and `column` in
+  `params`. TS checks only the setting (ADR-0034, departing from ADR-0018).
 - **Conditions are checked** (ADR-0032, #463): a `config.condition` naming no
   sibling, a Marker or a container, or its own Field, with an operator outside
   `eq`, `neq`, `in`, `not_in` and `exists`, a `value` that does not fit the
@@ -727,6 +732,7 @@ Codes only ever grow (ADR-0019); these are new in 0.18.
 | Spec | `inapplicable_validation` | #313 |
 | Spec | `duplicate_option_key` | #363 |
 | Spec | `invalid_condition` — `reason` in `params` | #463 |
+| Spec | `invalid_template` — `reason`, `line` and `column` in `params`; Go only | #565 |
 | Resolved Spec | `missing_setting` — a choice Field's `options`, a `lookup`'s `source` | #366 |
 | Resolve | `resolve_*` — cycle, fetch cap, depth cap, fetch failure, invalid Release | #212 |
 | Value | `required`, `not_canonical`, `invalid_type`, `invalid_format`, `too_small`, `too_big`, `too_many_items`, `too_many_bytes`, `invalid_value` | #210, #284 |

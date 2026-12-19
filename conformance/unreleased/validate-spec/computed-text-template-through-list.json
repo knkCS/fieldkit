@@ -1,0 +1,294 @@
+{
+	"description": "A computed_text whose template's path passes through a list Field — a Group's rows, a Blocks Field's Blocks, a list of values — other than by range is invalid_template (reason through_list, ADR-0034): at the root, by $ inside a range, and as join's argument; ranging over the list and joining it whole pass. TS's validateSpec checks only that the template is a non-empty string and accepts it (ADR-0034's departure from ADR-0018), so validateSpec is goOnly",
+	"goOnly": [
+		"validateSpec"
+	],
+	"spec": [
+		{
+			"field_type": "text",
+			"config": {
+				"name": "court",
+				"api_accessor": "court",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "textarea",
+			"config": {
+				"name": "note",
+				"api_accessor": "note",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "rich_text",
+			"config": {
+				"name": "body",
+				"api_accessor": "body",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "date",
+			"config": {
+				"name": "decided",
+				"api_accessor": "decided",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "number",
+			"config": {
+				"name": "year",
+				"api_accessor": "year",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "select",
+			"config": {
+				"name": "kind",
+				"api_accessor": "kind",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"options": [
+					{
+						"key": "judgment",
+						"label": "Urteil"
+					},
+					{
+						"key": "order",
+						"label": "Beschluss"
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "checkboxes",
+			"config": {
+				"name": "tags",
+				"api_accessor": "tags",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"options": [
+					{
+						"key": "tax",
+						"label": "Steuern"
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "list",
+			"config": {
+				"name": "aliases",
+				"api_accessor": "aliases",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "group",
+			"config": {
+				"name": "authors",
+				"api_accessor": "authors",
+				"required": false,
+				"instructions": ""
+			},
+			"children": [
+				{
+					"field_type": "text",
+					"config": {
+						"name": "name",
+						"api_accessor": "name",
+						"required": false,
+						"instructions": ""
+					},
+					"system": false
+				}
+			],
+			"system": false
+		},
+		{
+			"field_type": "fieldset",
+			"config": {
+				"name": "info",
+				"api_accessor": "info",
+				"required": false,
+				"instructions": ""
+			},
+			"children": [
+				{
+					"field_type": "text",
+					"config": {
+						"name": "court",
+						"api_accessor": "court",
+						"required": false,
+						"instructions": ""
+					},
+					"system": false
+				},
+				{
+					"field_type": "date",
+					"config": {
+						"name": "decided",
+						"api_accessor": "decided",
+						"required": false,
+						"instructions": ""
+					},
+					"system": false
+				}
+			],
+			"system": false
+		},
+		{
+			"field_type": "blocks",
+			"config": {
+				"name": "content",
+				"api_accessor": "content",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"allowed_blocks": [
+					{
+						"type": "quote",
+						"name": "Quote",
+						"fields": [
+							{
+								"field_type": "text",
+								"config": {
+									"name": "quote",
+									"api_accessor": "quote",
+									"required": false,
+									"instructions": ""
+								},
+								"system": false
+							}
+						]
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "group",
+				"api_accessor": "group",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{.authors.name}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "blocks",
+				"api_accessor": "blocks",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{.content.quote}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "values",
+				"api_accessor": "values",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{.aliases.x}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "dollar",
+				"api_accessor": "dollar",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{range .authors}}{{$.authors.name}}{{end}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "joined",
+				"api_accessor": "joined",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{join \", \" .authors.name}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "allowed",
+				"api_accessor": "allowed",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{range .authors}}{{.name}}{{end}} {{join \", \" .aliases}}"
+			},
+			"system": false
+		}
+	],
+	"expect": {
+		"validateSpec": [
+			{
+				"path": "/group/settings/template",
+				"code": "invalid_template"
+			},
+			{
+				"path": "/blocks/settings/template",
+				"code": "invalid_template"
+			},
+			{
+				"path": "/values/settings/template",
+				"code": "invalid_template"
+			},
+			{
+				"path": "/dollar/settings/template",
+				"code": "invalid_template"
+			},
+			{
+				"path": "/joined/settings/template",
+				"code": "invalid_template"
+			}
+		]
+	}
+}

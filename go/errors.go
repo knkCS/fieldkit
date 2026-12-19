@@ -70,6 +70,14 @@ const (
 	// that does not fit the operator: eq and neq take a scalar, in and not_in
 	// a non-empty list of scalars, exists none) or "cycle".
 	CodeInvalidCondition = "invalid_condition"
+	// CodeInvalidTemplate is a computed_text's template that could not
+	// render meaningfully (ADR-0034), at the Field's settings/template:
+	// "/title/settings/template". Its params.reason names the fault —
+	// "syntax", "unknown_function", "unknown_field", "through_list",
+	// "wrong_type" or "reads_computed" (template_rules.go) — and
+	// params.line and params.column, 1-based, where in the template it is.
+	// Go only: TS checks only that the template is a non-empty string.
+	CodeInvalidTemplate = "invalid_template"
 
 	// The codes Resolve fails with (a *ResolveError), shared with TS's
 	// resolveSpec (ResolveSpecError). Prefixed, because a value's depth cap is
