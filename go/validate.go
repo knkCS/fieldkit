@@ -26,6 +26,11 @@ import (
 //   - every config.condition names a sibling holding a value, not itself,
 //     with one of the five operators and a value that fits it, and no chain
 //     of Conditions closes a cycle (CodeInvalidCondition, ADR-0032);
+//   - every top-level computed_text's template parses, calls only the
+//     helpers and text/template's built-ins, reads Fields the Spec has,
+//     reaches a list only by range, hands each helper a Field of a type it
+//     reads and reads no computed_text (CodeInvalidTemplate, ADR-0034; Go
+//     only, TS checks a non-empty string);
 //   - the rules across settings a type has beside its schema (rules.go):
 //     a Virtual Table's Row Spec (ADR-0017), a Blocks Field's Block Types,
 //     and a Reference Field's blueprints (CodeDuplicateBlueprint);
@@ -136,6 +141,16 @@ func (c *Catalogue) validateFields(fields []Field, list, position string, o *opt
 					Code:   CodeInvalidPosition,
 					Params: map[string]any{"position": position, "field_type": f.FieldType},
 				})
+			}
+		}
+		if known && computedTypes[f.FieldType] && list == "" {
+			// fields is the top level here: what "." in the template reads.
+			if source, ok := settingsObject(f)["template"].(string); ok && source != "" {
+				templatePath := joinPath(path, "settings", "template")
+				for _, e := range c.templateErrors(source, fields) {
+					e.Path = templatePath
+					*errs = append(*errs, e)
+				}
 			}
 		}
 		if strings.HasPrefix(f.Config.APIAccessor, "_") {

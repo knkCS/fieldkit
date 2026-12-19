@@ -1,6 +1,9 @@
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { isComputedField } from "../../computed";
 import type { Field } from "../../types";
+import { validateSpec } from "../../validate-spec";
 import { computedTextPlugin } from "../computed-text";
 import { builtInFieldTypes } from "../index";
 
@@ -48,4 +51,34 @@ describe("computedTextPlugin (Template Text, ADR-0034)", () => {
 			"BayVBl 2026/14",
 		);
 	});
+});
+
+// The template rules are Go's alone (ADR-0034's departure from ADR-0018):
+// every conformance fixture whose template Go refuses marks validateSpec
+// goOnly, so the shared runner skips it here. This is the TS half of those
+// fixtures: TS's validateSpec accepts each of them.
+describe("computed_text's template rules are Go's", () => {
+	const dir = path.resolve(
+		__dirname,
+		"../../../../conformance/unreleased/validate-spec",
+	);
+	const fixtures = readdirSync(dir).filter((name) =>
+		name.startsWith("computed-text-template-"),
+	);
+	const plugins = new Map(
+		builtInFieldTypes
+			.filter((plugin) => plugin.settingsSchema)
+			.map((plugin) => [plugin.id, plugin]),
+	);
+
+	it("finds the fixtures", () => {
+		expect(fixtures.length).toBeGreaterThan(0);
+	});
+
+	for (const name of fixtures) {
+		it(`accepts ${name}`, () => {
+			const fixture = JSON.parse(readFileSync(path.join(dir, name), "utf8"));
+			expect(validateSpec(fixture.spec, plugins).fieldErrors).toEqual([]);
+		});
+	}
 });

@@ -55,7 +55,8 @@ const GO_ONLY_OPERATIONS = [
 
 /** The operations one fixture marks Go-only in its `goOnly`: TS implements
  * them, but not for what this fixture holds — rich text knkeditor reads,
- * which TS has no reader for (#216). The same exception as
+ * which TS has no reader for (#216), or a `computed_text`'s template, whose
+ * rules only Go checks (ADR-0034). The same exception as
  * GO_ONLY_OPERATIONS, narrowed to one fixture, and listed in it so the gap
  * is visible where the case is. */
 function goOnlyIn(fixture: Fixture): string[] {
