@@ -209,35 +209,60 @@ describe("knkTemplateTextPlugin in the config panel", () => {
 
 	it("offers nothing below a Pin-linked Fieldset that cannot be resolved, and still edits", async () => {
 		const logged = vi.spyOn(console, "error").mockImplementation(() => {});
-		let asked = 0;
+		const asked: string[] = [];
 		try {
 			const { container } = renderPanel("", {
-				spec: PINNED,
+				spec: [
+					...PINNED,
+					field("fieldset", "gone", "Weg", {
+						settings: { blueprint: "rel_gone" },
+					}),
+					field("fieldset", "broken", "Kaputt", {
+						settings: { blueprint: "rel_broken" },
+					}),
+				],
 				adapters: {
 					blueprint: {
-						getSchema: () => {
-							asked += 1;
-							return Promise.reject(new Error("gone"));
+						getSchema: (releaseId) => {
+							asked.push(releaseId);
+							if (releaseId === "rel_gone") {
+								return Promise.reject(new Error("gone"));
+							}
+							// Not a list of Fields: resolve_invalid_release.
+							if (releaseId === "rel_broken") {
+								return Promise.resolve([{ nope: true }] as never);
+							}
+							return Promise.resolve(SOURCE_RELEASE);
 						},
 					},
 				},
 			});
-			await waitFor(() => expect(logged).toHaveBeenCalled());
-			expect(await pickerRows(container)).toEqual([["Titel", ".title"]]);
+			const failures = () =>
+				logged.mock.calls.filter(([message]) =>
+					String(message).startsWith("Template paths"),
+				);
+			await waitFor(() => expect(failures()).toHaveLength(2));
+			// The Fieldset that resolved still offers its Fields.
+			await waitFor(async () =>
+				expect(await pickerRows(container)).toEqual([
+					["Titel", ".title"],
+					["Quelle · Zeitschrift", ".source.journal"],
+				]),
+			);
 			const editor = await editorIn(container);
 			await act(async () => {
 				editor.chain().focus().insertContent("Heft").run();
 			});
 			expect(settings()).toEqual({ template: expect.stringContaining("Heft") });
-			// Edits re-resolve the draft, but the Release that failed is neither
-			// fetched nor reported again.
+			// Edits re-resolve the draft, but no Release is fetched twice, nor
+			// a failure reported twice.
 			await act(async () => {});
-			expect(asked).toBe(1);
-			expect(
-				logged.mock.calls.filter(([message]) =>
-					String(message).startsWith("Template paths"),
-				),
-			).toHaveLength(1);
+			expect([...asked].sort()).toEqual([
+				"rel_broken",
+				"rel_gone",
+				"rel_source",
+			]);
+			expect(failures()).toHaveLength(2);
 		} finally {
 			logged.mockRestore();
 		}

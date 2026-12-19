@@ -13,7 +13,7 @@ import { builtInFieldTypes } from "../schema/field-types";
 import type { ComputedTextSettings } from "../schema/field-types/computed-text";
 import type { SettingsProps } from "../schema/plugin";
 import { templateRoots } from "./template-roots";
-import { useResolvedDraft } from "./use-resolved-draft";
+import { useResolvedTemplateSpec } from "./use-resolved-template-spec";
 
 export interface TemplateTextSettingsEditorProps
 	extends SettingsProps<ComputedTextSettings> {
@@ -59,8 +59,8 @@ export function TemplateTextSettingsEditor({
 	// Fieldset from a list; a Consumer's own type then reads as a plain value.
 	const registry = plugins ?? builtInFieldTypes;
 	// A Fieldset a Blueprint Pin links has no `children` in the draft; its
-	// Fields are offered once the draft is resolved (use-resolved-draft.ts).
-	const resolved = useResolvedDraft(spec, registry);
+	// Fields are offered once the draft is resolved (use-resolved-template-spec.ts).
+	const resolved = useResolvedTemplateSpec(spec, registry);
 	const roots = useMemo(
 		() => templateRoots(resolved, registry),
 		[resolved, registry],

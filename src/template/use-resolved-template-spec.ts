@@ -1,4 +1,4 @@
-// src/template/use-resolved-draft.ts
+// src/template/use-resolved-template-spec.ts
 //
 // The draft around a Template Text, resolved, so that `{{` offers the Fields
 // of a Fieldset linked by a Blueprint Pin (ADR-0003, ADR-0020) — which a draft
@@ -14,10 +14,11 @@
 // provider — it then offers what the draft itself holds.
 //
 // The roots are advice (template-roots.ts), so nothing here may stand in the
-// author's way: until resolution settles, and when it fails, the draft as it
-// stands is offered — a Fieldset that cannot be resolved offers nothing below
-// it, and the failure goes to the Consumer's `onError` (the console when
-// unconfigured), as Preview's does.
+// author's way: until resolution settles the draft as it stands is offered,
+// and a top-level Field whose Pins cannot be resolved stays as the draft holds
+// it — a Fieldset that cannot be resolved offers nothing below it, the others
+// still do — and the failure goes, once, to the Consumer's `onError` (the
+// console when unconfigured), as Preview's does.
 
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { FieldKitContext } from "../renderer/context";
@@ -32,7 +33,7 @@ import type { Field, Schema } from "../schema/types";
 
 /** `spec` with every Blueprint Pin resolved once that has settled; `spec`
  * itself before then, on failure, and when there is nothing to resolve. */
-export function useResolvedDraft(
+export function useResolvedTemplateSpec(
 	spec: Schema | undefined,
 	plugins: readonly FieldTypePlugin[],
 ): Schema | undefined {
@@ -48,11 +49,7 @@ export function useResolvedDraft(
 	// so typing a template does not refetch a Blueprint per character. A
 	// rejection is kept too — a Release that failed is not asked again on
 	// every edit, which would also report the failure again on every edit.
-	//
-	// Beside it, the failures already reported, by what the adapter rejected
-	// with: the cache hands back the same rejection on every edit, and
-	// `resolveSpec` wraps it anew each time, so its `cause` is what tells one
-	// failure from the next.
+	// Beside it, the failures already reported (`report` below).
 	const { cached, reported } = useMemo(
 		() => ({ cached: cachedAdapter(blueprint), reported: new Set<unknown>() }),
 		[blueprint],
@@ -65,36 +62,52 @@ export function useResolvedDraft(
 
 	useEffect(() => {
 		const plugins = pluginsRef.current;
-		if (!spec || !specNeedsResolution(spec, { blueprint: cached }, plugins)) {
-			return;
-		}
+		const adapters = { blueprint: cached };
+		if (!spec || !specNeedsResolution(spec, adapters, plugins)) return;
 		let cancelled = false;
-		resolveSpec(spec, { blueprint: cached }, { plugins })
-			.then((result) => {
-				if (!cancelled) setResolved({ for: spec, fields: result.fields });
-			})
-			.catch((error: unknown) => {
-				if (cancelled) return;
-				// The draft as it stands, so a Pin that cannot be resolved offers
-				// nothing below it rather than what an earlier draft resolved.
-				setResolved({ for: spec, fields: spec });
-				const cause =
-					error instanceof ResolveSpecError ? (error.cause ?? error) : error;
-				if (reported.has(cause)) return;
-				reported.add(cause);
-				const onError = onErrorRef.current;
-				// Against `template`, the setting whose suggestions are short:
-				// resolution runs over the whole draft, and which Fieldset failed
-				// is in the ResolveSpecError's `pin`, not in a Field id.
-				if (onError) {
-					onError(
-						error instanceof Error ? error : new Error(String(error)),
-						"template",
-					);
-				} else {
-					console.error("Template paths: spec resolution failed:", error);
+		// Each top-level Field on its own: `resolveSpec` rejects as a whole on
+		// its first failing Pin, and one Release that will not load must not
+		// take the other Fieldsets' paths with it. A Field that fails stays as
+		// the draft holds it — without `children`, so it offers nothing below.
+		Promise.all(
+			spec.map(async (field) => {
+				if (!specNeedsResolution([field], adapters, plugins)) return field;
+				try {
+					const result = await resolveSpec([field], adapters, { plugins });
+					return result.fields[0] ?? field;
+				} catch (error) {
+					if (!cancelled) report(error);
+					return field;
 				}
-			});
+			}),
+		).then((fields) => {
+			if (!cancelled) setResolved({ for: spec, fields });
+		});
+
+		function report(error: unknown) {
+			// Once per failure, not once per edit: the cache hands back the same
+			// rejection on every edit and `resolveSpec` wraps it anew each time,
+			// and a cycle or an invalid Release is found anew. Its code and the
+			// Pin it failed at are what stay the same.
+			const key =
+				error instanceof ResolveSpecError
+					? `${error.code} ${error.pin.path} ${error.pin.release}`
+					: error;
+			if (reported.has(key)) return;
+			reported.add(key);
+			const onError = onErrorRef.current;
+			// Against `template`, the setting whose suggestions are short; which
+			// Fieldset failed is in the ResolveSpecError's `pin`.
+			if (onError) {
+				onError(
+					error instanceof Error ? error : new Error(String(error)),
+					"template",
+				);
+			} else {
+				console.error("Template paths: spec resolution failed:", error);
+			}
+		}
+
 		// A draft edited mid-flight must not be overwritten by the previous
 		// draft's resolution arriving late.
 		return () => {
