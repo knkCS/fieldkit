@@ -51,6 +51,10 @@ _Avoid_: registry (that's the TS runtime lookup of Plugins), type list
 The part of the Catalogue one package ships: the core section, which every Consumer has, and an opt-in package's — the publishing package's — which a Consumer has only once it adds that package, in TS by passing its Plugins and in Go by building `DefaultCatalogue().With(section)`. Every section carries the one Catalogue version and is judged with the others; a type never moves between them.
 _Avoid_: extension, plugin pack
 
+**Template Text**:
+The core Field Type `computed_text`: its value is not typed in but rendered in Go from the Go template in its settings, over the Content's own data, whenever the Consumer saves (`Compute`); always read-only and hidden, never a form control (ADR-0034). Distinct from the publishing type `template_text`, whose value is a template source an Author writes.
+_Avoid_: computed field, template field, `template_text` (for this type)
+
 ## Structure
 
 **Position**:
