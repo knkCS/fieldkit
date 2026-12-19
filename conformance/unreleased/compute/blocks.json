@@ -1,0 +1,308 @@
+{
+	"description": "Compute reads the Fields of a Blocks Field's Block Types inside a range over its Blocks: label a choice Field of the Block Type each Block's _type names — two Block Types holding a `kind` of their own Options — as an argument, through a pipe and through a range variable; plain a rich_text Field of a Block Type through its own Text Type, its custom symbol read (fieldkit#576, ADR-0034)",
+	"spec": [
+		{
+			"field_type": "blocks",
+			"config": {
+				"name": "parts",
+				"api_accessor": "parts",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"allowed_blocks": [
+					{
+						"type": "ruling",
+						"name": "Ruling",
+						"fields": [
+							{
+								"field_type": "select",
+								"config": {
+									"name": "kind",
+									"api_accessor": "kind",
+									"required": false,
+									"instructions": ""
+								},
+								"settings": {
+									"options": [
+										{
+											"key": "judgment",
+											"label": "Urteil"
+										},
+										{
+											"key": "order",
+											"label": "Beschluss"
+										}
+									]
+								},
+								"system": false
+							},
+							{
+								"field_type": "rich_text",
+								"config": {
+									"name": "body",
+									"api_accessor": "body",
+									"required": false,
+									"instructions": ""
+								},
+								"settings": {
+									"text_type": "symbols@1"
+								},
+								"system": false
+							}
+						]
+					},
+					{
+						"type": "note",
+						"name": "Note",
+						"fields": [
+							{
+								"field_type": "radio",
+								"config": {
+									"name": "kind",
+									"api_accessor": "kind",
+									"required": false,
+									"instructions": ""
+								},
+								"settings": {
+									"options": [
+										{
+											"key": "judgment",
+											"label": "Anmerkung"
+										},
+										{
+											"key": "remark",
+											"label": "Hinweis"
+										}
+									]
+								},
+								"system": false
+							}
+						]
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "kinds",
+				"api_accessor": "kinds",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{range .parts}}[{{label .kind}}]{{end}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "piped",
+				"api_accessor": "piped",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{range .parts}}{{.kind | label}};{{end}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "variable",
+				"api_accessor": "variable",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{range $p := .parts}}{{label $p.kind}} {{end}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "bodies",
+				"api_accessor": "bodies",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{range .parts}}{{plain .body}}|{{end}}"
+			},
+			"system": false
+		}
+	],
+	"releases": {
+		"text_type": {
+			"symbols@1": {
+				"minimumVocabularyVersion": "0.1.0",
+				"nodes": {
+					"doc": {
+						"options": {}
+					},
+					"textWrapper": {
+						"options": {}
+					},
+					"text": {
+						"options": {}
+					},
+					"customSymbol": {
+						"options": {
+							"custom_symbols": [
+								{
+									"name": "para",
+									"unicode": "§"
+								}
+							]
+						}
+					}
+				},
+				"marks": {}
+			}
+		}
+	},
+	"data": {
+		"parts": [
+			{
+				"_id": "b1",
+				"_type": "ruling",
+				"kind": "order",
+				"body": {
+					"type": "doc",
+					"content": [
+						{
+							"type": "textWrapper",
+							"attrs": {
+								"id": "x"
+							},
+							"content": [
+								{
+									"type": "customSymbol",
+									"attrs": {
+										"name": "para"
+									}
+								},
+								{
+									"type": "text",
+									"text": " 3"
+								}
+							]
+						}
+					]
+				}
+			},
+			{
+				"_id": "b2",
+				"_type": "note",
+				"kind": "judgment"
+			},
+			{
+				"_id": "b3",
+				"_type": "ruling",
+				"kind": "judgment",
+				"body": {
+					"type": "doc",
+					"content": [
+						{
+							"type": "textWrapper",
+							"attrs": {
+								"id": "y"
+							},
+							"content": [
+								{
+									"type": "customSymbol",
+									"attrs": {
+										"name": "para"
+									}
+								},
+								{
+									"type": "text",
+									"text": " 4"
+								}
+							]
+						}
+					]
+				}
+			}
+		]
+	},
+	"expect": {
+		"compute": {
+			"data": {
+				"parts": [
+					{
+						"_id": "b1",
+						"_type": "ruling",
+						"kind": "order",
+						"body": {
+							"type": "doc",
+							"content": [
+								{
+									"type": "textWrapper",
+									"attrs": {
+										"id": "x"
+									},
+									"content": [
+										{
+											"type": "customSymbol",
+											"attrs": {
+												"name": "para"
+											}
+										},
+										{
+											"type": "text",
+											"text": " 3"
+										}
+									]
+								}
+							]
+						}
+					},
+					{
+						"_id": "b2",
+						"_type": "note",
+						"kind": "judgment"
+					},
+					{
+						"_id": "b3",
+						"_type": "ruling",
+						"kind": "judgment",
+						"body": {
+							"type": "doc",
+							"content": [
+								{
+									"type": "textWrapper",
+									"attrs": {
+										"id": "y"
+									},
+									"content": [
+										{
+											"type": "customSymbol",
+											"attrs": {
+												"name": "para"
+											}
+										},
+										{
+											"type": "text",
+											"text": " 4"
+										}
+									]
+								}
+							]
+						}
+					}
+				],
+				"kinds": "[Beschluss][Anmerkung][Urteil]",
+				"piped": "Beschluss;Anmerkung;Urteil;",
+				"variable": "Beschluss Anmerkung Urteil ",
+				"bodies": "§ 3||§ 4|"
+			},
+			"warnings": []
+		}
+	}
+}

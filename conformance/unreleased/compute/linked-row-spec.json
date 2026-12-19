@@ -1,0 +1,221 @@
+{
+	"description": "Compute reads a linked Virtual Table's rows against its Row Spec, the Blueprint Release it pins, inside a range over them: label a choice Field of the Row Spec, plain a rich_text Field of it through its own Text Type — the Row Spec Resolve inlines as the Field's children (fieldkit#576, ADR-0034)",
+	"spec": [
+		{
+			"field_type": "virtual_table",
+			"config": {
+				"name": "lines",
+				"api_accessor": "lines",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"blueprint": "bp-line@2"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "summary",
+				"api_accessor": "summary",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{range .lines}}{{label .kind}}: {{plain .body}}; {{end}}"
+			},
+			"system": false
+		}
+	],
+	"releases": {
+		"blueprint": {
+			"bp-line@2": [
+				{
+					"field_type": "select",
+					"config": {
+						"name": "kind",
+						"api_accessor": "kind",
+						"required": false,
+						"instructions": ""
+					},
+					"settings": {
+						"options": [
+							{
+								"key": "statute",
+								"label": "Gesetz"
+							},
+							{
+								"key": "decree",
+								"label": "Verordnung"
+							}
+						]
+					},
+					"system": false
+				},
+				{
+					"field_type": "rich_text",
+					"config": {
+						"name": "body",
+						"api_accessor": "body",
+						"required": false,
+						"instructions": ""
+					},
+					"settings": {
+						"text_type": "symbols@1"
+					},
+					"system": false
+				}
+			]
+		},
+		"text_type": {
+			"symbols@1": {
+				"minimumVocabularyVersion": "0.1.0",
+				"nodes": {
+					"doc": {
+						"options": {}
+					},
+					"textWrapper": {
+						"options": {}
+					},
+					"text": {
+						"options": {}
+					},
+					"customSymbol": {
+						"options": {
+							"custom_symbols": [
+								{
+									"name": "para",
+									"unicode": "§"
+								}
+							]
+						}
+					}
+				},
+				"marks": {}
+			}
+		}
+	},
+	"data": {
+		"lines": [
+			{
+				"_id": "r1",
+				"kind": "statute",
+				"body": {
+					"type": "doc",
+					"content": [
+						{
+							"type": "textWrapper",
+							"attrs": {
+								"id": "a"
+							},
+							"content": [
+								{
+									"type": "customSymbol",
+									"attrs": {
+										"name": "para"
+									}
+								},
+								{
+									"type": "text",
+									"text": " 1"
+								}
+							]
+						}
+					]
+				}
+			},
+			{
+				"_id": "r2",
+				"kind": "decree",
+				"body": {
+					"type": "doc",
+					"content": [
+						{
+							"type": "textWrapper",
+							"attrs": {
+								"id": "b"
+							},
+							"content": [
+								{
+									"type": "customSymbol",
+									"attrs": {
+										"name": "para"
+									}
+								},
+								{
+									"type": "text",
+									"text": " 2"
+								}
+							]
+						}
+					]
+				}
+			}
+		]
+	},
+	"expect": {
+		"compute": {
+			"data": {
+				"lines": [
+					{
+						"_id": "r1",
+						"kind": "statute",
+						"body": {
+							"type": "doc",
+							"content": [
+								{
+									"type": "textWrapper",
+									"attrs": {
+										"id": "a"
+									},
+									"content": [
+										{
+											"type": "customSymbol",
+											"attrs": {
+												"name": "para"
+											}
+										},
+										{
+											"type": "text",
+											"text": " 1"
+										}
+									]
+								}
+							]
+						}
+					},
+					{
+						"_id": "r2",
+						"kind": "decree",
+						"body": {
+							"type": "doc",
+							"content": [
+								{
+									"type": "textWrapper",
+									"attrs": {
+										"id": "b"
+									},
+									"content": [
+										{
+											"type": "customSymbol",
+											"attrs": {
+												"name": "para"
+											}
+										},
+										{
+											"type": "text",
+											"text": " 2"
+										}
+									]
+								}
+							]
+						}
+					}
+				],
+				"summary": "Gesetz: § 1; Verordnung: § 2; "
+			},
+			"warnings": []
+		}
+	}
+}

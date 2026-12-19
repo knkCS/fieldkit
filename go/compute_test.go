@@ -145,8 +145,8 @@ func TestComputeOnSettingsThatAreNoObject(t *testing.T) {
 }
 
 // In a defined template $ is what it was called with, not the data's root:
-// label cannot tell which Field its argument is, and says so rather than
-// read another Field's Options.
+// label reads its argument against that record's Fields — here the
+// Fieldset's, whose kind has no Options — rather than the root's.
 func TestComputeDollarInADefinedTemplate(t *testing.T) {
 	kind := `{"field_type": "select", "config": {"name": "kind", "api_accessor": "kind", "required": false, "instructions": ""},
 		"settings": {"options": [{"key": "a", "label": "Root A"}]}, "system": false},
@@ -180,5 +180,27 @@ func TestComputeRefusesAnUnboundedPrintf(t *testing.T) {
 		if len(warnings) != 1 || warnings[0].Code != WarningComputeFailed {
 			t.Errorf("%s: warnings = %v, want compute_failed", format, warnings)
 		}
+	}
+}
+
+// A Block's Fields are those of the Block Type its _type names, at every
+// depth inside it: a Fieldset of a Block Type is read against its children.
+// A Block naming no Block Type has no Fields, so label refuses rather than
+// guess another Block Type's Options (fieldkit#576).
+func TestComputeReadsABlockAgainstItsBlockType(t *testing.T) {
+	blocks := `{"field_type": "blocks", "config": {"name": "parts", "api_accessor": "parts", "required": false, "instructions": ""},
+		"settings": {"allowed_blocks": [{"type": "ruling", "name": "Ruling", "fields": [
+			{"field_type": "fieldset", "config": {"name": "meta", "api_accessor": "meta", "required": false, "instructions": ""}, "children": [
+				{"field_type": "select", "config": {"name": "kind", "api_accessor": "kind", "required": false, "instructions": ""},
+				 "settings": {"options": [{"key": "order", "label": "Beschluss"}]}, "system": false}], "system": false}]}]}, "system": false},`
+	got, warnings := computeOne(t, blocks, `{{range .parts}}{{label .meta.kind}}{{end}}`,
+		`{"parts": [{"_id": "b1", "_type": "ruling", "meta": {"kind": "order"}}]}`)
+	if got != "Beschluss" || len(warnings) > 0 {
+		t.Errorf("in a Block Type's Fieldset: %q, %v; want Beschluss", got, warnings)
+	}
+	got, warnings = computeOne(t, blocks, `{{range .parts}}{{label .kind}}{{end}}`,
+		`{"parts": [{"_id": "b1", "_type": "unknown", "kind": "order"}]}`)
+	if got != "" || len(warnings) != 1 || warnings[0].Code != WarningComputeFailed {
+		t.Errorf("in a Block of no Block Type: %q, %v; want compute_failed", got, warnings)
 	}
 }
