@@ -7,10 +7,11 @@ import {
 } from "@testing-library/react";
 import type { Editor as TiptapEditor } from "@tiptap/core";
 import { useState } from "react";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { EditorWrap } from "../../editor/__tests__/editor-helpers";
 import { FieldConfigPanel } from "../../editor/field-config-panel";
 import { DEFAULT_EDITOR_LABELS } from "../../editor/spec-editor";
+import type { FieldKitAdapters } from "../../renderer/adapters";
 import { builtInFieldTypes } from "../../schema/field-types";
 import type { FieldTypePlugin } from "../../schema/plugin";
 import type { Field } from "../../schema/types";
@@ -57,7 +58,13 @@ const SPEC: Field[] = [
 	}),
 ];
 
-function renderPanel(template: string) {
+function renderPanel(
+	template: string,
+	{
+		spec = SPEC,
+		adapters,
+	}: { spec?: Field[]; adapters?: FieldKitAdapters } = {},
+) {
 	const name = field("computed_text", "name", "Name", {
 		settings: { template },
 	});
@@ -69,7 +76,7 @@ function renderPanel(template: string) {
 					field={current}
 					plugin={knkTemplateTextPlugin}
 					plugins={plugins}
-					draft={[current, ...SPEC]}
+					draft={[current, ...spec]}
 					fieldErrors={[]}
 					onFieldChange={setCurrent}
 					onClose={() => {}}
@@ -82,7 +89,7 @@ function renderPanel(template: string) {
 		);
 	}
 	const result = render(
-		<EditorWrap plugins={plugins}>
+		<EditorWrap plugins={plugins} adapters={adapters}>
 			<Harness />
 		</EditorWrap>,
 	);
@@ -101,6 +108,41 @@ async function editorIn(container: HTMLElement): Promise<TiptapEditor> {
 		return dom.editor;
 	});
 }
+
+/** Types `{{` and reads the picker's rows, each as its label and path. */
+async function pickerRows(container: HTMLElement): Promise<string[][]> {
+	const editor = await editorIn(container);
+	await act(async () => {
+		editor.chain().focus().insertContent("{{").run();
+	});
+	// knkeditor's picker rows carry no role: each is a label and the path.
+	const rows = await waitFor(() => {
+		const found = document.querySelectorAll(
+			"[data-template-field-picker] [data-picker-row]",
+		);
+		if (found.length === 0) throw new Error("no picker open");
+		return Array.from(found);
+	});
+	return rows.map((row) =>
+		Array.from(row.children).map((span) => span.textContent ?? ""),
+	);
+}
+
+// A Fieldset linked by a Blueprint Pin, as a draft holds it before Preview or
+// a Consumer resolves it: the Pin, no `children` (ADR-0003, ADR-0020).
+const PINNED: Field[] = [
+	field("text", "title", "Titel"),
+	field("fieldset", "source", "Quelle", {
+		settings: { blueprint: "rel_source" },
+	}),
+];
+
+const SOURCE_RELEASE: Field[] = [
+	field("text", "journal", "Zeitschrift"),
+	field("computed_text", "short", "Kurz", {
+		settings: { template: "{{.journal}}" },
+	}),
+];
 
 function settings(): unknown {
 	return JSON.parse(screen.getByTestId("dump").textContent ?? "null");
@@ -121,23 +163,7 @@ describe("knkTemplateTextPlugin in the config panel", () => {
 
 	it("lists exactly the Spec's admissible paths on {{", async () => {
 		const { container } = renderPanel("");
-		const editor = await editorIn(container);
-		await act(async () => {
-			editor.chain().focus().insertContent("{{").run();
-		});
-		// knkeditor's picker rows carry no role: each is a label and the path.
-		const rows = await waitFor(() => {
-			const found = document.querySelectorAll(
-				"[data-template-field-picker] [data-picker-row]",
-			);
-			if (found.length === 0) throw new Error("no picker open");
-			return Array.from(found);
-		});
-		expect(
-			rows.map((row) =>
-				Array.from(row.children).map((span) => span.textContent),
-			),
-		).toEqual([
+		expect(await pickerRows(container)).toEqual([
 			["Titel", ".title"],
 			["Datum", ".issued"],
 			["Meta · Autor", ".meta.author"],
@@ -156,5 +182,64 @@ describe("knkTemplateTextPlugin in the config panel", () => {
 			editor.commands.insertContentAt(editor.state.doc.content.size - 1, "!");
 		});
 		expect(settings()).toEqual({ template: `${template}!` });
+	});
+
+	it("offers the Fields of a Pin-linked Fieldset, resolved through the blueprint adapter", async () => {
+		const asked: string[] = [];
+		const { container } = renderPanel("", {
+			spec: PINNED,
+			adapters: {
+				blueprint: {
+					getSchema: async (releaseId) => {
+						asked.push(releaseId);
+						return SOURCE_RELEASE;
+					},
+				},
+			},
+		});
+		await waitFor(() => expect(asked).toEqual(["rel_source"]));
+		// The Release's own Template Text is not offered either.
+		await waitFor(async () =>
+			expect(await pickerRows(container)).toEqual([
+				["Titel", ".title"],
+				["Quelle · Zeitschrift", ".source.journal"],
+			]),
+		);
+	});
+
+	it("offers nothing below a Pin-linked Fieldset that cannot be resolved, and still edits", async () => {
+		const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+		let asked = 0;
+		try {
+			const { container } = renderPanel("", {
+				spec: PINNED,
+				adapters: {
+					blueprint: {
+						getSchema: () => {
+							asked += 1;
+							return Promise.reject(new Error("gone"));
+						},
+					},
+				},
+			});
+			await waitFor(() => expect(logged).toHaveBeenCalled());
+			expect(await pickerRows(container)).toEqual([["Titel", ".title"]]);
+			const editor = await editorIn(container);
+			await act(async () => {
+				editor.chain().focus().insertContent("Heft").run();
+			});
+			expect(settings()).toEqual({ template: expect.stringContaining("Heft") });
+			// Edits re-resolve the draft, but the Release that failed is neither
+			// fetched nor reported again.
+			await act(async () => {});
+			expect(asked).toBe(1);
+			expect(
+				logged.mock.calls.filter(([message]) =>
+					String(message).startsWith("Template paths"),
+				),
+			).toHaveLength(1);
+		} finally {
+			logged.mockRestore();
+		}
 	});
 });

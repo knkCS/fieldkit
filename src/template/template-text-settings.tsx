@@ -13,6 +13,7 @@ import { builtInFieldTypes } from "../schema/field-types";
 import type { ComputedTextSettings } from "../schema/field-types/computed-text";
 import type { SettingsProps } from "../schema/plugin";
 import { templateRoots } from "./template-roots";
+import { useResolvedDraft } from "./use-resolved-draft";
 
 export interface TemplateTextSettingsEditorProps
 	extends SettingsProps<ComputedTextSettings> {
@@ -29,7 +30,8 @@ export interface TemplateTextSettingsEditorProps
  * The `/template` settings editor of a Template Text (`computed_text`,
  * ADR-0034): knkeditor's `TemplateFieldEditor` over `template`, offering on
  * `{{` the paths of the Spec around the Field a template may read
- * (`templateRoots`).
+ * (`templateRoots`) — below a Fieldset a Blueprint Pin links too, once the
+ * `blueprint` Adapter of the surrounding `FieldKitProvider` has resolved it.
  *
  * What it writes is what knkeditor serialises, and nothing else: a template
  * beyond the chip subset (`with`, `if`, a pipe, a line break) is shown as
@@ -56,7 +58,13 @@ export function TemplateTextSettingsEditor({
 	// Without the config panel's registry, the built-in types still tell a
 	// Fieldset from a list; a Consumer's own type then reads as a plain value.
 	const registry = plugins ?? builtInFieldTypes;
-	const roots = useMemo(() => templateRoots(spec, registry), [spec, registry]);
+	// A Fieldset a Blueprint Pin links has no `children` in the draft; its
+	// Fields are offered once the draft is resolved (use-resolved-draft.ts).
+	const resolved = useResolvedDraft(spec, registry);
+	const roots = useMemo(
+		() => templateRoots(resolved, registry),
+		[resolved, registry],
+	);
 	const template = settings?.template ?? "";
 
 	function handleChange(next: string) {
