@@ -317,12 +317,12 @@ func renderTemplate(source string, view map[string]any, helpers *templateHelpers
 			if t.Name() == tmpl.Name() {
 				at = scope{dot: []string{}, rooted: true}
 			}
-			// Every template's body ticks, the main one's too (it can call
-			// itself by its name): a template that only recurses through
-			// {{template}} calls prints nothing, ranges over nothing and
-			// calls no helper, and text/template's depth limit does not stop
-			// one that calls itself twice — it fans out instead of going
-			// deeper — so without a tick an abandoned rendering would never
+			// Every template's body ticks, the main one's too: a template
+			// that only calls templates prints nothing, ranges over nothing
+			// and calls no helper, and text/template's depth limit stops
+			// only one that goes deep. A chain of defines each calling the
+			// next twice stays shallow and fans out — forty of them are 2^40
+			// calls — so without a tick an abandoned rendering would never
 			// notice it was cancelled (fieldkit#577).
 			t.Tree.Root.Nodes = slices.Insert(t.Tree.Root.Nodes, 0, parse.Node(tickAction()))
 			rewriteList(t.Tree.Root, at)
