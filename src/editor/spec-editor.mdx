@@ -459,7 +459,10 @@ of an embedded Row Spec, ADR-0017) calls `onDrillIntoChild(accessor)` and writes
 list back through `onChildrenChange(children)` — the same frame the Children
 list pushes, so a row field drilled into from Type settings is the drill-in a
 group child gets. `onChildrenChange` is the only channel a settings editor
-has to the field itself; `onChange` writes settings and nothing else. A drilled field resolves its **own** plugin's settings
+has to the field itself; `onChange` writes settings and nothing else. A settings editor whose setting
+reads other Fields by path (a Template Text's template, ADR-0034) gets the
+live draft Spec as `spec` — the whole Spec, from its root, also for a drilled
+field. A drilled field resolves its **own** plugin's settings
 UI when `SpecEditor` supplied the registry (it always does), so a drilled
 child is no longer limited to "No additional settings". Panel order, top to bottom: Back row (drill-in
 only) → header (name/type/close) → duplicate-accessor banner (above the

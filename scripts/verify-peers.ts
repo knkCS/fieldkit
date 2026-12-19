@@ -5,7 +5,9 @@
  * `@knkcs/fieldkit/rich-text` is opt-in because knkeditor brings about 45
  * extension packages, TipTap, i18next, react-icons and emotion as peers. A
  * Consumer that never imports it must never load them — so no other entry may
- * reach them, however indirectly. tsup's code splitting makes that easy to
+ * reach them, however indirectly. `@knkcs/fieldkit/template` is opt-in the
+ * same way (ADR-0034), with one peer of its own: knkeditor's template field
+ * extension, and nothing else of knkeditor's. tsup's code splitting makes that easy to
  * break without noticing: one shared chunk that happens to hold a knkeditor
  * import puts it in every entry importing that chunk.
  *
@@ -24,9 +26,12 @@ import { fileURLToPath } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = join(ROOT, "dist");
 
-/** The entries that may import knkeditor's world: the subpath that declares
- * it as its peers. */
-const ALLOWED = new Set(["rich-text"]);
+/** The entries that may import some of knkeditor's world, and which part:
+ * each subpath what it declares as its peers. */
+const ALLOWED = new Map<string, RegExp[]>([
+	["rich-text", [/.*/]],
+	["template", [/^@knkcms\/knkeditor-extension-template-field$/]],
+]);
 
 /** knkeditor, and the peers it brings that nothing else in fieldkit uses. */
 const FORBIDDEN = [
@@ -77,18 +82,23 @@ function main() {
 		.filter((dirent) => dirent.isDirectory())
 		.map((dirent) => dirent.name)
 		.filter((name) => existsSync(join(DIST, name, "index.js")));
-	if (!entries.some((name) => ALLOWED.has(name))) {
-		console.error(
-			"verify-peers: dist/rich-text/index.js is missing — has the entry moved?",
-		);
-		process.exit(1);
+	for (const name of ALLOWED.keys()) {
+		if (!entries.includes(name)) {
+			console.error(
+				`verify-peers: dist/${name}/index.js is missing — has the entry moved?`,
+			);
+			process.exit(1);
+		}
 	}
 
 	const leaks: string[] = [];
 	for (const name of entries) {
-		if (ALLOWED.has(name)) continue;
+		const allowed = ALLOWED.get(name) ?? [];
 		for (const [specifier, file] of reach(join(DIST, name, "index.js"))) {
-			if (FORBIDDEN.some((pattern) => pattern.test(specifier))) {
+			if (
+				FORBIDDEN.some((pattern) => pattern.test(specifier)) &&
+				!allowed.some((pattern) => pattern.test(specifier))
+			) {
 				leaks.push(
 					`  ${name}: "${specifier}", imported by ${relative(ROOT, file)}`,
 				);
@@ -98,13 +108,13 @@ function main() {
 
 	if (leaks.length > 0) {
 		console.error(
-			"verify-peers: these entries reach knkeditor's peers, which only @knkcs/fieldkit/rich-text may import (ADR-0026):",
+			"verify-peers: these entries reach knkeditor's peers, which only @knkcs/fieldkit/rich-text (ADR-0026) and, its own one, @knkcs/fieldkit/template (ADR-0034) may import:",
 		);
 		console.error(leaks.join("\n"));
 		process.exit(1);
 	}
 	console.log(
-		`verify-peers: ${entries.length - ALLOWED.size} entries checked, none reaches knkeditor's peers`,
+		`verify-peers: ${entries.length} entries checked, none reaches knkeditor's peers beyond its own`,
 	);
 }
 

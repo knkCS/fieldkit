@@ -3,7 +3,7 @@
 import type { ComponentType, ReactNode } from "react";
 import type { ZodObject, ZodRawShape, ZodTypeAny } from "zod";
 import type { BlueprintPurposeCapability } from "./adapter-capabilities";
-import type { Field } from "./types";
+import type { Field, Schema } from "./types";
 import type { ValidationKey } from "./validations";
 
 export type FieldTypeCategory =
@@ -118,6 +118,16 @@ export interface SettingsProps<S = unknown> {
 	 * must name the Field rather than just edit its settings, such as
 	 * reporting an adapter failure through the provider's `onError`. */
 	field?: Field<S>;
+	/**
+	 * The Spec around the Field: the whole draft Spec the config panel is
+	 * editing, its top-level Fields with everything they hold. For a settings
+	 * editor whose setting reads other Fields by path — a Template Text's
+	 * template, whose editor offers the Spec's paths on `{{` (ADR-0034).
+	 *
+	 * Optional and additive, as `field` is: a settings editor mounted outside
+	 * the config panel may have no Spec around it, and must still render.
+	 */
+	spec?: Schema;
 	/**
 	 * Opens the config panel's drill-in on a Field these settings hold under
 	 * `settingsKey`, named by its Accessor — the way a Spec nested in settings

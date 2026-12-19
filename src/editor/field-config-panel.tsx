@@ -73,6 +73,9 @@ export interface PanelSectionProps {
 	 * Accessor path (`releasedCounterpart`); absent without a Release or
 	 * without such a Field. */
 	releasedField?: Field;
+	/** The live draft Spec, for a settings editor reading other Fields by
+	 * path (`SettingsProps.spec`). */
+	spec: Schema;
 }
 
 /**
@@ -696,6 +699,9 @@ export function FieldConfigPanel({
 		onDrillIn: drillIntoSettings,
 		onDrillIntoChild: drillIntoChild,
 		plugins,
+		// The whole draft, not the drilled frame's siblings: a path a setting
+		// reads (a Template Text's template) starts at the Spec's root.
+		spec: draft,
 		// The frames down to the ACTIVE Field — the deepest the draft resolves,
 		// which a broken deeper frame can leave short of the stack's end.
 		releasedField: releasedCounterpart(
