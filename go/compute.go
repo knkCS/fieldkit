@@ -204,7 +204,18 @@ func (c *Catalogue) templateData(resolved *ResolvedSpec, data json.RawMessage) (
 // and label find the Field behind their argument where its path cannot say:
 // a Block's Fields are those of the Block Type its _type names, which only
 // the Block itself tells (fieldkit#576).
-type recordFields map[uintptr][]Field
+//
+// Each entry holds its record as well: an address is an identity only while
+// what lives there does, and a record a TypeCode's Records made afresh would
+// otherwise be free to go, its address to be reused by another map that
+// would then read as described by these Fields.
+type recordFields map[uintptr]indexedRecord
+
+// indexedRecord is one record of a template's data and its Fields.
+type indexedRecord struct {
+	record map[string]any
+	fields []Field
+}
 
 // recordKey is a record's identity.
 func recordKey(record map[string]any) uintptr {
@@ -225,7 +236,7 @@ var listValued = map[string]bool{ //nolint:gochecknoglobals
 // Reference Spec. It indexes every record it fills by the Fields describing
 // it.
 func (c *Catalogue) fillEmpty(fields []Field, record map[string]any, targets func(string) string, records recordFields) {
-	records[recordKey(record)] = fields
+	records[recordKey(record)] = indexedRecord{record: record, fields: fields}
 	for _, f := range fields {
 		if markerTypes[f.FieldType] {
 			continue
@@ -454,13 +465,8 @@ func rewritePipe(pipe *parse.PipeNode, at scope) {
 		if !ok || !pathHelpers[ident.Ident] {
 			continue
 		}
-		var path []string
-		switch {
-		case len(cmd.Args) > 1:
-			path = nodePath(cmd.Args[1], at)
-		case i > 0 && len(pipe.Cmds[i-1].Args) == 1:
-			path = nodePath(pipe.Cmds[i-1].Args[0], at)
-		}
+		// The argument is the call's own, or what the pipe's previous
+		// command hands it.
 		var argument parse.Node
 		switch {
 		case len(cmd.Args) > 1:
@@ -468,8 +474,9 @@ func rewritePipe(pipe *parse.PipeNode, at scope) {
 		case i > 0 && len(pipe.Cmds[i-1].Args) == 1:
 			argument = pipe.Cmds[i-1].Args[0]
 		}
+		path := strings.Join(nodePath(argument, at), "/")
 		key, record := keyOf(argument)
-		cmd.Args = slices.Insert(cmd.Args, 1, parse.Node(stringNode(strings.Join(path, "/"))), parse.Node(stringNode(key)), record)
+		cmd.Args = slices.Insert(cmd.Args, 1, parse.Node(stringNode(path)), parse.Node(stringNode(key)), record)
 	}
 }
 
@@ -615,8 +622,8 @@ func boundedFormat(format string) error {
 // path names.
 func (h *templateHelpers) fieldOf(path, key string, record any) *Field {
 	if obj, ok := record.(map[string]any); ok && key != "" {
-		if fields, known := h.records[recordKey(obj)]; known {
-			return fieldNamed(fields, key)
+		if indexed, known := h.records[recordKey(obj)]; known {
+			return fieldNamed(indexed.fields, key)
 		}
 	}
 	return h.fieldAt(path)

@@ -1,5 +1,5 @@
 {
-	"description": "Compute reads a linked Virtual Table's rows against its Row Spec, the Blueprint Release it pins, inside a range over them: label a choice Field of the Row Spec, plain a rich_text Field of it through its own Text Type (fieldkit#576, ADR-0034)",
+	"description": "Compute reads a linked Virtual Table's rows against its Row Spec, the Blueprint Release it pins, inside a range over them: label a choice Field of the Row Spec, plain a rich_text Field of it through its own Text Type — the Row Spec Resolve inlines as the Field's children (fieldkit#576, ADR-0034)",
 	"spec": [
 		{
 			"field_type": "virtual_table",
