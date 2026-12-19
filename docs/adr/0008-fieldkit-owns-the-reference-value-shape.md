@@ -25,3 +25,15 @@ That upgrade is the Consumer's, not fieldkit's: editing a Blueprint mints a new 
 ## Amended by contenthub's map (fieldkit#200)
 
 The value is now `{ _id, id, pin?, values?, children? }`. `attributes` becomes `values` — not `spec`, as contenthub's map first wrote it, because a Spec is the Fields and these are their values; the declaration is the **Reference Spec**, in settings as an embedded `spec: Field[]` and a per-Blueprint `blueprints: [{ blueprint, spec_blueprint? }]` whose linked Blueprint Release replaces the embedded Spec, never merges with it. A Pin names a Release only: `pin_mode` is `none | release`, and the `version` pin goes. The value carries no label and no Blueprint id. `_id` is ADR-0023's. The nesting argument above is unchanged.
+
+## Amended: a Reference cell names its Content where it can (contenthub's Virtual Table Spec)
+
+The consequence above, that a `SpecDataTable` cell "has neither adapters nor async" and so renders `N references`, no longer holds. ADR-0029 already took it back for media: `MediaCell` reads the Adapter from `FieldKitContext` and names its files. A count in a Virtual Table told an editor nothing about what a row points at, and read mode showed the same count, because `virtual_table` had no `readComponent`. So the two Reference cells name their Content too:
+
+- **Inside a `FieldKitProvider` whose `reference` Adapter has `fetch`**, a `single_reference` cell shows the referenced Content's current name. A `reference` cell holding exactly one Reference, counted over every level as `max_items` counts, shows that Reference's name. Both link through the `hrefFor` hook (ADR-0031). A tree of more than one shows its count as a control that opens the Reference Tree's names. While names are on their way the cell shows the count, and an id `fetch` leaves out shows as itself, as read mode does.
+- **Without that Adapter, or outside a provider**, the cell counts, as before. A cell still never throws on a malformed value.
+- **A Virtual Table resolves the names of the page it shows in one `useResolvedContentNames` call** and hands them to its cells through a context, so that a page of N rows makes one batched `fetch` rather than one per cell. A cell without that context resolves its own value. MediaCell's per-row resolve (fieldkit#389) is not changed by this amendment.
+
+Rejected: keeping the count and adding a hover with the names, because a single Reference would still show a number where its name fits in the cell. Also rejected: a Consumer overriding the cells in its own plugins, as blueprinthub does with `blueprinthub_option_table`, because every Consumer of the Virtual Table has the same problem, and the override would restate fieldkit's internals (fieldkit#415).
+
+The value shape, `display_name` being emit-only and the rest of this ADR are unchanged.
