@@ -1,6 +1,8 @@
 package fieldkit
 
 import (
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"text/template/parse"
@@ -31,7 +33,8 @@ import (
 //   - "wrong_type": a helper whose argument is a path to a Field of a type
 //     it does not read ("helper", "field"): plain on what is no rich_text,
 //     text or textarea; label on what has no Options (no select, radio or
-//     checkboxes); date on what is no date; join on what is no list.
+//     checkboxes); date on what is no date; join on what is no list of
+//     values (a Group's rows are ranged over, not joined).
 //   - "reads_computed": a path naming a computed_text, its own or another's
 //     ("field"), so no rendering waits on another (Compute reads one as "").
 //
@@ -85,7 +88,9 @@ func (c *Catalogue) templateErrors(source string, root []Field) []Error {
 		}}}
 	}
 	ck := &templateCheck{c: c, source: source, root: root}
-	for name, tree := range trees {
+	// trees is a map: its names are sorted, so the faults come in one order.
+	for _, name := range slices.Sorted(maps.Keys(trees)) {
+		tree := trees[name]
 		at := templateScope{}
 		if name == templateName {
 			// The main template's dot is the data's root; a defined
@@ -97,7 +102,8 @@ func (c *Catalogue) templateErrors(source string, root []Field) []Error {
 	return ck.errs
 }
 
-// templateName is the name the main template is parsed under.
+// templateName is the name the main template is parsed under, here and in
+// Compute's renderTemplate.
 const templateName = "template"
 
 // parseTemplate parses a template as Compute does, every function name
@@ -118,7 +124,9 @@ func parseTemplate(source string) (map[string]*parse.Tree, error) {
 // the faulty action. A template whose every such prefix parses fails at its
 // end — a missing {{end}} — or in an action never closed. At most
 // maxSyntaxProbes prefixes are parsed, so a long template cannot make this
-// quadratic; past them the error is placed at the start of its line.
+// quadratic; past them the error is placed at the start of its line. A "}}"
+// inside a string or a comment may end a prefix early and so move the place
+// to an earlier action of the line; the template is refused all the same.
 func syntaxErrorOffset(source string, err error) int {
 	line := syntaxErrorLine(err)
 	lineStart := 0
@@ -353,7 +361,8 @@ func (ck *templateCheck) pipe(pipe *parse.PipeNode, at templateScope) {
 // helperTakes is whether a helper reads a value of f's type.
 func helperTakes(helper string, f Field) bool {
 	if helper == "join" {
-		return isListField(f)
+		// join prints a list of values; a list of records fails to render.
+		return isListField(f) && !rowLists[f.FieldType]
 	}
 	return helperReads[helper][f.FieldType]
 }
@@ -444,16 +453,33 @@ func (ck *templateCheck) resolvePath(record []Field, segments []string) template
 			// A linked Fieldset holds Fields once resolved
 			// (ValidateResolvedSpec); until then its inside is unknown.
 			return templateTarget{unknown: true}
+		case f.FieldType != "fieldset" && !scalarValued[f.FieldType]:
+			// A value that is an object of its own — a Single Reference's
+			// {id, pin, values}, a rich_text document — has keys that are
+			// no Fields: .ref.id renders, so it is not refused.
+			return templateTarget{unknown: true}
 		}
 		fields = f.Children
 	}
 	return templateTarget{record: record}
 }
 
+// scalarValued are the types whose value is a string, a number or a
+// boolean: a path continuing past one names nothing.
+var scalarValued = map[string]bool{ //nolint:gochecknoglobals
+	"text": true, "textarea": true, "slug": true, "email": true, "url": true,
+	"number": true, "boolean": true, "date": true, "time": true, "color": true,
+	"code": true, "markdown": true, "select": true, "radio": true, "lookup": true,
+}
+
+// rowLists are the list types whose items are records — rows, Blocks,
+// References — which join cannot print: only range reaches them.
+var rowLists = map[string]bool{"group": true, "virtual_table": true, "blocks": true, "reference": true} //nolint:gochecknoglobals
+
 // isListField is whether a Field's value is a list, as Compute reads it.
 func isListField(f Field) bool {
 	settings := settingsObject(f)
-	if f.FieldType == "array" && arrayMode(f) == "keyed" {
+	if mode, _ := settings["mode"].(string); f.FieldType == "array" && mode == "keyed" {
 		return false
 	}
 	multiple, _ := settings["multiple"].(bool)

@@ -1,5 +1,5 @@
 {
-	"description": "A computed_text whose template hands a helper a path to a Field of a type it does not read is invalid_template (reason wrong_type, ADR-0034): plain on a date, label on a text without Options, date on a text, join on a text — as an argument and through a pipe, at the root and in a range's row; each helper on its own types passes. TS's validateSpec checks only that the template is a non-empty string and accepts it (ADR-0034's departure from ADR-0018), so validateSpec is goOnly",
+	"description": "A computed_text whose template hands a helper a path to a Field of a type it does not read is invalid_template (reason wrong_type, ADR-0034): plain on a date, label on a text without Options, date on a text, join on a text and on a Group's rows (a list of records, which only range reaches) — as an argument and through a pipe, at the root and in a range's row; each helper on its own types passes. TS's validateSpec checks only that the template is a non-empty string and accepts it (ADR-0034's departure from ADR-0018), so validateSpec is goOnly",
 	"goOnly": [
 		"validateSpec"
 	],
@@ -269,6 +269,19 @@
 		{
 			"field_type": "computed_text",
 			"config": {
+				"name": "join_rows",
+				"api_accessor": "join_rows",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{join \", \" .authors}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
 				"name": "allowed",
 				"api_accessor": "allowed",
 				"required": false,
@@ -304,6 +317,10 @@
 			},
 			{
 				"path": "/in_row/settings/template",
+				"code": "invalid_template"
+			},
+			{
+				"path": "/join_rows/settings/template",
 				"code": "invalid_template"
 			}
 		]
