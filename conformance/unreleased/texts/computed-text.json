@@ -1,0 +1,79 @@
+{
+	"description": "A computed_text yields its stored value — the rendering — as its text, weighed by its own search, Unset being D: hidden and read-only by its type, it is not a hidden Field, so a Content is found by the name it composes (ADR-0034); config.hidden still hides it as any Field",
+	"spec": [
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "title",
+				"api_accessor": "title",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{.journal}} {{.year}}/{{.issue}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "heading",
+				"api_accessor": "heading",
+				"required": false,
+				"instructions": "",
+				"search": "A",
+				"hidden": false
+			},
+			"settings": {
+				"template": "{{.a}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "secret",
+				"api_accessor": "secret",
+				"required": false,
+				"instructions": "",
+				"hidden": true
+			},
+			"settings": {
+				"template": "{{.a}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "unset",
+				"api_accessor": "unset",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{.a}}"
+			},
+			"system": false
+		}
+	],
+	"data": {
+		"title": "BayVBl 2026/14",
+		"heading": "Gericht, 02.01.2026 – 1 BvR 1/26",
+		"secret": "nicht gesucht"
+	},
+	"expect": {
+		"texts": [
+			{
+				"path": "/title",
+				"weight": "D",
+				"text": "BayVBl 2026/14"
+			},
+			{
+				"path": "/heading",
+				"weight": "A",
+				"text": "Gericht, 02.01.2026 – 1 BvR 1/26"
+			}
+		]
+	}
+}

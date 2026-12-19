@@ -1,0 +1,74 @@
+{
+	"description": "A computed_text's stored value is a string, and it is never required — not even with required set — since a template that cannot render stores Unset (ADR-0034); \"\" stored is not_canonical, as for any string",
+	"spec": [
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "title",
+				"api_accessor": "title",
+				"required": true,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{.a}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "name",
+				"api_accessor": "name",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{.a}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "number",
+				"api_accessor": "number",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{.a}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "blank",
+				"api_accessor": "blank",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{.a}}"
+			},
+			"system": false
+		}
+	],
+	"data": {
+		"name": "BayVBl 2026/14",
+		"number": 14,
+		"blank": ""
+	},
+	"expect": {
+		"validateValue": [
+			{
+				"path": "/number",
+				"code": "invalid_type"
+			},
+			{
+				"path": "/blank",
+				"code": "not_canonical"
+			}
+		]
+	}
+}

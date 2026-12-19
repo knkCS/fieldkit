@@ -48,6 +48,7 @@ import { buildSearchIndex } from "../renderer/spec-form/search-index";
 import { TabErrorBadge } from "../renderer/spec-form/tab-error-badge";
 import { TabShell } from "../renderer/spec-form/tab-shell";
 import { useContainerOrientation } from "../renderer/spec-form/use-container-orientation";
+import { isComputedField } from "../schema/computed";
 import { resolveMarkerConvention } from "../schema/marker-convention";
 import {
 	partitionSchemaBySections,
@@ -245,7 +246,9 @@ function ShellContent({
 	field: Field;
 	labels: CanvasLabels;
 }) {
-	if (field.config.hidden) {
+	// A Template Text has no control to show (ADR-0034): it reads as a hidden
+	// Field does, rather than as an empty shell.
+	if (field.config.hidden || isComputedField(field)) {
 		return (
 			<Text fontSize="sm" color="fg.muted" fontStyle="italic">
 				{labels.hiddenField} {field.config.name}

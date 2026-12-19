@@ -12,25 +12,28 @@ import (
 // per type, each the Go reading of that type's toZodType in
 // src/schema/field-types/. A type missing here is skipped.
 var valueRules = map[string]valueRule{ //nolint:gochecknoglobals
-	"text":       textValue(true, true),
-	"textarea":   textValue(true, false),
-	"code":       textValue(true, false),
-	"markdown":   textValue(true, false),
-	"date":       textValue(false, false),
-	"time":       textValue(false, false),
-	"color":      textValue(false, false),
-	"radio":      textValue(false, false),
-	"lookup":     textValue(false, false),
-	"email":      formatValue(isEmail),
-	"url":        formatValue(isURL),
-	"slug":       formatValue(slugPattern.MatchString),
-	"number":     numberValue,
-	"boolean":    booleanValue,
-	"select":     selectValue,
-	"checkboxes": stringsValue,
-	"media":      stringsValue,
-	"list":       listValue,
-	"array":      arrayValue,
+	"text":     textValue(true, true),
+	"textarea": textValue(true, false),
+	"code":     textValue(true, false),
+	"markdown": textValue(true, false),
+	"date":     textValue(false, false),
+	"time":     textValue(false, false),
+	"color":    textValue(false, false),
+	"radio":    textValue(false, false),
+	"lookup":   textValue(false, false),
+	// A Template Text's rendering (ADR-0034): a string, never required
+	// (validateFields).
+	"computed_text": textValue(false, false),
+	"email":         formatValue(isEmail),
+	"url":           formatValue(isURL),
+	"slug":          formatValue(slugPattern.MatchString),
+	"number":        numberValue,
+	"boolean":       booleanValue,
+	"select":        selectValue,
+	"checkboxes":    stringsValue,
+	"media":         stringsValue,
+	"list":          listValue,
+	"array":         arrayValue,
 }
 
 // textValue is z.string(), with the Field's validation.min_length and

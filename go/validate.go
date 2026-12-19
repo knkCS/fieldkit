@@ -125,7 +125,12 @@ func (c *Catalogue) validateFields(fields []Field, list, position string, o *opt
 				e.Path = settingsPath + e.Path
 				*errs = append(*errs, e)
 			}
-			if !c.allowsPosition(f.FieldType, position) {
+			// A Template Text sits at the Spec's top level, not merely in the
+			// root Position a Group or Fieldset at the root passes on to its
+			// children: "." in its template is the Content's own data
+			// (ADR-0034).
+			belowTop := computedTypes[f.FieldType] && list != ""
+			if !c.allowsPosition(f.FieldType, position) || belowTop {
 				*errs = append(*errs, Error{
 					Path:   path,
 					Code:   CodeInvalidPosition,

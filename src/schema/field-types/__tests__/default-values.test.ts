@@ -34,6 +34,8 @@ const UNSEEDED = [
 	"date",
 	"radio",
 	"rich_text",
+	// The server sets it (ADR-0034); no form seeds it.
+	"computed_text",
 	"section",
 	"card",
 ];

@@ -9,7 +9,8 @@ import "slices"
 const (
 	// PositionRoot is the top level of a Spec. A Group's or a Fieldset's
 	// children sit in their container's Position, so a Group at the root
-	// holds root Fields.
+	// holds root Fields — save a computed_text, which sits at the Spec's
+	// top level only (ADR-0034, ValidateSpec).
 	PositionRoot = "root"
 	// PositionRow is a Virtual Table's Row Spec (ADR-0017).
 	PositionRow = "row"

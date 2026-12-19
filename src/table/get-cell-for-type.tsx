@@ -1,6 +1,7 @@
 // src/table/get-cell-for-type.tsx
 import type { ColumnDef } from "@tanstack/react-table";
 import { FieldErrorBoundary } from "../renderer/field-error-boundary";
+import { isComputedField } from "../schema/computed";
 import type { FieldTypePlugin } from "../schema/plugin";
 import type { Schema } from "../schema/types";
 
@@ -22,8 +23,10 @@ export function getCellForFieldType(
 			// Skip section/card fields (structural layout markers, no data)
 			if (field.field_type === "section") return false;
 			if (field.field_type === "card") return false;
-			// Skip hidden fields
+			// Skip hidden fields, and a Template Text, hidden by its type
+			// whatever `config` says (ADR-0034)
 			if (field.config.hidden) return false;
+			if (isComputedField(field)) return false;
 			return true;
 		})
 		.map((field) => {

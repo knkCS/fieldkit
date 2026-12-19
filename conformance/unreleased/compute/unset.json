@@ -1,0 +1,312 @@
+{
+	"description": "A Field the data leaves Unset — absent, or stored as an Unset value — renders as empty text, never <no value>, and is false in if and with: at the root, in a Fieldset's record and in a Group's row; the helpers read it as empty too (ADR-0034)",
+	"spec": [
+		{
+			"field_type": "text",
+			"config": {
+				"name": "a",
+				"api_accessor": "a",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "b",
+				"api_accessor": "b",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "d",
+				"api_accessor": "d",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "list",
+			"config": {
+				"name": "tags",
+				"api_accessor": "tags",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "select",
+			"config": {
+				"name": "court",
+				"api_accessor": "court",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"options": [
+					{
+						"key": "bverfg",
+						"label": "BVerfG"
+					},
+					{
+						"key": "bgh",
+						"label": "BGH"
+					},
+					{
+						"key": "bverwg",
+						"label": "BVerwG"
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "date",
+			"config": {
+				"name": "decided",
+				"api_accessor": "decided",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "rich_text",
+			"config": {
+				"name": "summary",
+				"api_accessor": "summary",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"text_type": "plain@1"
+			},
+			"system": false
+		},
+		{
+			"field_type": "fieldset",
+			"config": {
+				"name": "info",
+				"api_accessor": "info",
+				"required": false,
+				"instructions": ""
+			},
+			"children": [
+				{
+					"field_type": "text",
+					"config": {
+						"name": "from",
+						"api_accessor": "from",
+						"required": false,
+						"instructions": ""
+					},
+					"system": false
+				},
+				{
+					"field_type": "text",
+					"config": {
+						"name": "to",
+						"api_accessor": "to",
+						"required": false,
+						"instructions": ""
+					},
+					"system": false
+				}
+			],
+			"system": false
+		},
+		{
+			"field_type": "group",
+			"config": {
+				"name": "rows",
+				"api_accessor": "rows",
+				"required": false,
+				"instructions": ""
+			},
+			"children": [
+				{
+					"field_type": "text",
+					"config": {
+						"name": "name",
+						"api_accessor": "name",
+						"required": false,
+						"instructions": ""
+					},
+					"system": false
+				}
+			],
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "without_b",
+				"api_accessor": "without_b",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{.a}}{{with .b}}: {{.}}{{end}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "with_d",
+				"api_accessor": "with_d",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{.a}}{{with .d}}: {{.}}{{end}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "if_else",
+				"api_accessor": "if_else",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{if .tags}}tagged{{else}}untagged{{end}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "range_else",
+				"api_accessor": "range_else",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{range .tags}}{{.}}{{else}}none{{end}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "nested",
+				"api_accessor": "nested",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "[{{.info.from}}|{{.info.to}}]"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "rows_line",
+				"api_accessor": "rows_line",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{range .rows}}<{{.name}}>{{end}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "helpers",
+				"api_accessor": "helpers",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "[{{label .court}}{{date \"02.01.2006\" .decided}}{{join \", \" .tags}}{{plain .summary}}]"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "nothing",
+				"api_accessor": "nothing",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{.b}}"
+			},
+			"system": false
+		}
+	],
+	"releases": {
+		"text_type": {
+			"plain@1": {
+				"minimumVocabularyVersion": "0.1.0",
+				"nodes": {
+					"doc": {
+						"options": {}
+					},
+					"textWrapper": {
+						"options": {}
+					},
+					"text": {
+						"options": {}
+					}
+				},
+				"marks": {}
+			}
+		}
+	},
+	"data": {
+		"a": "A",
+		"d": "D",
+		"b": null,
+		"rows": [
+			{
+				"_id": "r1",
+				"name": "X"
+			},
+			{
+				"_id": "r2"
+			}
+		],
+		"nothing": "sent"
+	},
+	"expect": {
+		"compute": {
+			"data": {
+				"a": "A",
+				"d": "D",
+				"b": null,
+				"rows": [
+					{
+						"_id": "r1",
+						"name": "X"
+					},
+					{
+						"_id": "r2"
+					}
+				],
+				"without_b": "A",
+				"with_d": "A: D",
+				"if_else": "untagged",
+				"range_else": "none",
+				"nested": "[|]",
+				"rows_line": "<X><>",
+				"helpers": "[]"
+			},
+			"warnings": []
+		}
+	}
+}

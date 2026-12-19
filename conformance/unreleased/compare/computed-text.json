@@ -1,0 +1,66 @@
+{
+	"description": "Compare reports a changed computed_text like any other changed Field — a whole value, equal or not, with no detail — so a changed name shows with the data that changed it (ADR-0034)",
+	"spec": [
+		{
+			"field_type": "text",
+			"config": {
+				"name": "issue",
+				"api_accessor": "issue",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "title",
+				"api_accessor": "title",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "BayVBl {{.issue}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "subtitle",
+				"api_accessor": "subtitle",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{.a}}"
+			},
+			"system": false
+		}
+	],
+	"revisions": {
+		"a": {
+			"issue": "2026/13",
+			"title": "BayVBl 2026/13",
+			"subtitle": "gleich"
+		},
+		"b": {
+			"issue": "2026/14",
+			"title": "BayVBl 2026/14",
+			"subtitle": "gleich"
+		}
+	},
+	"expect": {
+		"compare": {
+			"issue": {
+				"equal": false
+			},
+			"title": {
+				"equal": false
+			},
+			"subtitle": {
+				"equal": true
+			}
+		}
+	}
+}

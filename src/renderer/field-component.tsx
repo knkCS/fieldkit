@@ -1,6 +1,7 @@
 // src/renderer/field-component.tsx
 import { Alert } from "@knkcs/anker/primitives";
 import { memo } from "react";
+import { isComputedField } from "../schema/computed";
 import type { Field } from "../schema/types";
 import { useConditionApplies } from "./condition-record";
 import { FieldErrorBoundary } from "./field-error-boundary";
@@ -17,8 +18,14 @@ function FieldComponentInner({ field, readOnly }: FieldComponentProps) {
 
 	// A Field whose Condition does not hold in its record is hidden exactly
 	// as a `hidden` one is (ADR-0032): not rendered, and not unregistered —
-	// its value stays in the form and in what it submits.
-	if (field.config.hidden || (applies && !applies(field))) return null;
+	// its value stays in the form and in what it submits. A Template Text is
+	// hidden by its type, whatever `config` says (ADR-0034).
+	if (
+		field.config.hidden ||
+		isComputedField(field) ||
+		(applies && !applies(field))
+	)
+		return null;
 
 	const plugin = getPlugin(field.field_type);
 

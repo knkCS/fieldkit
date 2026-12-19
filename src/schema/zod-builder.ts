@@ -10,6 +10,7 @@ import {
 	type ZodTypeDef,
 	z,
 } from "zod";
+import { isComputedField } from "./computed";
 import { conditionHolds, conditionOf } from "./condition";
 import { valueDocuments } from "./documents";
 import type { FieldTypePlugin, ValueContext } from "./plugin";
@@ -31,7 +32,10 @@ const STRUCTURAL_TYPES = new Set(["section", "card"]);
  * two copies of the skip list would be two things to drift.
  */
 export function fieldProducesValue(field: Field): boolean {
-	return fieldHoldsValue(field) && !field.config.hidden;
+	// A Template Text is hidden by its type (ADR-0034): the server sets it.
+	return (
+		fieldHoldsValue(field) && !field.config.hidden && !isComputedField(field)
+	);
 }
 
 /**
@@ -51,6 +55,11 @@ export function fieldHoldsValue(field: Field): boolean {
  * outside any hidden one is returned as it is.
  */
 export function storedValueField(field: Field, inHidden = false): Field {
+	// A Template Text is never required either (ADR-0034): a template that
+	// cannot render stores Unset, and the save must go through.
+	if (isComputedField(field) && field.config.required) {
+		field = { ...field, config: { ...field.config, required: false } };
+	}
 	if (!inHidden && !field.config.hidden) return field;
 	return {
 		...field,

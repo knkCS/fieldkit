@@ -1,0 +1,276 @@
+{
+	"description": "A rendering that fails — a template that does not parse or calls an unknown function, date on a value that is no date, label on a Field without Options, join on what is no list — takes longer than 100 ms or holds more than 1,000 characters leaves its Field Unset (the value sent for it removed) with a Warning naming its path and the reason; Compute itself never fails, and every other Field renders (ADR-0034)",
+	"spec": [
+		{
+			"field_type": "text",
+			"config": {
+				"name": "a",
+				"api_accessor": "a",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "list",
+			"config": {
+				"name": "l",
+				"api_accessor": "l",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "ok",
+				"api_accessor": "ok",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{.a}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "unparsable",
+				"api_accessor": "unparsable",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{.a"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "unknown_function",
+				"api_accessor": "unknown_function",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{upper .a}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "not_a_date",
+				"api_accessor": "not_a_date",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{date \"02.01.2006\" .a}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "no_options",
+				"api_accessor": "no_options",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{label .a}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "not_a_list",
+				"api_accessor": "not_a_list",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{join \", \" .a}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "too_long",
+				"api_accessor": "too_long",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{range $.l}}{{range $.l}}x{{end}}{{end}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "too_slow",
+				"api_accessor": "too_slow",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{range $.l}}{{range $.l}}{{range $.l}}{{range $.l}}{{range $.l}}{{end}}{{end}}{{end}}{{end}}{{end}}"
+			},
+			"system": false
+		}
+	],
+	"data": {
+		"a": "kein Datum",
+		"l": [
+			"0",
+			"1",
+			"2",
+			"3",
+			"4",
+			"5",
+			"6",
+			"7",
+			"8",
+			"9",
+			"10",
+			"11",
+			"12",
+			"13",
+			"14",
+			"15",
+			"16",
+			"17",
+			"18",
+			"19",
+			"20",
+			"21",
+			"22",
+			"23",
+			"24",
+			"25",
+			"26",
+			"27",
+			"28",
+			"29",
+			"30",
+			"31",
+			"32",
+			"33",
+			"34",
+			"35",
+			"36",
+			"37",
+			"38",
+			"39",
+			"40",
+			"41",
+			"42",
+			"43",
+			"44",
+			"45",
+			"46",
+			"47",
+			"48",
+			"49"
+		],
+		"not_a_date": "sent",
+		"too_slow": "sent"
+	},
+	"expect": {
+		"compute": {
+			"data": {
+				"a": "kein Datum",
+				"l": [
+					"0",
+					"1",
+					"2",
+					"3",
+					"4",
+					"5",
+					"6",
+					"7",
+					"8",
+					"9",
+					"10",
+					"11",
+					"12",
+					"13",
+					"14",
+					"15",
+					"16",
+					"17",
+					"18",
+					"19",
+					"20",
+					"21",
+					"22",
+					"23",
+					"24",
+					"25",
+					"26",
+					"27",
+					"28",
+					"29",
+					"30",
+					"31",
+					"32",
+					"33",
+					"34",
+					"35",
+					"36",
+					"37",
+					"38",
+					"39",
+					"40",
+					"41",
+					"42",
+					"43",
+					"44",
+					"45",
+					"46",
+					"47",
+					"48",
+					"49"
+				],
+				"ok": "kein Datum"
+			},
+			"warnings": [
+				{
+					"path": "/unparsable",
+					"code": "compute_failed"
+				},
+				{
+					"path": "/unknown_function",
+					"code": "compute_failed"
+				},
+				{
+					"path": "/not_a_date",
+					"code": "compute_failed"
+				},
+				{
+					"path": "/no_options",
+					"code": "compute_failed"
+				},
+				{
+					"path": "/not_a_list",
+					"code": "compute_failed"
+				},
+				{
+					"path": "/too_long",
+					"code": "compute_too_long"
+				},
+				{
+					"path": "/too_slow",
+					"code": "compute_timeout"
+				}
+			]
+		}
+	}
+}

@@ -99,7 +99,14 @@ describe("the reference_spec Position", () => {
 					.getByConsumer(consumer)
 					.map((p) => p.id)
 					.sort(),
-			).toEqual(builtInFieldTypes.map((p) => p.id).sort());
+			).toEqual(
+				builtInFieldTypes
+					.map((p) => p.id)
+					// A Template Text came later, for Blueprints alone: only a
+					// Consumer that computes it on save can offer it (ADR-0034).
+					.filter((id) => consumer === "blueprint" || id !== "computed_text")
+					.sort(),
+			);
 		}
 	});
 });

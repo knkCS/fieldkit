@@ -43,18 +43,21 @@ type textRule func(f Field, settings map[string]any, value any, parts map[string
 // marks has_text, which a test holds them to. A type missing here yields no
 // text, whatever its search says.
 var textRules = map[string]textRule{ //nolint:gochecknoglobals
-	"text":       stringText,
-	"textarea":   stringText,
-	"email":      stringText,
-	"url":        stringText,
-	"slug":       stringText,
-	"code":       stringText,
-	"markdown":   stringText,
-	"list":       listText,
-	"array":      arrayText,
-	"select":     choiceText,
-	"radio":      choiceText,
-	"checkboxes": choiceText,
+	"text":     stringText,
+	"textarea": stringText,
+	"email":    stringText,
+	"url":      stringText,
+	"slug":     stringText,
+	"code":     stringText,
+	"markdown": stringText,
+	// A Template Text's rendering, so a Content is found by the name it
+	// composes (ADR-0034).
+	"computed_text": stringText,
+	"list":          listText,
+	"array":         arrayText,
+	"select":        choiceText,
+	"radio":         choiceText,
+	"checkboxes":    choiceText,
 	// knkeditor's reading text (#216).
 	"rich_text": richTextText,
 }

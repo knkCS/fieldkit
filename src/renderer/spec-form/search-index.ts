@@ -1,3 +1,4 @@
+import { isComputedField } from "../../schema/computed";
 import type { SpecTab } from "../../schema/partition";
 import type { Field } from "../../schema/types";
 
@@ -32,6 +33,9 @@ export function buildSearchIndex(
 			// control or read-mode row to jump to, so (like section markers,
 			// which never appear in tab.fields at all) they are not results.
 			.filter((field) => field.field_type !== "card")
+			// A Template Text has no control or read-mode row to jump to,
+			// hidden or not (ADR-0034).
+			.filter((field) => !isComputedField(field))
 			.filter(
 				(field) =>
 					includeHidden || (!field.config.hidden && (applies?.(field) ?? true)),

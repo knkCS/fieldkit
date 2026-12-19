@@ -6,6 +6,7 @@ import { cardPlugin } from "./card";
 import { checkboxesPlugin } from "./checkboxes";
 import { codePlugin } from "./code";
 import { colorPlugin } from "./color";
+import { computedTextPlugin } from "./computed-text";
 import { datePlugin } from "./date";
 import { emailPlugin } from "./email";
 import { fieldsetPlugin } from "./fieldset";
@@ -68,6 +69,8 @@ export const complexTextFieldTypes: FieldTypePlugin<any>[] = [
 	markdownPlugin,
 	codePlugin,
 	richTextPlugin,
+	// Text the server composes from the other fields (ADR-0034).
+	computedTextPlugin,
 ];
 
 // biome-ignore lint/suspicious/noExplicitAny: heterogeneous plugin array requires widening the generic
@@ -113,6 +116,7 @@ export {
 	markdownPlugin,
 	codePlugin,
 	richTextPlugin,
+	computedTextPlugin,
 	referencePlugin,
 	singleReferencePlugin,
 	mediaPlugin,
@@ -127,6 +131,7 @@ export type { BlockDefinition, BlocksSettings } from "./blocks";
 export type { CheckboxesSettings } from "./checkboxes";
 export type { CodeSettings } from "./code";
 export type { ColorSettings } from "./color";
+export type { ComputedTextSettings } from "./computed-text";
 export type { DateSettings } from "./date";
 export type { EmailSettings } from "./email";
 export type { FieldsetSettings } from "./fieldset";

@@ -20,6 +20,7 @@ import {
 	useMemo,
 } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
+import { isComputedField } from "../schema/computed";
 import { conditionHolds, conditionOf } from "../schema/condition";
 import type { Field } from "../schema/types";
 
@@ -141,10 +142,15 @@ export function useFieldShown(): (field: Field) => boolean {
 	return useCallback((field: Field) => fieldShown(field, applies), [applies]);
 }
 
-/** The one rule of what is shown: not `hidden`, and the Condition holds —
- * without a record to ask, `hidden` alone decides. */
+/** The one rule of what is shown: not `hidden`, nor a Template Text, which
+ * is hidden by its type (ADR-0034), and the Condition holds — without a
+ * record to ask, `hidden` alone decides. */
 function fieldShown(field: Field, applies: ConditionApplies | null): boolean {
-	return !field.config.hidden && (applies?.(field) ?? true);
+	return (
+		!field.config.hidden &&
+		!isComputedField(field) &&
+		(applies?.(field) ?? true)
+	);
 }
 
 /** One record's Fields read in read mode, from that record's values — a
