@@ -673,6 +673,13 @@ For it, `SettingsProps` gains an optional `spec`, the whole draft Spec the
 config panel edits, beside `field`: additive, and a settings editor mounted
 outside the panel still renders without it.
 
+Below a Fieldset a Blueprint Pin links, which a draft holds without
+`children`, the editor offers the Release's Fields once it has resolved the
+draft through the `blueprint` adapter of the surrounding `FieldKitProvider`,
+as Preview does (#578). No new prop: a Consumer whose provider has no
+`blueprint` adapter, or one whose Release fails to load (reported through
+`onError`), sees nothing offered below that Fieldset, as before.
+
 ## Go API
 
 - **New:** `MintIDs` (#211), `ValidateResolvedValue` (#216),

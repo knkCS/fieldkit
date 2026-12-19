@@ -88,7 +88,8 @@ function kindOf(field: Field, byId: Map<string, FieldTypePlugin>): Kind {
 		return plugin && holdsList(plugin.toZodType(field)) ? "skip" : "leaf";
 	}
 	// An empty record probes where the type holds its records; children stand
-	// in for a resolved Spec, so a Fieldset not yet resolved offers nothing.
+	// in for a resolved Spec, so a Fieldset not yet resolved offers nothing —
+	// the settings editor resolves the draft first (use-resolved-template-spec.ts).
 	const records = plugin.records(field, {});
 	return records.length === 1 && records[0].segments.length === 0
 		? "record"
