@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -128,8 +129,7 @@ func (c *Catalogue) Compute(resolved *ResolvedSpec, data json.RawMessage) (json.
 	var warnings []Warning
 	for _, f := range computed {
 		path := joinPath("", f.Config.APIAccessor)
-		settings, _ := canonicalSettings(f.Settings)
-		source, _ := settings.(map[string]any)["template"].(string)
+		source, _ := settingsObject(f)["template"].(string)
 		text, warning := renderTemplate(source, view, helpers)
 		if warning != nil {
 			warning.Path = path
@@ -199,7 +199,7 @@ func (c *Catalogue) templateData(resolved *ResolvedSpec, data json.RawMessage) (
 // empty list, so range over them renders nothing rather than failing.
 var listValued = map[string]bool{ //nolint:gochecknoglobals
 	"group": true, "virtual_table": true, "blocks": true, "reference": true,
-	"checkboxes": true, "list": true, "media": true,
+	"checkboxes": true, "list": true, "media": true, "array": true,
 }
 
 // fillEmpty sets every Field of a record that the record leaves Unset to its
@@ -209,11 +209,7 @@ func (c *Catalogue) fillEmpty(fields []Field, record map[string]any, targets fun
 		if markerTypes[f.FieldType] {
 			continue
 		}
-		settings, _ := canonicalSettings(f.Settings)
-		settingsObj, _ := settings.(map[string]any)
-		if settingsObj == nil {
-			settingsObj = map[string]any{}
-		}
+		settingsObj := settingsObject(f)
 		value, present := record[f.Config.APIAccessor]
 		if !present {
 			record[f.Config.APIAccessor] = emptyReading(f, settingsObj)
@@ -230,13 +226,29 @@ func (c *Catalogue) fillEmpty(fields []Field, record map[string]any, targets fun
 	}
 }
 
-// emptyReading is what an Unset Field reads as in a template.
-func emptyReading(f Field, settings map[string]any) any {
-	if multiple, _ := settings["multiple"].(bool); listValued[f.FieldType] || (f.FieldType == "select" && multiple) {
-		return []any{}
+// settingsObject is a Field's canonical settings as an object: {} when they
+// are Unset, or not an object at all — Compute reads what it is handed, and
+// never fails on it.
+func settingsObject(f Field) map[string]any {
+	settings, _ := canonicalSettings(f.Settings)
+	obj, _ := settings.(map[string]any)
+	if obj == nil {
+		obj = map[string]any{}
 	}
-	if f.FieldType == "fieldset" {
+	return obj
+}
+
+// emptyReading is what an Unset Field reads as in a template: a list
+// Field's an empty list, a record's (a Fieldset's, a keyed Array's) an empty
+// record, any other's "".
+func emptyReading(f Field, settings map[string]any) any {
+	multiple, _ := settings["multiple"].(bool)
+	mode, _ := settings["mode"].(string)
+	switch {
+	case f.FieldType == "fieldset", f.FieldType == "array" && mode == "keyed":
 		return map[string]any{}
+	case listValued[f.FieldType], f.FieldType == "select" && multiple:
+		return []any{}
 	}
 	return ""
 }
@@ -269,11 +281,11 @@ func renderTemplate(source string, view map[string]any, helpers *templateHelpers
 		if t.Tree != nil && t.Tree.Root != nil {
 			// The main template's dot is the data's root; a defined one's is
 			// whatever it is called with.
-			var dot []string
+			var at scope
 			if t.Name() == tmpl.Name() {
-				dot = []string{}
+				at = scope{dot: []string{}, rooted: true}
 			}
-			rewriteList(t.Tree.Root, dot)
+			rewriteList(t.Tree.Root, at)
 		}
 	}
 	out := &limitedWriter{cancelled: &cancelled}
@@ -336,16 +348,24 @@ func (w *limitedWriter) Write(p []byte) (int, error) {
 // pathHelpers are the helpers whose call gets the path of its argument.
 var pathHelpers = map[string]bool{"plain": true, "label": true} //nolint:gochecknoglobals
 
-// rewriteList rewrites the helper calls of a list whose dot is at path dot
-// (nil: unknown), and makes each range body tick.
-func rewriteList(list *parse.ListNode, dot []string) {
+// scope is where a part of a template reads: the path its dot stands for
+// (nil: unknown), and whether its $ is the data's root — in the main
+// template, never in a defined one, whose $ is what it was called with.
+type scope struct {
+	dot    []string
+	rooted bool
+}
+
+// rewriteList rewrites the helper calls of a list read at a scope, and makes
+// each range body tick.
+func rewriteList(list *parse.ListNode, at scope) {
 	if list == nil {
 		return
 	}
 	for _, node := range list.Nodes {
 		switch n := node.(type) {
 		case *parse.ActionNode:
-			rewritePipe(n.Pipe, dot)
+			rewritePipe(n.Pipe, at)
 			if len(n.Pipe.Decl) == 0 {
 				// What an action prints goes through textFunc, which prints
 				// a missing value as nothing where text/template would
@@ -357,22 +377,22 @@ func rewriteList(list *parse.ListNode, dot []string) {
 				})
 			}
 		case *parse.IfNode:
-			rewritePipe(n.Pipe, dot)
-			rewriteList(n.List, dot)
-			rewriteList(n.ElseList, dot)
+			rewritePipe(n.Pipe, at)
+			rewriteList(n.List, at)
+			rewriteList(n.ElseList, at)
 		case *parse.WithNode:
-			rewritePipe(n.Pipe, dot)
-			rewriteList(n.List, pipePath(n.Pipe, dot))
-			rewriteList(n.ElseList, dot)
+			rewritePipe(n.Pipe, at)
+			rewriteList(n.List, scope{dot: pipePath(n.Pipe, at), rooted: at.rooted})
+			rewriteList(n.ElseList, at)
 		case *parse.RangeNode:
-			rewritePipe(n.Pipe, dot)
+			rewritePipe(n.Pipe, at)
 			n.List.Nodes = slices.Insert(n.List.Nodes, 0, parse.Node(tickAction()))
 			// A range's element is addressed by the Field it ranges over:
 			// a row's Fields are that Field's children.
-			rewriteList(n.List, pipePath(n.Pipe, dot))
-			rewriteList(n.ElseList, dot)
+			rewriteList(n.List, scope{dot: pipePath(n.Pipe, at), rooted: at.rooted})
+			rewriteList(n.ElseList, at)
 		case *parse.TemplateNode:
-			rewritePipe(n.Pipe, dot)
+			rewritePipe(n.Pipe, at)
 		}
 	}
 }
@@ -389,14 +409,14 @@ func tickAction() *parse.ActionNode {
 }
 
 // rewritePipe passes each path helper its argument's path.
-func rewritePipe(pipe *parse.PipeNode, dot []string) {
+func rewritePipe(pipe *parse.PipeNode, at scope) {
 	if pipe == nil {
 		return
 	}
 	for i, cmd := range pipe.Cmds {
 		for _, arg := range cmd.Args {
 			if inner, ok := arg.(*parse.PipeNode); ok {
-				rewritePipe(inner, dot)
+				rewritePipe(inner, at)
 			}
 		}
 		ident, ok := cmd.Args[0].(*parse.IdentifierNode)
@@ -406,9 +426,9 @@ func rewritePipe(pipe *parse.PipeNode, dot []string) {
 		var path []string
 		switch {
 		case len(cmd.Args) > 1:
-			path = nodePath(cmd.Args[1], dot)
+			path = nodePath(cmd.Args[1], at)
 		case i > 0 && len(pipe.Cmds[i-1].Args) == 1:
-			path = nodePath(pipe.Cmds[i-1].Args[0], dot)
+			path = nodePath(pipe.Cmds[i-1].Args[0], at)
 		}
 		literal := strings.Join(path, "/")
 		cmd.Args = slices.Insert(cmd.Args, 1, parse.Node(&parse.StringNode{
@@ -419,25 +439,25 @@ func rewritePipe(pipe *parse.PipeNode, dot []string) {
 
 // pipePath is the path a pipeline of one plain read stands for: with's new
 // dot, a range's element.
-func pipePath(pipe *parse.PipeNode, dot []string) []string {
+func pipePath(pipe *parse.PipeNode, at scope) []string {
 	if pipe == nil || len(pipe.Cmds) != 1 || len(pipe.Cmds[0].Args) != 1 {
 		return nil
 	}
-	return nodePath(pipe.Cmds[0].Args[0], dot)
+	return nodePath(pipe.Cmds[0].Args[0], at)
 }
 
 // nodePath is the path of the Field a node reads, nil when it is not known.
-func nodePath(node parse.Node, dot []string) []string {
+func nodePath(node parse.Node, at scope) []string {
 	switch n := node.(type) {
 	case *parse.DotNode:
-		return dot
+		return at.dot
 	case *parse.FieldNode:
-		if dot == nil {
+		if at.dot == nil {
 			return nil
 		}
-		return append(slices.Clone(dot), n.Ident...)
+		return append(slices.Clone(at.dot), n.Ident...)
 	case *parse.VariableNode:
-		if len(n.Ident) > 0 && n.Ident[0] == "$" {
+		if at.rooted && len(n.Ident) > 0 && n.Ident[0] == "$" {
 			return slices.Clone(n.Ident[1:])
 		}
 	}
@@ -480,6 +500,15 @@ func (h *templateHelpers) funcs(cancelled *atomic.Bool) template.FuncMap {
 			}
 			return h.label(path, v)
 		},
+		"printf": func(format string, args ...any) (string, error) {
+			if err := alive(); err != nil {
+				return "", err
+			}
+			if err := boundedFormat(format); err != nil {
+				return "", err
+			}
+			return fmt.Sprintf(format, args...), nil
+		},
 		"date": func(layout string, v any) (string, error) {
 			if err := alive(); err != nil {
 				return "", err
@@ -493,6 +522,29 @@ func (h *templateHelpers) funcs(cancelled *atomic.Bool) template.FuncMap {
 			return joinItems(sep, v)
 		},
 	}
+}
+
+// formatWidths are the widths and precisions of a printf format's verbs,
+// with their argument indexes.
+var formatWidths = regexp.MustCompile(`%[-+# 0]*(?:\[\d+\])?(\*|\d+)?(?:\.(?:\[\d+\])?(\*|\d+))?`) //nolint:gochecknoglobals
+
+// boundedFormat refuses a printf format whose width or precision could make
+// a result past ComputeMaxLength: the limit on what a rendering writes is
+// checked only once printf has built its result, so "%0999999999d" would
+// allocate a gigabyte before it is refused. A width taken from an argument
+// (*) is refused for the same reason.
+func boundedFormat(format string) error {
+	for _, m := range formatWidths.FindAllStringSubmatch(format, -1) {
+		for _, width := range m[1:] {
+			if width == "*" {
+				return errors.New("printf: a width or precision from an argument")
+			}
+			if n, err := strconv.Atoi(width); width != "" && (err != nil || n > ComputeMaxLength) {
+				return fmt.Errorf("printf: a width or precision over %d", ComputeMaxLength)
+			}
+		}
+	}
+	return nil
 }
 
 // fieldAt is the Field a path names, through the children of the
@@ -560,9 +612,7 @@ func (h *templateHelpers) label(path string, v any) (any, error) {
 	if f == nil {
 		return nil, errors.New("label: its argument is no choice Field's value")
 	}
-	settings, _ := canonicalSettings(f.Settings)
-	settingsObj, _ := settings.(map[string]any)
-	options := choiceOptions(settingsObj)
+	options := choiceOptions(settingsObject(*f))
 	if len(options) == 0 {
 		return nil, fmt.Errorf("label: %s has no Options", path)
 	}

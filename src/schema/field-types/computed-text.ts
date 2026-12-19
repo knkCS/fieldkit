@@ -22,7 +22,8 @@ export interface ComputedTextSettings {
  * It is hidden and read-only by its type (`isComputedField`): its
  * `fieldComponent` renders nothing and is never reached, since
  * `FieldComponent`, read mode and the table skip the Field before asking the
- * plugin. It is never required, whatever `config.required` says: a template
+ * plugin. So it has no cell, no read component, and no story or MDX page of
+ * a control: there is nothing to show. It is never required, whatever `config.required` says: a template
  * that cannot render stores Unset, and that must not refuse the save.
  *
  * Its text is its value, so a Content is found by the name it composes. A

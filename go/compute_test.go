@@ -117,3 +117,68 @@ func TestComputedTypesAreInTheCatalogueAtTheRootOnly(t *testing.T) {
 		}
 	}
 }
+
+func computeOne(t *testing.T, fields, template, data string) (string, []Warning) {
+	t.Helper()
+	quoted, _ := json.Marshal(template)
+	resolved := computeSpec(t, `[`+fields+`
+		{"field_type": "computed_text", "config": {"name": "out", "api_accessor": "out", "required": false, "instructions": ""},
+		 "settings": {"template": `+string(quoted)+`}, "system": false}]`)
+	got, warnings := Compute(resolved, json.RawMessage(data))
+	var out struct {
+		Out string `json:"out"`
+	}
+	if err := json.Unmarshal(got, &out); err != nil {
+		t.Fatalf("Compute returned %s: %v", got, err)
+	}
+	return out.Out, warnings
+}
+
+func TestComputeOnSettingsThatAreNoObject(t *testing.T) {
+	for _, settings := range []string{`[]`, `"x"`, `3`} {
+		resolved := computeSpec(t, `[{"field_type": "computed_text", "config": {"name": "out", "api_accessor": "out", "required": false, "instructions": ""},
+			"settings": `+settings+`, "system": false}]`)
+		if got, _ := Compute(resolved, json.RawMessage(`{"out": "sent"}`)); string(got) != `{}` {
+			t.Errorf("settings %s: Compute = %s, want the Field Unset", settings, got)
+		}
+	}
+}
+
+// In a defined template $ is what it was called with, not the data's root:
+// label cannot tell which Field its argument is, and says so rather than
+// read another Field's Options.
+func TestComputeDollarInADefinedTemplate(t *testing.T) {
+	kind := `{"field_type": "select", "config": {"name": "kind", "api_accessor": "kind", "required": false, "instructions": ""},
+		"settings": {"options": [{"key": "a", "label": "Root A"}]}, "system": false},
+		{"field_type": "fieldset", "config": {"name": "inner", "api_accessor": "inner", "required": false, "instructions": ""},
+		"children": [{"field_type": "text", "config": {"name": "kind", "api_accessor": "kind", "required": false, "instructions": ""}, "system": false}], "system": false},`
+	if got, warnings := computeOne(t, kind, `{{label $.kind}}`, `{"kind": "a"}`); got != "Root A" || len(warnings) > 0 {
+		t.Errorf("at the root: %q, %v; want Root A", got, warnings)
+	}
+	got, warnings := computeOne(t, kind, `{{define "x"}}{{label $.kind}}{{end}}{{template "x" .inner}}`, `{"kind": "a", "inner": {"kind": "a"}}`)
+	if got != "" || len(warnings) != 1 || warnings[0].Code != WarningComputeFailed {
+		t.Errorf("in a defined template: %q, %v; want compute_failed", got, warnings)
+	}
+}
+
+func TestComputeUnsetArrays(t *testing.T) {
+	arrays := `{"field_type": "array", "config": {"name": "pairs", "api_accessor": "pairs", "required": false, "instructions": ""}, "system": false},
+		{"field_type": "array", "config": {"name": "keyed", "api_accessor": "keyed", "required": false, "instructions": ""}, "settings": {"mode": "keyed"}, "system": false},`
+	got, warnings := computeOne(t, arrays, `{{range .pairs}}x{{else}}none{{end}} {{range $k, $v := .keyed}}x{{else}}none{{end}}`, `{}`)
+	if got != "none none" || len(warnings) > 0 {
+		t.Errorf("Compute = %q, %v; want none none", got, warnings)
+	}
+}
+
+func TestComputeRefusesAnUnboundedPrintf(t *testing.T) {
+	if got, warnings := computeOne(t, "", `{{printf "%05d|%.2f|%s" 7 1.5 "x"}}`, `{}`); got != "00007|1.50|x" || len(warnings) > 0 {
+		t.Errorf("a bounded printf: %q, %v", got, warnings)
+	}
+	for _, format := range []string{`%0999999999d`, `%.99999f`, `%*d`, `%[1]*d`} {
+		quoted, _ := json.Marshal(format)
+		_, warnings := computeOne(t, "", `{{printf `+string(quoted)+` 1 2}}`, `{}`)
+		if len(warnings) != 1 || warnings[0].Code != WarningComputeFailed {
+			t.Errorf("%s: warnings = %v, want compute_failed", format, warnings)
+		}
+	}
+}
