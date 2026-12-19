@@ -1,7 +1,7 @@
 import { CountCell } from "@knkcs/anker/components";
 import type { CellProps } from "../../schema/plugin";
 import { asReference } from "../../schema/reference";
-import { referenceCountProps } from "./reference-cell";
+import { useReferenceCountProps } from "./reference-cell";
 
 /**
  * The referenced Content, at table density: `1 reference`, or an empty cell.
@@ -17,6 +17,8 @@ import { referenceCountProps } from "./reference-cell";
  * the name — see `SingleReferenceReadValue`.
  */
 export function SingleReferenceCell({ value }: CellProps) {
-	return <CountCell {...referenceCountProps(asReference(value) ? 1 : 0)} />;
+	const count = asReference(value) ? 1 : 0;
+	const countProps = useReferenceCountProps("single_reference", count);
+	return <CountCell {...countProps} />;
 }
 SingleReferenceCell.displayName = "SingleReferenceCell";

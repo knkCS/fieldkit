@@ -1,5 +1,13 @@
 // @knkcs/fieldkit/schema — Field types, registry, Zod generation, defineSpec()
 
+// The Virtual Table's Row Spec rule (ADR-0017): which of the two ways a
+// Field declares one. What a column may be is the `row` Position (ADR-0022).
+// The label key types of the built-in types' strings under SpecForm's
+// `labels.fieldTypes` (fieldkit#306), here too so a Consumer types its
+// translations from the package's main entry. Types only: their files import
+// nothing, and the defaults are `/renderer`'s.
+export type { VirtualTableLabels } from "../renderer/fields/virtual-table-labels";
+export type { ReferenceCellLabels } from "../table/cells/reference-cell-labels";
 // The Accessor a name suggests — the editor's preset, shared with blueprinthub
 export { ACCESSOR_MAX_LENGTH, accessorFromName } from "./accessor";
 // Which Consumers can serve a type through their Adapters (advice), ADR-0027
@@ -284,8 +292,6 @@ export {
 	VALIDATION_KEYS,
 	type ValidationKey,
 } from "./validations";
-// The Virtual Table's Row Spec rule (ADR-0017): which of the two ways a
-// Field declares one. What a column may be is the `row` Position (ADR-0022).
 export type { VirtualTableRowSpecKind } from "./virtual-table-row-spec";
 export { virtualTableRowSpecKind } from "./virtual-table-row-spec";
 // Zod builder

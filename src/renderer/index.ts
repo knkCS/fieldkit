@@ -1,5 +1,9 @@
 // @knkcs/fieldkit/renderer — Field renderer
 
+export {
+	DEFAULT_REFERENCE_CELL_LABELS,
+	type ReferenceCellLabels,
+} from "../table/cells/reference-cell-labels";
 // Adapters
 export type {
 	BlueprintPurpose,
@@ -73,6 +77,13 @@ export {
 	type ReferenceTreeProps,
 	type ReferenceTreeStrings,
 } from "./fields/reference-tree";
+// The built-in types' own keys under `labels.fieldTypes`, with their English
+// (fieldkit#306): `virtual_table`, and `reference` / `single_reference` for
+// their table cells — a Consumer types its translations against these.
+export {
+	DEFAULT_VIRTUAL_TABLE_LABELS,
+	type VirtualTableLabels,
+} from "./fields/virtual-table-labels";
 export type { FieldKitProviderProps } from "./provider";
 // Provider
 export { FieldKitProvider, useFieldKit } from "./provider";
