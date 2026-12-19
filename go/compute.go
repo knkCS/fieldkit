@@ -297,8 +297,8 @@ var (
 const textFunc = "_fieldkit_text"
 
 // tickFunc is the function renderTemplate calls at the start of every range
-// iteration, so a rendering past its time stops even while it prints
-// nothing.
+// iteration and of every defined template's body, so a rendering past its
+// time stops even while it prints nothing.
 const tickFunc = "_fieldkit_tick"
 
 // renderTemplate renders one template over view, or says why it could not.
@@ -316,6 +316,15 @@ func renderTemplate(source string, view map[string]any, helpers *templateHelpers
 			var at scope
 			if t.Name() == tmpl.Name() {
 				at = scope{dot: []string{}, rooted: true}
+			} else {
+				// A defined template's body ticks too: a template that only
+				// recurses through {{template}} calls prints nothing, ranges
+				// over nothing and calls no helper, and text/template's
+				// depth limit does not stop one that calls itself twice —
+				// it fans out instead of going deeper — so without a tick
+				// an abandoned rendering would never notice it was
+				// cancelled.
+				t.Tree.Root.Nodes = slices.Insert(t.Tree.Root.Nodes, 0, parse.Node(tickAction()))
 			}
 			rewriteList(t.Tree.Root, at)
 		}
@@ -336,8 +345,8 @@ func renderTemplate(source string, view map[string]any, helpers *templateHelpers
 	select {
 	case err = <-done:
 	case <-timer.C:
-		// The rendering goroutine stops at its next write, helper call or
-		// range iteration; nobody waits for it.
+		// The rendering goroutine stops at its next write, helper call,
+		// range iteration or template call; nobody waits for it.
 		cancelled.Store(true)
 		return "", &Warning{Code: WarningComputeTimeout, Message: fmt.Sprintf("the template rendered longer than %s", ComputeTimeout)}
 	}
@@ -399,7 +408,8 @@ type scope struct {
 }
 
 // rewriteList rewrites the helper calls of a list read at a scope, and makes
-// each range body tick.
+// each range body tick (renderTemplate makes each defined template's body
+// tick).
 func rewriteList(list *parse.ListNode, at scope) {
 	if list == nil {
 		return

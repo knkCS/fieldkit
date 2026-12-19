@@ -106,6 +106,45 @@ func TestComputeStopsARenderingPastItsTime(t *testing.T) {
 	}
 }
 
+// A template that only recurses through template calls prints nothing,
+// ranges over nothing and calls no helper, and one that calls itself twice
+// fans out rather than reaching text/template's depth limit: its rendering
+// stops all the same, because every defined template's body ticks
+// (fieldkit#577).
+func TestComputeStopsARenderingThatOnlyRecursesThroughTemplateCalls(t *testing.T) {
+	for name, source := range map[string]string{
+		"itself": `{{define \"r\"}}{{template \"r\"}}{{template \"r\"}}{{end}}{{template \"r\"}}`,
+		"each other": `{{define \"a\"}}{{template \"b\" .}}{{template \"b\" .}}{{end}}` +
+			`{{define \"b\"}}{{template \"a\" .}}{{template \"a\" .}}{{end}}{{template \"a\" .}}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			resolved := computeSpec(t, `[
+				{"field_type": "computed_text", "config": {"name": "loop", "api_accessor": "loop", "required": false, "instructions": ""},
+				 "settings": {"template": "`+source+`"}, "system": false}
+			]`)
+			before := runtime.NumGoroutine()
+			start := time.Now()
+			got, warnings := Compute(resolved, json.RawMessage(`{"loop": "sent"}`))
+			if elapsed := time.Since(start); elapsed > ComputeTimeout+time.Second {
+				t.Errorf("Compute took %s", elapsed)
+			}
+			if want := `{"loop":""}`; string(got) != want {
+				t.Errorf("Compute = %s, want %s", got, want)
+			}
+			if len(warnings) != 1 || warnings[0].Code != WarningComputeTimeout || warnings[0].Path != "/loop" {
+				t.Fatalf("warnings = %v, want compute_timeout at /loop", warnings)
+			}
+			deadline := time.Now().Add(2 * time.Second)
+			for runtime.NumGoroutine() > before && time.Now().Before(deadline) {
+				time.Sleep(10 * time.Millisecond)
+			}
+			if n := runtime.NumGoroutine(); n > before {
+				t.Errorf("%d goroutines, %d before: the rendering did not stop", n, before)
+			}
+		})
+	}
+}
+
 func TestComputedTypesAreInTheCatalogueAtTheRootOnly(t *testing.T) {
 	for id := range computedTypes {
 		typ, ok := DefaultCatalogue().Type(id)
