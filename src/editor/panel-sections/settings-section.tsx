@@ -39,6 +39,7 @@ export function SettingsSection({
 	onDrillIntoChild,
 	plugins,
 	releasedField,
+	spec,
 }: PanelSectionProps) {
 	const SettingsComponent = plugin?.settingsComponent;
 	const settingsSchema = plugin?.settingsSchema;
@@ -89,6 +90,7 @@ export function SettingsSection({
 						<SettingsComponent
 							settings={settings}
 							field={field}
+							spec={spec}
 							onChange={(next) =>
 								onFieldChange({
 									...field,

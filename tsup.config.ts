@@ -9,6 +9,7 @@ export default defineConfig({
     "rich-text-spec/index": "src/rich-text-spec/index.ts",
     "publishing/index": "src/publishing/index.ts",
     "rich-text/index": "src/rich-text/index.ts",
+    "template/index": "src/template/index.ts",
   },
   format: ["esm"],
   dts: true,
@@ -30,7 +31,9 @@ export default defineConfig({
     "lucide-react",
     // knkeditor and what it brings — TipTap, i18next — are the /rich-text
     // subpath's optional peers (ADR-0026): never bundled, and imported by no
-    // other subpath (scripts/verify-peers.ts checks the built dist).
+    // other subpath (scripts/verify-peers.ts checks the built dist). The
+    // /template subpath's one peer, knkeditor's template field extension
+    // (ADR-0034), is matched here too.
     /^@knkcms\//,
     /^@tiptap\//,
   ],

@@ -1569,4 +1569,27 @@ describe("FieldConfigPanel — the validations a type honours (#313)", () => {
 		);
 		expect(shownInputs()).toEqual(INPUTS);
 	});
+
+	it("hands a settings editor the Spec around the Field (SettingsProps.spec)", () => {
+		const seen: unknown[] = [];
+		const spy: FieldTypePlugin = {
+			...pluginFor("text"),
+			settingsComponent: ({ spec }) => {
+				seen.push(spec);
+				return null;
+			},
+		};
+		const title = makeField("title", "Title");
+		render(
+			<EditorWrap>
+				<Harness
+					initialField={fieldOf("text")}
+					otherFields={[title]}
+					plugin={spy}
+				/>
+			</EditorWrap>,
+		);
+		fireEvent.click(screen.getByRole("tab", { name: "Type settings" }));
+		expect(seen.at(-1)).toEqual([fieldOf("text"), title]);
+	});
 });

@@ -22,6 +22,8 @@ Beside the five layers, **`/publishing`** is the opt-in publishing package (ADR-
 
 **`/rich-text`** is opt-in the same way (ADR-0026): `knkRichTextPlugin` — the built-in `rich_text` plugin with `KnkRichTextField` and `KnkRichTextRead`, knkeditor's editor under the Field's Text Type (from `FieldKitProvider`'s `parts`, else the `textType` adapter) and Editor Settings (the `editorSettings` adapter). knkeditor and its peers (TipTap, i18next, …) are optional peers of this subpath only: no other entry may reach them, which `npm run verify-peers` checks on the built `dist`. Without it, the core renderer's `rich_text` field is read-only. See `docs/knkeditor-reference.md`.
 
+**`/template`** is opt-in the same way (ADR-0034): `knkTemplateTextPlugin` — the built-in `computed_text` plugin with `TemplateTextSettingsEditor`, knkeditor's `TemplateFieldEditor` over the Template Text's `template`, offering on `{{` the paths `templateRoots()` finds in `SettingsProps.spec` (top-level Fields, paths through single-record containers; no lists, no `computed_text`). A template beyond the chip subset stays plain text, verbatim. Its one peer, `@knkcms/knkeditor-extension-template-field`, is optional and reached by no other entry (`npm run verify-peers`). Without it, the core config panel edits `template` in a text area (`ComputedTextSettingsEditor`).
+
 ### Key Technology Choices
 
 | Concern | Choice |
@@ -127,6 +129,7 @@ src/
 │   └── cells/           # Built-in cell components
 ├── publishing/          # The opt-in publishing package (@knkcs/fieldkit/publishing): publishingFieldTypes, one file per type in field-types/, and in fields/ the UI of a type no built-in component can stand in for: manipulation_tree's editor (manipulation-tree-field.tsx, on the Reference Tree's control: add with `toc` expansion, insert at a place and depth, marks, Pins, delete; #486 — and moves: roots stay at the top level, a moved `toc` node carries `moved`, "back to original place"; #487 — and leaving out in three modes, bring back, several selected at once, "as printed"; #488 — and replacing a node or a run of nodes through the replace drawer, manipulation-tree-replace-drawer.tsx: a Content from `replacement_blueprints`, a mode, the run extended or shrunk — past nodes left out already, or by the whole branch above (#516) — the Adapter's optional `previewReplacement`, editing and undoing a replacement; #489 — and a law's Reference Spec values through the values drawer, a node's editorial details (`annotation_spec`, `annotate`) through manipulation-tree-values.tsx; #490 — and re-reading a law's table of contents, Re-Expansion: the pure function in field-types/manipulation-tree-reexpand.ts makes the tree and its diff, the dialog in manipulation-tree-reexpand-dialog.tsx confirms it; #491 — and outdated Pins: the Adapter's optional `outdatedPins` asked per distinct Content and Pin in manipulation-tree-outdated.ts, a "newer release" mark, the toolbar's count and "raise all" into the form; #492 — and the counters of left-out, replaced, annotated, Gap and outdated nodes above the tree, each filtering it to its nodes and their ancestors (filteredManipulationRows), Find searching what the tree shows; #493), its read view, its rules as pure functions (manipulation-tree-model.ts) and its strings (manipulation-tree-labels.ts, through SpecForm's `labels.fieldTypes`); outline_tree's read-only node count and cell; UnportedField, the value read-only as JSON, for a type not yet ported — its Catalogue section is go/publishing/catalogue.json
 ├── rich-text/           # The opt-in knkeditor-backed rich_text field (@knkcs/fieldkit/rich-text, ADR-0026): knkRichTextPlugin, KnkRichTextField/KnkRichTextRead, rich-text-field-view.tsx (knkeditor's FieldView in the label row inside an EditorHost, keyed by the Field's accessor; contenthub ADR 0033), use-rich-text-setup.ts (the Text Type from `parts` or the textType adapter, Editor Settings, needsNewerVocabulary), comments.tsx (RichTextCommentsProvider: in a working document's form — a Branch's — knkeditor's comment extension, the host's add-comment and click callbacks, resolved threads' anchors hidden; knkboor/general#2224); the only code importing knkeditor. The core renderer's fallback is renderer/fields/rich-text-field.tsx
+├── template/            # The opt-in Template Text editor (@knkcs/fieldkit/template, ADR-0034): knkTemplateTextPlugin, TemplateTextSettingsEditor (knkeditor's TemplateFieldEditor), template-roots.ts (templateRoots(): what `{{` offers — a container is followed when its `records()` holds one record at the value itself); the only code importing @knkcms/knkeditor-extension-template-field. The core's fallback is editor/field-settings/computed-text-settings.tsx, a text area
 └── rich-text-spec/      # Rich text editor specification — deprecated, removed in 0.19 (ADR-0026, docs/migration-0.18.md)
     ├── types.ts         # EditorSpec, EditorNodePlugin
     ├── editor-spec-editor.tsx
@@ -276,7 +279,7 @@ Single-context: `CONTEXT.md` + `docs/adr/` at the repo root. See `docs/agents/do
 | `npm run test` | Run tests once (Vitest, jsdom environment) |
 | `npm run test:watch` | Run tests in watch mode |
 | `npm run verify-exports` | Check tsup entries match built `.d.ts` exports |
-| `npm run verify-peers` | Check no built entry but `rich-text` reaches knkeditor's peers (ADR-0026) |
+| `npm run verify-peers` | Check no built entry but `rich-text` reaches knkeditor's peers (ADR-0026), and `template` only its own one (ADR-0034) |
 | `npm run verify` | **The local gate**: lint, typecheck, the Catalogue staleness and compatibility checks, build, verify-exports, verify-peers, the full test suite and the Go checks, as `ci.yml` runs them |
 | `npm run catalogue` | Regenerate `go/catalogue.json` from the plugins' `settingsSchema`s |
 | `npm run catalogue:check` | Fail when the committed Catalogue is stale |
@@ -310,6 +313,11 @@ Optional — only for `@knkcs/fieldkit/rich-text` (ADR-0026):
   >=0.10.1 <0.11.0, plus the peers knkeditor-editor declares itself (TipTap 3, i18next, react-i18next,
   react-icons, emotion, its extension packages). All are devDependencies
   here, for that subpath's tests and stories
+
+Optional — only for `@knkcs/fieldkit/template` (ADR-0034):
+- `@knkcms/knkeditor-extension-template-field` ^0.2.0, plus the peers it
+  declares itself (knkeditor's core, autocomplete and undo-redo extensions,
+  TipTap 3, emotion). A devDependency here too
 
 Note: `react-grid-layout` is NOT needed — since anker 3.0.0 it is only
 resolved by consumers importing `@knkcs/anker/dashboard`.

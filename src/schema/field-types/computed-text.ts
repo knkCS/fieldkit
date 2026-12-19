@@ -1,5 +1,6 @@
 import { Braces } from "lucide-react";
 import { z } from "zod";
+import { ComputedTextSettingsEditor } from "../../editor/field-settings/computed-text-settings";
 import { ComputedTextField } from "../../renderer/fields/computed-text-field";
 import { COMPUTED_TEXT } from "../computed";
 import type { FieldTypePlugin } from "../plugin";
@@ -41,6 +42,8 @@ export const computedTextPlugin: FieldTypePlugin<ComputedTextSettings> = {
 	category: "text",
 
 	fieldComponent: ComputedTextField,
+	// A text area; `@knkcs/fieldkit/template` swaps in knkeditor's chip editor.
+	settingsComponent: ComputedTextSettingsEditor,
 
 	toZodType() {
 		// Never `.min(1)`: never required (see above).
