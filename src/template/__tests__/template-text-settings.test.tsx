@@ -116,13 +116,18 @@ async function pickerRows(container: HTMLElement): Promise<string[][]> {
 		editor.chain().focus().insertContent("{{").run();
 	});
 	// knkeditor's picker rows carry no role: each is a label and the path.
-	const rows = await waitFor(() => {
-		const found = document.querySelectorAll(
-			"[data-template-field-picker] [data-picker-row]",
-		);
-		if (found.length === 0) throw new Error("no picker open");
-		return Array.from(found);
-	});
+	const rows = await waitFor(
+		() => {
+			const found = document.querySelectorAll(
+				"[data-template-field-picker] [data-picker-row]",
+			);
+			if (found.length === 0) throw new Error("no picker open");
+			return Array.from(found);
+			// The gate's suite runs loaded (CLAUDE.md, `test:gate`): a whole
+			// knkeditor editor opening its picker can take longer than a second.
+		},
+		{ timeout: 5000 },
+	);
 	return rows.map((row) =>
 		Array.from(row.children).map((span) => span.textContent ?? ""),
 	);
@@ -143,6 +148,11 @@ const SOURCE_RELEASE: Field[] = [
 		settings: { template: "{{.journal}}" },
 	}),
 ];
+
+/** Lets the draft's resolution, its Releases already answered, reach state. */
+async function settle(): Promise<void> {
+	for (let i = 0; i < 5; i += 1) await act(async () => {});
+}
 
 function settings(): unknown {
 	return JSON.parse(screen.getByTestId("dump").textContent ?? "null");
@@ -198,13 +208,12 @@ describe("knkTemplateTextPlugin in the config panel", () => {
 			},
 		});
 		await waitFor(() => expect(asked).toEqual(["rel_source"]));
+		await settle();
 		// The Release's own Template Text is not offered either.
-		await waitFor(async () =>
-			expect(await pickerRows(container)).toEqual([
-				["Titel", ".title"],
-				["Quelle · Zeitschrift", ".source.journal"],
-			]),
-		);
+		expect(await pickerRows(container)).toEqual([
+			["Titel", ".title"],
+			["Quelle · Zeitschrift", ".source.journal"],
+		]);
 	});
 
 	it("offers nothing below a Pin-linked Fieldset that cannot be resolved, and still edits", async () => {
@@ -242,13 +251,12 @@ describe("knkTemplateTextPlugin in the config panel", () => {
 					String(message).startsWith("Template paths"),
 				);
 			await waitFor(() => expect(failures()).toHaveLength(2));
+			await settle();
 			// The Fieldset that resolved still offers its Fields.
-			await waitFor(async () =>
-				expect(await pickerRows(container)).toEqual([
-					["Titel", ".title"],
-					["Quelle · Zeitschrift", ".source.journal"],
-				]),
-			);
+			expect(await pickerRows(container)).toEqual([
+				["Titel", ".title"],
+				["Quelle · Zeitschrift", ".source.journal"],
+			]);
 			const editor = await editorIn(container);
 			await act(async () => {
 				editor.chain().focus().insertContent("Heft").run();
