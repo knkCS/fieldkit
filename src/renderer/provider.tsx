@@ -17,6 +17,19 @@ export interface FieldKitProviderProps {
 	 * the part is missing. Fieldkit never looks inside.
 	 */
 	parts?: ResolvedSpec["parts"];
+	/**
+	 * Called with each failure fieldkit reports rather than shows. The parameter
+	 * keeps its historical name, but the second argument names the source
+	 * that reports, not only a Field:
+	 *
+	 * - a Field's id — its Accessor, `config.api_accessor` — for a Field's
+	 *   error: its render error (the Field's error boundary) or the failure
+	 *   of an Adapter call it makes;
+	 * - `"preview"` for the editor's Preview, when resolving the draft fails;
+	 * - `"template"` for the template field editor of
+	 *   `@knkcs/fieldkit/template`, when resolving the draft's Blueprint Pins
+	 *   fails.
+	 */
 	onError?: (error: Error, fieldId: string) => void;
 	children: ReactNode;
 }
