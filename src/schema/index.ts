@@ -1,7 +1,5 @@
 // @knkcs/fieldkit/schema — Field types, registry, Zod generation, defineSpec()
 
-// The Virtual Table's Row Spec rule (ADR-0017): which of the two ways a
-// Field declares one. What a column may be is the `row` Position (ADR-0022).
 // The label key types of the built-in types' strings under SpecForm's
 // `labels.fieldTypes` (fieldkit#306), here too so a Consumer types its
 // translations from the package's main entry. Types only: their files import
@@ -292,6 +290,8 @@ export {
 	VALIDATION_KEYS,
 	type ValidationKey,
 } from "./validations";
+// The Virtual Table's Row Spec rule (ADR-0017): which of the two ways a
+// Field declares one. What a column may be is the `row` Position (ADR-0022).
 export type { VirtualTableRowSpecKind } from "./virtual-table-row-spec";
 export { virtualTableRowSpecKind } from "./virtual-table-row-spec";
 // Zod builder

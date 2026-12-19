@@ -1,5 +1,5 @@
 import { ChakraProvider, defaultSystem } from "@chakra-ui/react";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { FormProvider, useForm } from "react-hook-form";
 import { describe, expect, it } from "vitest";
 import { FieldTypeLabelsProvider } from "../../../renderer/field-type-labels";
@@ -113,5 +113,29 @@ describe("Reference cells — field-type labels", () => {
 			</ChakraProvider>,
 		);
 		expect(screen.getByText("3 references")).toBeInTheDocument();
+	});
+
+	it("reach a SpecDataTable's row drawer, whose SpecForm is given none", async () => {
+		const virtualTable: Field = {
+			...field("virtual_table", "Rows", "rows"),
+			children: COLUMNS,
+		};
+		render(
+			<ChakraProvider value={defaultSystem}>
+				<FieldTypeLabelsProvider
+					labels={{ reference: GERMAN_TREE, single_reference: GERMAN_SINGLE }}
+				>
+					<SpecDataTable
+						schema={[field("text", "Title", "title"), virtualTable]}
+						data={[{ title: "Item 1", rows: [ROW] }]}
+						plugins={builtInFieldTypes}
+						editable
+					/>
+				</FieldTypeLabelsProvider>
+			</ChakraProvider>,
+		);
+		fireEvent.click(screen.getByRole("button", { name: /Item 1/ }));
+		expect(await screen.findByText("3 Referenzen")).toBeInTheDocument();
+		expect(screen.getByText("1 Verweis")).toBeInTheDocument();
 	});
 });

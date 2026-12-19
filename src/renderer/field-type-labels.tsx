@@ -20,8 +20,17 @@ export type FieldTypeLabels = Record<
 
 const FieldTypeLabelsContext = createContext<FieldTypeLabels>({});
 
-/** Provides a form's field-type labels to the Fields below. SpecForm renders
- * one around both of its modes. */
+/**
+ * Provides a form's field-type labels to the Fields below. SpecForm renders
+ * one around both of its modes; a Consumer renders one around a
+ * `SpecDataTable`, whose cells read their type's strings from it.
+ *
+ * Merged over the labels of any provider above, key by key, rather than
+ * replacing them: a SpecForm nested inside another component's labels — the
+ * one `SpecDataTable`'s row drawer renders, given no labels of its own —
+ * would otherwise drop the Consumer's translations and fall back to English
+ * in the drawer only.
+ */
 export function FieldTypeLabelsProvider({
 	labels,
 	children,
@@ -29,8 +38,24 @@ export function FieldTypeLabelsProvider({
 	labels: FieldTypeLabels | undefined;
 	children: ReactNode;
 }) {
+	const inherited = useContext(FieldTypeLabelsContext);
+	const value = useMemo(() => {
+		if (!labels) return inherited;
+		const merged: FieldTypeLabels = { ...inherited };
+		for (const [typeId, overrides] of Object.entries(labels)) {
+			const above = inherited[typeId];
+			merged[typeId] =
+				above && overrides
+					? mergeLabels<Record<string, string | undefined>>(
+							above as Required<Record<string, string | undefined>>,
+							overrides,
+						)
+					: (overrides ?? above);
+		}
+		return merged;
+	}, [inherited, labels]);
 	return (
-		<FieldTypeLabelsContext.Provider value={labels ?? {}}>
+		<FieldTypeLabelsContext.Provider value={value}>
 			{children}
 		</FieldTypeLabelsContext.Provider>
 	);
