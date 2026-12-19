@@ -26,7 +26,7 @@ That upgrade is the Consumer's, not fieldkit's: editing a Blueprint mints a new 
 
 The value is now `{ _id, id, pin?, values?, children? }`. `attributes` becomes `values` — not `spec`, as contenthub's map first wrote it, because a Spec is the Fields and these are their values; the declaration is the **Reference Spec**, in settings as an embedded `spec: Field[]` and a per-Blueprint `blueprints: [{ blueprint, spec_blueprint? }]` whose linked Blueprint Release replaces the embedded Spec, never merges with it. A Pin names a Release only: `pin_mode` is `none | release`, and the `version` pin goes. The value carries no label and no Blueprint id. `_id` is ADR-0023's. The nesting argument above is unchanged.
 
-## Amended: a Reference cell names its Content where it can (contenthub's Virtual Table Spec)
+## Amended: a Reference cell names its Content where it can (knkCS/contenthub#967)
 
 The consequence above, that a `SpecDataTable` cell "has neither adapters nor async" and so renders `N references`, no longer holds. ADR-0029 already took it back for media: `MediaCell` reads the Adapter from `FieldKitContext` and names its files. A count in a Virtual Table told an editor nothing about what a row points at, and read mode showed the same count, because `virtual_table` had no `readComponent`. So the two Reference cells name their Content too:
 
