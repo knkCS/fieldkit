@@ -109,11 +109,12 @@ func TestComputeStopsARenderingPastItsTime(t *testing.T) {
 // A template that only recurses through template calls prints nothing,
 // ranges over nothing and calls no helper, and one that calls itself twice
 // fans out rather than reaching text/template's depth limit: its rendering
-// stops all the same, because every defined template's body ticks
+// stops all the same, because every template's body ticks
 // (fieldkit#577).
 func TestComputeStopsARenderingThatOnlyRecursesThroughTemplateCalls(t *testing.T) {
 	for name, source := range map[string]string{
-		"itself": `{{define \"r\"}}{{template \"r\"}}{{template \"r\"}}{{end}}{{template \"r\"}}`,
+		"the main template": `{{template \"` + templateName + `\"}}{{template \"` + templateName + `\"}}`,
+		"itself":            `{{define \"r\"}}{{template \"r\"}}{{template \"r\"}}{{end}}{{template \"r\"}}`,
 		"each other": `{{define \"a\"}}{{template \"b\" .}}{{template \"b\" .}}{{end}}` +
 			`{{define \"b\"}}{{template \"a\" .}}{{template \"a\" .}}{{end}}{{template \"a\" .}}`,
 	} {
