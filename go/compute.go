@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -121,11 +122,11 @@ func (c *Catalogue) Compute(resolved *ResolvedSpec, data json.RawMessage) (json.
 			return data, []Warning{{Code: WarningComputeFailed, Message: errDataNotObject.Error()}}
 		}
 	}
-	view, err := c.templateData(resolved, data)
+	view, records, err := c.templateData(resolved, data)
 	if err != nil {
 		return data, []Warning{{Code: WarningComputeFailed, Message: err.Error()}}
 	}
-	helpers := &templateHelpers{fields: resolved.Fields, parts: resolved.Parts}
+	helpers := &templateHelpers{fields: resolved.Fields, parts: resolved.Parts, records: records}
 	var warnings []Warning
 	for _, f := range computed {
 		path := joinPath("", f.Config.APIAccessor)
@@ -166,20 +167,21 @@ func encodeString(s string) json.RawMessage {
 // templateData is the data a template reads: decoded as ValidateValue reads
 // it — numbers as float64, Unset stripped at every depth — with every Field
 // the Spec names and the data leaves Unset read as empty, and every computed
-// Field read as "".
-func (c *Catalogue) templateData(resolved *ResolvedSpec, data json.RawMessage) (map[string]any, error) {
+// Field read as "". Beside it, the Fields that describe each record it holds
+// (recordFields): the root's, a Fieldset's, every row's and Block's.
+func (c *Catalogue) templateData(resolved *ResolvedSpec, data json.RawMessage) (map[string]any, recordFields, error) {
 	var raw any = map[string]any{}
 	if len(bytes.TrimSpace(data)) > 0 {
 		dec := json.NewDecoder(bytes.NewReader(data))
 		dec.UseNumber()
 		if err := dec.Decode(&raw); err != nil || dec.More() {
-			return nil, errDataNotObject
+			return nil, nil, errDataNotObject
 		}
 		raw = toFloats(raw)
 	}
 	decoded, ok := raw.(map[string]any)
 	if !ok {
-		return nil, errDataNotObject
+		return nil, nil, errDataNotObject
 	}
 	noTargets := func(string) string { return "" }
 	view, _ := stripUnsetAround(decoded, "", c.documentPaths(resolved.Fields, decoded, noTargets)).(map[string]any)
@@ -191,8 +193,22 @@ func (c *Catalogue) templateData(resolved *ResolvedSpec, data json.RawMessage) (
 			delete(view, f.Config.APIAccessor)
 		}
 	}
-	c.fillEmpty(resolved.Fields, view, noTargets)
-	return view, nil
+	records := recordFields{}
+	c.fillEmpty(resolved.Fields, view, noTargets, records)
+	return view, records, nil
+}
+
+// recordFields are the Fields that describe each record of a template's
+// data, by the record's identity: a map is a reference, so the record a
+// template hands a helper is the very map fillEmpty indexed. It is how plain
+// and label find the Field behind their argument where its path cannot say:
+// a Block's Fields are those of the Block Type its _type names, which only
+// the Block itself tells (fieldkit#576).
+type recordFields map[uintptr][]Field
+
+// recordKey is a record's identity.
+func recordKey(record map[string]any) uintptr {
+	return reflect.ValueOf(record).Pointer()
 }
 
 // listValued are the types whose value is a list: Unset, they read as an
@@ -203,8 +219,13 @@ var listValued = map[string]bool{ //nolint:gochecknoglobals
 }
 
 // fillEmpty sets every Field of a record that the record leaves Unset to its
-// empty reading, and enters what every present container holds.
-func (c *Catalogue) fillEmpty(fields []Field, record map[string]any, targets func(string) string) {
+// empty reading, and enters what every present container holds — through
+// heldRecords, as the walk does (ADR-0007): a row against its children, a
+// Block against its Block Type's Fields, a Reference's values against its
+// Reference Spec. It indexes every record it fills by the Fields describing
+// it.
+func (c *Catalogue) fillEmpty(fields []Field, record map[string]any, targets func(string) string, records recordFields) {
+	records[recordKey(record)] = fields
 	for _, f := range fields {
 		if markerTypes[f.FieldType] {
 			continue
@@ -215,13 +236,13 @@ func (c *Catalogue) fillEmpty(fields []Field, record map[string]any, targets fun
 			record[f.Config.APIAccessor] = emptyReading(f, settingsObj)
 			if f.FieldType == "fieldset" {
 				if inner, ok := record[f.Config.APIAccessor].(map[string]any); ok {
-					c.fillEmpty(f.Children, inner, targets)
+					c.fillEmpty(f.Children, inner, targets, records)
 				}
 			}
 			continue
 		}
 		for _, held := range c.heldRecords(f, settingsObj, value, "", targets) {
-			c.fillEmpty(held.fields, held.record, targets)
+			c.fillEmpty(held.fields, held.record, targets, records)
 		}
 	}
 }
@@ -339,11 +360,21 @@ func (w *limitedWriter) Write(p []byte) (int, error) {
 
 // The helpers that read the Field behind their argument — plain a rich_text
 // Field's Text Type, label a choice Field's Options — cannot learn it from the
-// value alone, so renderTemplate rewrites every call of one to pass the
-// argument's path first: `label .kind` and `.kind | label` both become
-// label "kind" <value>. The path is known where the argument is a field read
-// from the root (`.a.b` at the top, `$.a.b` anywhere), from a with's dot, or
-// from a range's element; anywhere else it is "".
+// value alone, so renderTemplate rewrites every call of one to pass, before
+// the argument, where it was read: `label .kind` and `.kind | label` both
+// become label "kind" "kind" . <value> — its path, its key and the record it
+// is the key of.
+//
+// The record comes first: where the argument is a key read off a record
+// (`.kind`, `.a.kind`, `$.kind`, `$row.kind`), the helper evaluates that
+// record too and looks its Fields up in recordFields — which is how a Block's
+// `kind` is read against the Block Type that Block names, though two Block
+// Types each hold a `kind` of their own (fieldkit#576). Where it is not (a
+// with's dot, `label .`), the path names the Field through the children of
+// the containers on the way: known where the argument is read from the root
+// (`.a.b` at the top, `$.a.b` anywhere), from a with's dot, or from a range's
+// element; anywhere else it is "". A path cannot enter a Block, whose Fields
+// depend on its _type: `{{with .kind}}{{label .}}{{end}}` in a Block fails.
 
 // pathHelpers are the helpers whose call gets the path of its argument.
 var pathHelpers = map[string]bool{"plain": true, "label": true} //nolint:gochecknoglobals
@@ -430,11 +461,40 @@ func rewritePipe(pipe *parse.PipeNode, at scope) {
 		case i > 0 && len(pipe.Cmds[i-1].Args) == 1:
 			path = nodePath(pipe.Cmds[i-1].Args[0], at)
 		}
-		literal := strings.Join(path, "/")
-		cmd.Args = slices.Insert(cmd.Args, 1, parse.Node(&parse.StringNode{
-			NodeType: parse.NodeString, Quoted: strconv.Quote(literal), Text: literal,
-		}))
+		var argument parse.Node
+		switch {
+		case len(cmd.Args) > 1:
+			argument = cmd.Args[1]
+		case i > 0 && len(pipe.Cmds[i-1].Args) == 1:
+			argument = pipe.Cmds[i-1].Args[0]
+		}
+		key, record := keyOf(argument)
+		cmd.Args = slices.Insert(cmd.Args, 1, parse.Node(stringNode(strings.Join(path, "/"))), parse.Node(stringNode(key)), record)
 	}
+}
+
+// stringNode is a string literal.
+func stringNode(s string) *parse.StringNode {
+	return &parse.StringNode{NodeType: parse.NodeString, Quoted: strconv.Quote(s), Text: s}
+}
+
+// keyOf is the key a node reads off a record and a node that reads that
+// record — `.a.kind` reads "kind" off `.a`, `$row.kind` off `$row` — or ""
+// and nil where the node reads no key.
+func keyOf(node parse.Node) (string, parse.Node) {
+	switch n := node.(type) {
+	case *parse.FieldNode:
+		last := len(n.Ident) - 1
+		if last == 0 {
+			return n.Ident[0], &parse.DotNode{NodeType: parse.NodeDot, Pos: n.Pos}
+		}
+		return n.Ident[last], &parse.FieldNode{NodeType: parse.NodeField, Pos: n.Pos, Ident: slices.Clone(n.Ident[:last])}
+	case *parse.VariableNode:
+		if last := len(n.Ident) - 1; last > 0 {
+			return n.Ident[last], &parse.VariableNode{NodeType: parse.NodeVariable, Pos: n.Pos, Ident: slices.Clone(n.Ident[:last])}
+		}
+	}
+	return "", &parse.NilNode{NodeType: parse.NodeNil}
 }
 
 // pipePath is the path a pipeline of one plain read stands for: with's new
@@ -464,10 +524,12 @@ func nodePath(node parse.Node, at scope) []string {
 	return nil
 }
 
-// templateHelpers are the helpers of one Compute, over its Resolved Spec.
+// templateHelpers are the helpers of one Compute, over its Resolved Spec and
+// the records of its data.
 type templateHelpers struct {
-	fields []Field
-	parts  map[string]map[string]json.RawMessage
+	fields  []Field
+	parts   map[string]map[string]json.RawMessage
+	records recordFields
 }
 
 // funcs are the helpers for one rendering, each refusing to run once the
@@ -488,17 +550,17 @@ func (h *templateHelpers) funcs(cancelled *atomic.Bool) template.FuncMap {
 			}
 			return fmt.Sprint(v)
 		},
-		"plain": func(path string, v any) (string, error) {
+		"plain": func(path, key string, record, v any) (string, error) {
 			if err := alive(); err != nil {
 				return "", err
 			}
-			return h.plain(path, v)
+			return h.plain(h.fieldOf(path, key, record), v)
 		},
-		"label": func(path string, v any) (any, error) {
+		"label": func(path, key string, record, v any) (any, error) {
 			if err := alive(); err != nil {
 				return nil, err
 			}
-			return h.label(path, v)
+			return h.label(path, h.fieldOf(path, key, record), v)
 		},
 		"printf": func(format string, args ...any) (string, error) {
 			if err := alive(); err != nil {
@@ -547,8 +609,23 @@ func boundedFormat(format string) error {
 	return nil
 }
 
+// fieldOf is the Field behind a helper's argument: the one of the record it
+// was read off, by its key, when that record is one of the data's — its
+// Fields say, and a key none of them names is no Field's; else the one its
+// path names.
+func (h *templateHelpers) fieldOf(path, key string, record any) *Field {
+	if obj, ok := record.(map[string]any); ok && key != "" {
+		if fields, known := h.records[recordKey(obj)]; known {
+			return fieldNamed(fields, key)
+		}
+	}
+	return h.fieldAt(path)
+}
+
 // fieldAt is the Field a path names, through the children of the
-// containers on the way (a Fieldset's record, a row's Fields); nil when none.
+// containers on the way (a Fieldset's record, a row's Fields — a linked
+// Virtual Table's Row Spec is its children once resolved); nil when none,
+// and for a path into a Block, whose Fields its _type decides.
 func (h *templateHelpers) fieldAt(path string) *Field {
 	if path == "" {
 		return nil
@@ -556,13 +633,7 @@ func (h *templateHelpers) fieldAt(path string) *Field {
 	fields := h.fields
 	var found *Field
 	for _, segment := range strings.Split(path, "/") {
-		found = nil
-		for i := range fields {
-			if !markerTypes[fields[i].FieldType] && fields[i].Config.APIAccessor == segment {
-				found = &fields[i]
-				break
-			}
-		}
+		found = fieldNamed(fields, segment)
 		if found == nil {
 			return nil
 		}
@@ -572,17 +643,17 @@ func (h *templateHelpers) fieldAt(path string) *Field {
 }
 
 // plain is a value as one line of plain text: a rich_text document's
-// reading text, through the Text Type of the Field the path names when it is
-// known, its blocks separated by a space; a string as it is, a line break a
-// space (a textarea's). Unset reads as "".
-func (h *templateHelpers) plain(path string, v any) (string, error) {
+// reading text, through the Text Type of its Field f when it is known, its
+// blocks separated by a space; a string as it is, a line break a space (a
+// textarea's). Unset reads as "".
+func (h *templateHelpers) plain(f *Field, v any) (string, error) {
 	switch x := v.(type) {
 	case nil:
 		return "", nil
 	case string:
 		return oneLine(x), nil
 	case map[string]any:
-		if f := h.fieldAt(path); f != nil && f.FieldType == "rich_text" {
+		if f != nil && f.FieldType == "rich_text" {
 			return oneLine(richTextText(*f, nil, x, h.parts)), nil
 		}
 		var symbols vocabulary.SymbolSet
@@ -601,14 +672,13 @@ func oneLine(text string) string {
 	return strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ").Replace(text)
 }
 
-// label is the Option Label of a key, and of a list of keys their labels in
-// the Options' order. A key no Option has reads as "", as it yields no text
-// (choiceText). Unset reads as "".
-func (h *templateHelpers) label(path string, v any) (any, error) {
+// label is the Option Label of a key of its Field f's, at path, and of a list
+// of keys their labels in the Options' order. A key no Option has reads as
+// "", as it yields no text (choiceText). Unset reads as "".
+func (h *templateHelpers) label(path string, f *Field, v any) (any, error) {
 	if v == nil || v == "" {
 		return "", nil
 	}
-	f := h.fieldAt(path)
 	if f == nil {
 		return nil, errors.New("label: its argument is no choice Field's value")
 	}
