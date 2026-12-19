@@ -236,6 +236,32 @@
 			"validations": []
 		},
 		{
+			"id": "computed_text",
+			"since": "0.18.0",
+			"settings_schema": {
+				"type": "object",
+				"properties": {
+					"template": {
+						"type": "string",
+						"minLength": 1
+					}
+				},
+				"required": [
+					"template"
+				],
+				"additionalProperties": false
+			},
+			"positions": [
+				"root"
+			],
+			"consumers": [
+				"blueprint"
+			],
+			"pins": [],
+			"has_text": true,
+			"validations": []
+		},
+		{
 			"id": "date",
 			"since": "0.18.0",
 			"settings_schema": {

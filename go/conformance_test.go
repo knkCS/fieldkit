@@ -23,6 +23,7 @@ const conformanceDir = "../conformance"
 var operations = []string{ //nolint:gochecknoglobals
 	"validateSpec", "validateValue", "validateValueAdmittingAnnotations", "resolve", "pins", "validateResolvedSpec", "edges", "texts",
 	"compare", "merge", "mergeAdmittingAnnotations", "annotationOnly", "openSuggestion", "removeCommentAnchors",
+	"compute",
 }
 
 type expectedError struct {
@@ -171,6 +172,8 @@ func TestConformance(t *testing.T) {
 					runOpenSuggestion(t, fx, raw)
 				case "removeCommentAnchors":
 					runRemoveCommentAnchors(t, fx, raw)
+				case "compute":
+					runCompute(t, fx, raw)
 				default:
 					t.Errorf("unknown operation %q (this runner implements %v)", op, operations)
 				}

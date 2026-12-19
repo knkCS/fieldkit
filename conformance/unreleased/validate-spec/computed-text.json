@@ -1,0 +1,244 @@
+{
+	"description": "A computed_text (Template Text, ADR-0034) takes one setting, template, a non-empty string — Unset, empty, not a string or beside another key it is refused — has text for config.search to weigh, and sits at the Spec's top level only: below it, in a Group's or Fieldset's children (which pass the root Position on), a Virtual Table's row, a Block Type or a Reference Spec, it is invalid_position. Whether the template parses is Go's later rule, not this fixture's",
+	"spec": [
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "title",
+				"api_accessor": "title",
+				"required": false,
+				"instructions": "",
+				"search": "A"
+			},
+			"settings": {
+				"template": "{{.court}}, {{.number}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "no_settings",
+				"api_accessor": "no_settings",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "empty",
+				"api_accessor": "empty",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "not_a_string",
+				"api_accessor": "not_a_string",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": 3
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "extra",
+				"api_accessor": "extra",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{.a}}",
+				"mode": "go"
+			},
+			"system": false
+		},
+		{
+			"field_type": "group",
+			"config": {
+				"name": "authors",
+				"api_accessor": "authors",
+				"required": false,
+				"instructions": ""
+			},
+			"children": [
+				{
+					"field_type": "computed_text",
+					"config": {
+						"name": "in_group",
+						"api_accessor": "in_group",
+						"required": false,
+						"instructions": ""
+					},
+					"settings": {
+						"template": "{{.a}}"
+					},
+					"system": false
+				}
+			],
+			"system": false
+		},
+		{
+			"field_type": "fieldset",
+			"config": {
+				"name": "info",
+				"api_accessor": "info",
+				"required": false,
+				"instructions": ""
+			},
+			"children": [
+				{
+					"field_type": "computed_text",
+					"config": {
+						"name": "in_fieldset",
+						"api_accessor": "in_fieldset",
+						"required": false,
+						"instructions": ""
+					},
+					"settings": {
+						"template": "{{.a}}"
+					},
+					"system": false
+				}
+			],
+			"system": false
+		},
+		{
+			"field_type": "virtual_table",
+			"config": {
+				"name": "rows",
+				"api_accessor": "rows",
+				"required": false,
+				"instructions": ""
+			},
+			"children": [
+				{
+					"field_type": "computed_text",
+					"config": {
+						"name": "in_row",
+						"api_accessor": "in_row",
+						"required": false,
+						"instructions": ""
+					},
+					"settings": {
+						"template": "{{.a}}"
+					},
+					"system": false
+				}
+			],
+			"system": false
+		},
+		{
+			"field_type": "blocks",
+			"config": {
+				"name": "content",
+				"api_accessor": "content",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"allowed_blocks": [
+					{
+						"type": "quote",
+						"name": "Quote",
+						"fields": [
+							{
+								"field_type": "computed_text",
+								"config": {
+									"name": "in_block",
+									"api_accessor": "in_block",
+									"required": false,
+									"instructions": ""
+								},
+								"settings": {
+									"template": "{{.a}}"
+								},
+								"system": false
+							}
+						]
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "reference",
+			"config": {
+				"name": "related",
+				"api_accessor": "related",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"spec": [
+					{
+						"field_type": "computed_text",
+						"config": {
+							"name": "in_reference",
+							"api_accessor": "in_reference",
+							"required": false,
+							"instructions": ""
+						},
+						"settings": {
+							"template": "{{.a}}"
+						},
+						"system": false
+					}
+				]
+			},
+			"system": false
+		}
+	],
+	"expect": {
+		"validateSpec": [
+			{
+				"path": "/no_settings/settings/template",
+				"code": "invalid_setting"
+			},
+			{
+				"path": "/empty/settings/template",
+				"code": "invalid_setting"
+			},
+			{
+				"path": "/not_a_string/settings/template",
+				"code": "invalid_setting"
+			},
+			{
+				"path": "/extra/settings/mode",
+				"code": "unknown_setting"
+			},
+			{
+				"path": "/authors/children/in_group",
+				"code": "invalid_position"
+			},
+			{
+				"path": "/info/children/in_fieldset",
+				"code": "invalid_position"
+			},
+			{
+				"path": "/rows/children/in_row",
+				"code": "invalid_position"
+			},
+			{
+				"path": "/content/settings/allowed_blocks/0/fields/in_block",
+				"code": "invalid_position"
+			},
+			{
+				"path": "/related/settings/spec/in_reference",
+				"code": "invalid_position"
+			}
+		]
+	}
+}

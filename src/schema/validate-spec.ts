@@ -1,4 +1,5 @@
 import { blockTypeSpecs, duplicateBlockTypes } from "./block-types";
+import { isComputedField } from "./computed";
 import {
 	CONDITION_OPERATORS,
 	conditionOf,
@@ -624,7 +625,11 @@ function checkFields(
 		const segments = [...list, accessor];
 		const path = toPath(segments);
 		const plugin = plugins.get(field.field_type);
-		if (plugin && !allowedInPosition(plugin, position)) {
+		// A Template Text sits at the Spec's top level, not merely in the
+		// `root` Position a Group or Fieldset at the root passes on to its
+		// children: `.` in its template is the Content's own data (ADR-0034).
+		const belowTop = isComputedField(field) && list.length > 0;
+		if (plugin && (!allowedInPosition(plugin, position) || belowTop)) {
 			fieldErrors.push({
 				accessor,
 				code: "invalid_position",

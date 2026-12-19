@@ -43,6 +43,9 @@ export {
 	OPTION_KEY_PATTERN,
 	optionKeyFromLabel,
 } from "./choice-options";
+// Builder API
+// Template Text (ADR-0034): the types whose value the server sets
+export { COMPUTED_TEXT, isComputedField } from "./computed";
 // Whether a Field applies by its Condition (ADR-0032): the one evaluator the
 // form, read mode and validation share
 export { conditionHolds } from "./condition";
@@ -56,7 +59,6 @@ export {
 	valueText,
 } from "./content-walk";
 export type { DefineSpecOptions, SpecDefinition } from "./define-spec";
-// Builder API
 export { defineSpec } from "./define-spec";
 export type {
 	ArraySettings,
@@ -65,6 +67,7 @@ export type {
 	CheckboxesSettings,
 	CodeSettings,
 	ColorSettings,
+	ComputedTextSettings,
 	DateSettings,
 	EmailSettings,
 	FieldsetSettings,
@@ -98,6 +101,7 @@ export {
 	codePlugin,
 	colorPlugin,
 	complexTextFieldTypes,
+	computedTextPlugin,
 	createReferencePlugin,
 	datePlugin,
 	emailPlugin,

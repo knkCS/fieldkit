@@ -1,0 +1,70 @@
+{
+	"description": "Compute overwrites whatever value the data holds for a computed_text — a client's, an importer's, an earlier save's — and a rendering that is empty removes the key, Unset being stored as absent (ADR-0021); a computed_text reads every computed_text as empty, the value sent for it included, so no rendering waits on another (ADR-0034)",
+	"spec": [
+		{
+			"field_type": "text",
+			"config": {
+				"name": "journal",
+				"api_accessor": "journal",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "title",
+				"api_accessor": "title",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{.journal}} 2026/14"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "empty",
+				"api_accessor": "empty",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{.missing_too}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "reads_title",
+				"api_accessor": "reads_title",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "<{{.title}}>"
+			},
+			"system": false
+		}
+	],
+	"data": {
+		"journal": "BayVBl",
+		"title": "typed by hand",
+		"empty": "sent",
+		"reads_title": "sent"
+	},
+	"expect": {
+		"compute": {
+			"data": {
+				"journal": "BayVBl",
+				"title": "BayVBl 2026/14",
+				"reads_title": "<>"
+			},
+			"warnings": []
+		}
+	}
+}

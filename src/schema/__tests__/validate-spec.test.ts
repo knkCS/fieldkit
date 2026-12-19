@@ -362,7 +362,10 @@ describe("validateSpec — Field Types and settings", () => {
 
 	it("accepts every built-in type's defaultSettings", () => {
 		const fields = builtInFieldTypes
-			.filter((p) => p.settingsSchema)
+			// A Template Text has no default template: a new one is
+			// incomplete until its author writes one, and validateSpec says so
+			// (ADR-0034).
+			.filter((p) => p.settingsSchema && p.id !== "computed_text")
 			.map((p) => field(p.id, p.id, p.defaultSettings));
 		// Settings errors only: a Virtual Table's defaults declare no Row Spec,
 		// which is a rule across settings and children, not a bad default.

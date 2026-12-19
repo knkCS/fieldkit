@@ -1,0 +1,370 @@
+{
+	"description": "Compute renders each computed_text from its Go template over the data with the helpers beside text/template's built-ins: label a choice's Option Label (a list of keys its labels in Option order, through a pipe, in a range, in the value's order), date a date or a date-time with a Go layout, join a list, plain a rich_text document's text with its blocks separated by a space and a textarea's lines joined by a space (ADR-0034)",
+	"spec": [
+		{
+			"field_type": "select",
+			"config": {
+				"name": "court",
+				"api_accessor": "court",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"options": [
+					{
+						"key": "bverfg",
+						"label": "BVerfG"
+					},
+					{
+						"key": "bgh",
+						"label": "BGH"
+					},
+					{
+						"key": "bverwg",
+						"label": "BVerwG"
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "date",
+			"config": {
+				"name": "decided",
+				"api_accessor": "decided",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "docket",
+				"api_accessor": "docket",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "text",
+			"config": {
+				"name": "stamp",
+				"api_accessor": "stamp",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "list",
+			"config": {
+				"name": "keywords",
+				"api_accessor": "keywords",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "checkboxes",
+			"config": {
+				"name": "courts",
+				"api_accessor": "courts",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"options": [
+					{
+						"key": "bverfg",
+						"label": "BVerfG"
+					},
+					{
+						"key": "bgh",
+						"label": "BGH"
+					},
+					{
+						"key": "bverwg",
+						"label": "BVerwG"
+					}
+				]
+			},
+			"system": false
+		},
+		{
+			"field_type": "rich_text",
+			"config": {
+				"name": "summary",
+				"api_accessor": "summary",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"text_type": "plain@1"
+			},
+			"system": false
+		},
+		{
+			"field_type": "textarea",
+			"config": {
+				"name": "notes",
+				"api_accessor": "notes",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "number",
+			"config": {
+				"name": "issue",
+				"api_accessor": "issue",
+				"required": false,
+				"instructions": ""
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "title",
+				"api_accessor": "title",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{label .court}}, {{date \"02.01.2006\" .decided}} – {{.docket}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "piped",
+				"api_accessor": "piped",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{.court | label}} {{.decided | date \"2.1.06\"}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "stamped",
+				"api_accessor": "stamped",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{date \"02.01.2006 15:04\" .stamp}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "keyword_line",
+				"api_accessor": "keyword_line",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{join \", \" .keywords}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "court_line",
+				"api_accessor": "court_line",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{label .courts | join \" / \"}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "court_range",
+				"api_accessor": "court_range",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{range .courts}}[{{label .}}]{{end}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "summary_line",
+				"api_accessor": "summary_line",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{plain .summary}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "notes_line",
+				"api_accessor": "notes_line",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "{{plain .notes}}"
+			},
+			"system": false
+		},
+		{
+			"field_type": "computed_text",
+			"config": {
+				"name": "number_line",
+				"api_accessor": "number_line",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"template": "Heft {{.issue}}"
+			},
+			"system": false
+		}
+	],
+	"releases": {
+		"text_type": {
+			"plain@1": {
+				"minimumVocabularyVersion": "0.1.0",
+				"nodes": {
+					"doc": {
+						"options": {}
+					},
+					"textWrapper": {
+						"options": {}
+					},
+					"text": {
+						"options": {}
+					}
+				},
+				"marks": {}
+			}
+		}
+	},
+	"data": {
+		"court": "bverfg",
+		"decided": "2026-01-02",
+		"docket": "1 BvR 1/26",
+		"stamp": "2026-03-04T05:06:07+01:00",
+		"keywords": [
+			"Grundrecht",
+			"Eilantrag"
+		],
+		"courts": [
+			"bgh",
+			"bverfg"
+		],
+		"summary": {
+			"type": "doc",
+			"content": [
+				{
+					"type": "textWrapper",
+					"attrs": {
+						"id": "a"
+					},
+					"content": [
+						{
+							"type": "text",
+							"text": "Eins."
+						}
+					]
+				},
+				{
+					"type": "textWrapper",
+					"attrs": {
+						"id": "b"
+					},
+					"content": [
+						{
+							"type": "text",
+							"text": "Zwei."
+						}
+					]
+				}
+			]
+		},
+		"notes": "Erste Zeile\nZweite Zeile",
+		"issue": 14
+	},
+	"expect": {
+		"compute": {
+			"data": {
+				"court": "bverfg",
+				"decided": "2026-01-02",
+				"docket": "1 BvR 1/26",
+				"stamp": "2026-03-04T05:06:07+01:00",
+				"keywords": [
+					"Grundrecht",
+					"Eilantrag"
+				],
+				"courts": [
+					"bgh",
+					"bverfg"
+				],
+				"summary": {
+					"type": "doc",
+					"content": [
+						{
+							"type": "textWrapper",
+							"attrs": {
+								"id": "a"
+							},
+							"content": [
+								{
+									"type": "text",
+									"text": "Eins."
+								}
+							]
+						},
+						{
+							"type": "textWrapper",
+							"attrs": {
+								"id": "b"
+							},
+							"content": [
+								{
+									"type": "text",
+									"text": "Zwei."
+								}
+							]
+						}
+					]
+				},
+				"notes": "Erste Zeile\nZweite Zeile",
+				"issue": 14,
+				"title": "BVerfG, 02.01.2026 – 1 BvR 1/26",
+				"piped": "BVerfG 2.1.26",
+				"stamped": "04.03.2026 05:06",
+				"keyword_line": "Grundrecht, Eilantrag",
+				"court_line": "BVerfG / BGH",
+				"court_range": "[BGH][BVerfG]",
+				"summary_line": "Eins. Zwei.",
+				"notes_line": "Erste Zeile Zweite Zeile",
+				"number_line": "Heft 14"
+			},
+			"warnings": []
+		}
+	}
+}

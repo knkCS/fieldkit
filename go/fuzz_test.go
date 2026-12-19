@@ -148,8 +148,8 @@ func FuzzResolve(f *testing.F) {
 	})
 }
 
-// FuzzValue: ValidateValue, ValidateResolvedValue, Edges, Texts and MintIDs
-// never panic, whatever the Spec and the data — Edges and Texts included,
+// FuzzValue: ValidateValue, ValidateResolvedValue, Edges, Texts, Compute and
+// MintIDs never panic, whatever the Spec and the data — Edges and Texts included,
 // though they are meant for data ValidateValue accepted.
 func FuzzValue(f *testing.F) {
 	fixtures := fuzzFixtures(f)
@@ -190,6 +190,7 @@ func FuzzValue(f *testing.F) {
 		_ = ValidateResolvedValue(resolved, data, targets)
 		_, _ = Edges(resolved, data, targets)
 		_, _ = Texts(resolved, data, targets)
+		_, _ = Compute(resolved, data)
 	})
 }
 

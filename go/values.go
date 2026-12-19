@@ -169,7 +169,9 @@ func validateFields(fields []Field, record map[string]any, path string, errs *va
 		// Field whose Condition does not hold in its record is one (ADR-0032):
 		// a value left behind on it is still checked, and no error.
 		hidden := errs.ctx.inHidden() || isHidden(f) || !conditionHolds(f, record, fields)
-		if hidden {
+		// A Template Text is never required either (ADR-0034): a template
+		// that cannot render stores Unset, and the save must go through.
+		if hidden || computedTypes[f.FieldType] {
 			f.Config.Required = false
 		}
 		container, isContainer := containerRuleFor(f.FieldType)

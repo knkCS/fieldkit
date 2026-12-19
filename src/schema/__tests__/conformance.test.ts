@@ -42,10 +42,16 @@ const OPERATIONS = [
 ];
 
 /** The operations only Go implements: versionkit's Compare and Merge (#213),
- * strict or of a working value, which no TS code performs. This runner recognises them, so a fixture holding
+ * strict or of a working value, which no TS code performs, and `compute`, a
+ * Template Text's rendering, which only Go does (ADR-0034). This runner recognises them, so a fixture holding
  * them is not unknown, and runs nothing for them — the one deliberate
  * exception to "no fixture is skipped by one runner alone". */
-const GO_ONLY_OPERATIONS = ["compare", "merge", "mergeAdmittingAnnotations"];
+const GO_ONLY_OPERATIONS = [
+	"compare",
+	"merge",
+	"mergeAdmittingAnnotations",
+	"compute",
+];
 
 /** The operations one fixture marks Go-only in its `goOnly`: TS implements
  * them, but not for what this fixture holds — rich text knkeditor reads,

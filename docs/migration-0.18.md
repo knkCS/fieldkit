@@ -38,6 +38,18 @@ Settings are strict (ADR-0018): a key a type does not declare is
   `invalid_setting`.
 - **Positions:** `positions` gains `block_type` on every Catalogue type
   (#209).
+- **New core type `computed_text`, the Template Text** (ADR-0034, #564): its
+  one setting, `template`, a Go `text/template` source, is required and
+  non-empty; its value is that template rendered over the Content's data by
+  Go's `Compute`, never typed in. It sits at the Spec's top level only — in
+  a root Group's or Fieldset's children too it is `invalid_position`. It is
+  hidden, read-only and never required by its type, whatever `config` says:
+  the form, read mode, the field search and the table show nothing of it,
+  and `isComputedField` (`/schema`) tells such a Field. Its text is its value
+  (`texts`, `Texts`), and Compare reads it as any Field. It is not the
+  publishing type `template_text`, which is unchanged. The template's own
+  rules (parsing, paths, helper arguments) are Go's `ValidateSpec`'s, coming
+  in #565; TS checks only the setting (ADR-0034, departing from ADR-0018).
 - **Conditions are checked** (ADR-0032, #463): a `config.condition` naming no
   sibling, a Marker or a container, or its own Field, with an operator outside
   `eq`, `neq`, `in`, `not_in` and `exists`, a `value` that does not fit the
@@ -670,6 +682,20 @@ dependencies unless you use it yourself. fieldkit's own API is unchanged.
   ending with an interjection, a paragraph of several parts, and `attributes`
   on `customSymbol` and `imageCaption`. Every value 0.1.0 accepted is still
   accepted; Texts read the new nodes' text as knkeditor does.
+- **New: `Compute(resolved, data)`** and `(*Catalogue).Compute` (ADR-0034,
+  #564): the data with every top-level `computed_text` set to its template
+  rendered over it — `text/template` with the helpers `plain` (rich text's
+  reading text, blocks separated by a space; a text's or textarea's value on
+  one line), `label` (an Option Label), `date "<layout>"` and
+  `join "<sep>"` — overwriting any value sent for it, and `[]Warning`. An
+  Unset Field reads as empty and is false in `if`/`with`, never
+  `<no value>`. A rendering past `ComputeTimeout` (100 ms) or
+  `ComputeMaxLength` (1,000 characters), or one that fails, leaves the Field
+  Unset with a `Warning{Path, Code, Message}` — `compute_timeout`,
+  `compute_too_long`, `compute_failed` — and never fails the call. A
+  Consumer calls it on every write that makes a Revision, before
+  `ValidateValue`; a merge recomputes on the merged data. `ValidateValue`
+  never reports a `computed_text` `required`.
 - **`CodeMissingSetting`** (#366), reported by `ValidateResolvedSpec` only.
 - **`CodeInvalidCondition`** (ADR-0032, #464): `ValidateSpec` and
   `ValidateResolvedSpec` check every `config.condition` as TS's
@@ -707,6 +733,7 @@ Codes only ever grow (ADR-0019); these are new in 0.18.
 | Value | `too_deep`, `missing_id`, `duplicate_id` | #211 |
 | Value | `invalid_rich_text` — at the Field path plus knkeditor's pointer, knkeditor's code in `params.code` | #216 |
 | Value | `unknown_command`, `invalid_ti_set` | #221 |
+| Compute | `compute_timeout`, `compute_too_long`, `compute_failed` — a `Warning`'s `Code`, never an error | #564 |
 
 `invalid_position` and `too_many_bytes` are the names #223 D7 settled on:
 #209 and #210 shipped them as `position` and `too_large`, and #284 renamed
