@@ -2,6 +2,7 @@ package fieldkit
 
 import (
 	"encoding/json"
+	"fmt"
 	"runtime"
 	"strings"
 	"testing"
@@ -88,14 +89,31 @@ func TestComputeStopsARenderingPastItsTime(t *testing.T) {
 		{"field_type": "computed_text", "config": {"name": "slow", "api_accessor": "slow", "required": false, "instructions": ""},
 		 "settings": {"template": "{{range $.l}}{{range $.l}}{{range $.l}}{{range $.l}}{{end}}{{end}}{{end}}{{end}}"}, "system": false}
 	]`)
+	assertComputeTimesOutAndStops(t, resolved, `{"l": [`+strings.Join(items, ",")+`]}`, "/slow")
+}
+
+// assertComputeTimesOutAndStops computes data whose one Template Text, at
+// path, renders past its time: Compute answers when the time is up, leaves
+// the Field empty with compute_timeout, and the abandoned rendering's goroutine
+// ends soon after.
+func assertComputeTimesOutAndStops(t *testing.T, resolved *ResolvedSpec, data, path string) {
+	t.Helper()
 	before := runtime.NumGoroutine()
 	start := time.Now()
-	_, warnings := Compute(resolved, json.RawMessage(`{"l": [`+strings.Join(items, ",")+`]}`))
+	got, warnings := Compute(resolved, json.RawMessage(data))
 	if elapsed := time.Since(start); elapsed > ComputeTimeout+time.Second {
 		t.Errorf("Compute took %s", elapsed)
 	}
-	if len(warnings) != 1 || warnings[0].Code != WarningComputeTimeout || warnings[0].Path != "/slow" {
-		t.Fatalf("warnings = %v, want compute_timeout at /slow", warnings)
+	if len(warnings) != 1 || warnings[0].Code != WarningComputeTimeout || warnings[0].Path != path {
+		t.Fatalf("warnings = %v, want compute_timeout at %s", warnings, path)
+	}
+	// "" is Unset, and Unset is stored as absent (ADR-0021).
+	var values map[string]any
+	if err := json.Unmarshal(got, &values); err != nil {
+		t.Fatalf("Compute = %s: %v", got, err)
+	}
+	if v, ok := values[strings.TrimPrefix(path, "/")]; ok {
+		t.Errorf("Compute left %s = %v, want it empty", path, v)
 	}
 	deadline := time.Now().Add(2 * time.Second)
 	for runtime.NumGoroutine() > before && time.Now().Before(deadline) {
@@ -104,6 +122,25 @@ func TestComputeStopsARenderingPastItsTime(t *testing.T) {
 	if n := runtime.NumGoroutine(); n > before {
 		t.Errorf("%d goroutines, %d before: the rendering did not stop", n, before)
 	}
+}
+
+// A template that only calls templates prints nothing, ranges over nothing
+// and calls no helper, and text/template's depth limit stops only one that
+// goes deep: a chain of defines each calling the next twice stays shallow and
+// fans out, 2^40 calls. Its rendering stops all the same, because every
+// template's body ticks (fieldkit#577).
+func TestComputeStopsARenderingThatOnlyRecursesThroughTemplateCalls(t *testing.T) {
+	var chain strings.Builder
+	for i := range 40 {
+		fmt.Fprintf(&chain, `{{define \"t%d\"}}{{template \"t%d\" .}}{{template \"t%d\" .}}{{end}}`, i, i+1, i+1)
+	}
+	chain.WriteString(`{{define \"t40\"}}{{end}}`)
+	chain.WriteString(`{{template \"t0\" .}}`)
+	resolved := computeSpec(t, `[
+		{"field_type": "computed_text", "config": {"name": "loop", "api_accessor": "loop", "required": false, "instructions": ""},
+		 "settings": {"template": "`+chain.String()+`"}, "system": false}
+	]`)
+	assertComputeTimesOutAndStops(t, resolved, `{"loop": "sent"}`, "/loop")
 }
 
 func TestComputedTypesAreInTheCatalogueAtTheRootOnly(t *testing.T) {

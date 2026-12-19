@@ -297,8 +297,8 @@ var (
 const textFunc = "_fieldkit_text"
 
 // tickFunc is the function renderTemplate calls at the start of every range
-// iteration, so a rendering past its time stops even while it prints
-// nothing.
+// iteration and of every template's body, so a rendering past its
+// time stops even while it prints nothing.
 const tickFunc = "_fieldkit_tick"
 
 // renderTemplate renders one template over view, or says why it could not.
@@ -317,6 +317,14 @@ func renderTemplate(source string, view map[string]any, helpers *templateHelpers
 			if t.Name() == tmpl.Name() {
 				at = scope{dot: []string{}, rooted: true}
 			}
+			// Every template's body ticks, the main one's too: a template
+			// that only calls templates prints nothing, ranges over nothing
+			// and calls no helper, and text/template's depth limit stops
+			// only one that goes deep. A chain of defines each calling the
+			// next twice stays shallow and fans out — forty of them are 2^40
+			// calls — so without a tick an abandoned rendering would never
+			// notice it was cancelled (fieldkit#577).
+			t.Tree.Root.Nodes = slices.Insert(t.Tree.Root.Nodes, 0, parse.Node(tickAction()))
 			rewriteList(t.Tree.Root, at)
 		}
 	}
@@ -336,8 +344,8 @@ func renderTemplate(source string, view map[string]any, helpers *templateHelpers
 	select {
 	case err = <-done:
 	case <-timer.C:
-		// The rendering goroutine stops at its next write, helper call or
-		// range iteration; nobody waits for it.
+		// The rendering goroutine stops at its next write, helper call,
+		// range iteration or template call; nobody waits for it.
 		cancelled.Store(true)
 		return "", &Warning{Code: WarningComputeTimeout, Message: fmt.Sprintf("the template rendered longer than %s", ComputeTimeout)}
 	}
@@ -399,7 +407,7 @@ type scope struct {
 }
 
 // rewriteList rewrites the helper calls of a list read at a scope, and makes
-// each range body tick.
+// each range body tick (renderTemplate makes each template's body tick).
 func rewriteList(list *parse.ListNode, at scope) {
 	if list == nil {
 		return
