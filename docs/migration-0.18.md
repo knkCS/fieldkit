@@ -491,6 +491,9 @@ table and the Reference cells' popover that show them (contenthub#967). The
 types are exported from `/schema` and `/renderer`, the defaults from
 `/renderer` (and the Reference cells' from `/table`). A `SpecDataTable`
 outside SpecForm takes them from a `FieldTypeLabelsProvider` around it.
+`FieldTypeLabelsProvider` now merges its labels over those of a provider
+above it, key by key, rather than replacing them, so a SpecForm nested in
+one — `SpecDataTable`'s row drawer — keeps the Consumer's strings.
 `referenceCountProps`, internal to the cells, became the hook
 `useReferenceCountProps(typeId, count)`. Additive; nothing to migrate.
 
