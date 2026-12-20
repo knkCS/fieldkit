@@ -1,16 +1,18 @@
 // src/renderer/fields/virtual-table-row-drawer.tsx
 
-import { Stack, Text } from "@chakra-ui/react";
+import { Box, Stack, Text } from "@chakra-ui/react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { DrawerRoot } from "@knkcs/anker/components";
 import { useEffect, useMemo, useRef } from "react";
 import { FormProvider, useForm } from "react-hook-form";
+import type { RenderReadValue } from "../../schema/plugin";
 import type { Field } from "../../schema/types";
 import { getDefaultValues, specToZodSchema } from "../../schema/zod-builder";
 import { FormConditionRecord } from "../condition-record";
 import { FieldRenderer } from "../field-renderer";
 import { useFieldTypeLabels } from "../field-type-labels";
 import { useFieldKit } from "../provider";
+import { ReadRecordFields } from "../spec-form/read-fields";
 import {
 	DEFAULT_VIRTUAL_TABLE_LABELS,
 	type VirtualTableLabels,
@@ -132,3 +134,61 @@ export function VirtualTableRowDrawer({
 	);
 }
 VirtualTableRowDrawer.displayName = "VirtualTableRowDrawer";
+
+export interface VirtualTableRowViewDrawerProps {
+	/** The resolved Row Spec, hidden columns already dropped. */
+	rowSpec: Field[];
+	/** The row being read. */
+	row: Record<string, unknown>;
+	/** Read mode's own value rendering, as `ReadProps` hands it over: the
+	 * plugin's `readComponent`, else its cell. */
+	renderChild: RenderReadValue;
+	onClose: () => void;
+}
+
+/**
+ * One row of a Virtual Table, read in a drawer — read mode's "View row".
+ *
+ * Its Fields are laid out as read mode lays out any record's (a Group row's, a
+ * Fieldset's), through `ReadRecordFields` and the `renderChild` read mode
+ * handed the table: each value in full, where its cell had one line of
+ * height, and no input anywhere. A Field whose Condition does not hold in
+ * this row is left out, as the edit drawer would not show it (ADR-0032).
+ *
+ * No Save: there is nothing to save. Only the close button, which returns to
+ * the table.
+ */
+export function VirtualTableRowViewDrawer({
+	rowSpec,
+	row,
+	renderChild,
+	onClose,
+}: VirtualTableRowViewDrawerProps) {
+	const labels = useFieldTypeLabels<VirtualTableLabels>(
+		"virtual_table",
+		DEFAULT_VIRTUAL_TABLE_LABELS,
+	);
+	return (
+		<DrawerRoot
+			open
+			onClose={onClose}
+			title={labels.viewRow}
+			closeLabel={labels.close}
+		>
+			<Box data-testid="virtual-table-row-view">
+				{rowSpec.length === 0 ? (
+					<Text fontSize="sm" color="fg.muted">
+						{labels.noRowSpecFields}
+					</Text>
+				) : (
+					<ReadRecordFields
+						fields={rowSpec}
+						record={row}
+						renderChild={renderChild}
+					/>
+				)}
+			</Box>
+		</DrawerRoot>
+	);
+}
+VirtualTableRowViewDrawer.displayName = "VirtualTableRowViewDrawer";

@@ -70,10 +70,21 @@ The component reads its columns from `field.children` — the resolved Row Spec,
 The Field renders as anker's `DataTable`:
 
 - **Columns** are the resolved Row Spec's Fields, each drawn by that Field Type's own `cellComponent` — the same cells `SpecDataTable` uses. A column whose Field is `hidden` is left out.
-- **An actions column** carries *edit* and *delete* per row. It is not rendered at all in read mode.
+- **An actions column** carries *edit* and *delete* per row. It is not rendered at all when the Field is read-only.
 - **Paging** is a slice of the Field's own array, `max_records_per_page` rows at a time. A row's position in the array — not its position on the page — is what edit and delete address, and deleting the last row of the last page falls back to the new last page.
 - **Add row** appends; it disappears once `max_items` rows are stored, and *delete* disappears once only `min_items` are left — the same caps `group` honours.
-- **A drag handle** per row, injected by anker when reordering is offered — that is, everywhere but read mode.
+- **A drag handle** per row, injected by anker when reordering is offered — that is, everywhere but a read-only Field and SpecForm's read mode.
+
+The Row Spec's resolution, the columns, the paging and the empty state live in `virtual-table-table.tsx`, which this Field and its read mode both draw through, so the two cannot drift.
+
+## Read mode
+
+`SpecForm mode="read"` draws a Virtual Table through the plugin's `readComponent`, `VirtualTableReadValue`: the same table, read only, where the cell only counts its rows.
+
+- **The same columns, cells, paging and empty state** as above, read off the stored value directly — read mode has no form (ADR-0030). A linked Row Spec the Consumer did not resolve is self-resolved through the Blueprint Adapter, with the same loading and error lines.
+- **No Add row, no drag handle, no edit or delete.** The actions column holds one action per row, *View row* (`View row {index}`).
+- **View row** opens the row in a drawer, read: every visible Row Spec Field laid out as read mode lays out a record (a Group row's), each value through read mode's own rendering — the plugin's `readComponent`, else its cell — so a long text reads in full. A Field whose Condition does not hold in that row is left out (ADR-0032). No inputs and no Save; *Close* returns to the table.
+- **No rows** — `[]` or absent — shows the table's empty-state line rather than the em dash: the plugin declares `readsUnset`, so read mode hands it an Unset value instead of drawing `—`.
 
 ## Editing a row
 
@@ -168,11 +179,9 @@ cell the same labels.
 | `editRowAction` / `deleteRowAction` / `viewRowAction` | `Edit row {index}` / `Delete row {index}` / `View row {index}` |
 | `actionsHeader` / `issueHeader` | `Actions` / `Issue` |
 | `save` / `cancel` | `Save` / `Cancel` — the drawer's buttons |
+| `close` | `Close` — the View row drawer's one button |
 | `noRowSpecFields` | `This table's Row Spec has no fields.` |
 | `loadingRowSpec` / `rowSpecLoadFailed` / `blueprintAdapterMissing` | the linked Row Spec's status lines |
-
-`viewRow` and `viewRowAction` are declared ahead of the read-mode table that
-shows them (contenthub#967).
 
 ## Known Limitations
 
@@ -237,3 +246,21 @@ When the adapter's `getSchema` is slow or pending, the table shows its loading s
 When no blueprint adapter is configured, the field shows a "Blueprint adapter not configured" message.
 
 <Canvas of={Stories.NoAdapter} />
+
+### Read Mode
+
+SpecForm's read mode: the same table, paged, with *View row* opening a row read in a drawer.
+
+<Canvas of={Stories.ReadMode} />
+
+### Read Mode, Linked Row Spec
+
+The Row Spec self-resolved through the Blueprint Adapter, for display.
+
+<Canvas of={Stories.ReadModeLinked} />
+
+### Read Mode, Empty
+
+No rows read as the empty-state line, not an em dash.
+
+<Canvas of={Stories.ReadModeEmpty} />
