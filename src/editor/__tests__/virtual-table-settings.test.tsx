@@ -185,9 +185,10 @@ describe("VirtualTableSettingsEditor — authoring an embedded Row Spec", () => 
 
 		await user.click(screen.getByLabelText("Add row field"));
 
-		// A flat value type is on offer…
+		// A flat value type is on offer, and a Reference Tree, whose cell names
+		// or counts it and whose row drawer edits it (#599, ADR-0017 amended)…
 		expect(await screen.findByTestId("type-option-text")).toBeInTheDocument();
-		for (const id of ["single_reference", "media", "lookup"]) {
+		for (const id of ["single_reference", "reference", "media", "lookup"]) {
 			expect(screen.getByTestId(`type-option-${id}`)).toBeInTheDocument();
 		}
 		// …and neither a container nor a Marker is: a second level under one
@@ -199,7 +200,6 @@ describe("VirtualTableSettingsEditor — authoring an embedded Row Spec", () => 
 			"array",
 			"blocks",
 			"list",
-			"reference",
 			"section",
 			"card",
 			"rich_text",

@@ -150,11 +150,13 @@ describe("validateSpec — a Virtual Table's Row Spec (ADR-0017)", () => {
 		expect(codes([lineItems({ columns })])).toContain("invalid_position");
 	});
 
-	it("accepts every flat value type ADR-0017 allows as a column", () => {
+	it("accepts every type ADR-0017 allows as a column", () => {
 		const columns = builtInFieldTypes
 			.filter((plugin) => plugin.positions?.includes("row"))
 			.map((plugin) => field(plugin.id, `col_${plugin.id}`));
-		expect(columns).toHaveLength(17);
+		// The flat value types, and `reference`, ADR-0017's one exception (#599).
+		expect(columns).toHaveLength(18);
+		expect(columns.map((c) => c.field_type)).toContain("reference");
 		const result = validateSpec([lineItems({ columns })], plugins);
 		expect(result.fieldErrors).toEqual([]);
 		expect(result.valid).toBe(true);
