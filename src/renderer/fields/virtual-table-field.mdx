@@ -132,6 +132,48 @@ z.array(z.record(z.unknown()))
 
 Renders a row count via `VirtualTableCell` (e.g. "5 rows", "1 row", "0 rows"). Shows an em-dash for null values.
 
+## Labels
+
+Every string the table, its row drawer and its cell show comes from SpecForm's
+`labels.fieldTypes.virtual_table` (`VirtualTableLabels`, fieldkit#306), English
+by default (`DEFAULT_VIRTUAL_TABLE_LABELS`); a key left out keeps its English.
+`{index}` in a row action's accessible name is the row's place in the whole
+array, from 1. Around a `SpecDataTable`, `FieldTypeLabelsProvider` hands the
+cell the same labels.
+
+```tsx
+<SpecForm
+  schema={schema}
+  labels={{
+    fieldTypes: {
+      virtual_table: {
+        rowSingular: "Zeile",
+        rowPlural: "Zeilen",
+        empty: "Keine Zeilen.",
+        addRow: "Zeile hinzufügen",
+        editRowAction: "Zeile {index} bearbeiten",
+      },
+    },
+  }}
+/>
+```
+
+| Key | English |
+|-----|---------|
+| `rowSingular` / `rowPlural` | `row` / `rows` — the cell's count words |
+| `empty` | `No rows yet.` |
+| `addRow` | `Add row` — the button |
+| `addRowTitle` / `editRowTitle` | `Add row` / `Edit row` — the drawer's title |
+| `viewRow` | `View row` — the read-mode row action and its drawer's title |
+| `editRowAction` / `deleteRowAction` / `viewRowAction` | `Edit row {index}` / `Delete row {index}` / `View row {index}` |
+| `actionsHeader` / `issueHeader` | `Actions` / `Issue` |
+| `save` / `cancel` | `Save` / `Cancel` — the drawer's buttons |
+| `noRowSpecFields` | `This table's Row Spec has no fields.` |
+| `loadingRowSpec` / `rowSpecLoadFailed` / `blueprintAdapterMissing` | the linked Row Spec's status lines |
+
+`viewRow` and `viewRowAction` are declared ahead of the read-mode table that
+shows them (contenthub#967).
+
 ## Known Limitations
 
 - **No reordering across pages** — a row can only be dragged among the rows currently rendered, which is anker's own limit on `onRowReorder`. Moving a row to another page still means editing it there

@@ -22,7 +22,13 @@ import type { FieldProps } from "../../schema/plugin";
 import { mintId } from "../../schema/row-ids";
 import type { Field as FieldDef } from "../../schema/types";
 import { getCellForFieldType } from "../../table/get-cell-for-type";
+import { useFieldTypeLabels } from "../field-type-labels";
 import { useFieldKit } from "../provider";
+import {
+	DEFAULT_VIRTUAL_TABLE_LABELS,
+	rowActionLabel,
+	type VirtualTableLabels,
+} from "./virtual-table-labels";
 import { VirtualTableRowDrawer } from "./virtual-table-row-drawer";
 import {
 	absoluteRowIndex,
@@ -66,6 +72,10 @@ export function VirtualTableField({
 	readOnly,
 }: FieldProps<VirtualTableSettings>) {
 	const { adapters } = useFieldKit();
+	const labels = useFieldTypeLabels<VirtualTableLabels>(
+		"virtual_table",
+		DEFAULT_VIRTUAL_TABLE_LABELS,
+	);
 	const { config } = field;
 	const accessor = config.api_accessor;
 	const blueprintAdapter = adapters.blueprint;
@@ -138,13 +148,13 @@ export function VirtualTableField({
 		>
 			{() => {
 				if (!isResolved && blueprintId && !blueprintAdapter) {
-					return <StatusText>Blueprint adapter not configured</StatusText>;
+					return <StatusText>{labels.blueprintAdapterMissing}</StatusText>;
 				}
 				if (status === "loading") {
-					return <StatusText>Loading table schema...</StatusText>;
+					return <StatusText>{labels.loadingRowSpec}</StatusText>;
 				}
 				if (status === "error") {
-					return <StatusText>Failed to load schema</StatusText>;
+					return <StatusText>{labels.rowSpecLoadFailed}</StatusText>;
 				}
 
 				return (
@@ -181,6 +191,10 @@ function VirtualTableEditor({
 }: VirtualTableEditorProps) {
 	const { control, trigger } = useFormContext();
 	const { getAllPlugins } = useFieldKit();
+	const labels = useFieldTypeLabels<VirtualTableLabels>(
+		"virtual_table",
+		DEFAULT_VIRTUAL_TABLE_LABELS,
+	);
 	const accessor = field.config.api_accessor;
 	const settings = field.settings;
 
@@ -312,7 +326,7 @@ function VirtualTableEditor({
 			// Accessor is a backend field name, which these cannot collide with.
 			cols.unshift({
 				id: "_row_error",
-				header: "Issue",
+				header: labels.issueHeader,
 				enableSorting: false,
 				cell: ({ row }) => {
 					const messages = messagesFor(rowIndexOf(row.index));
@@ -340,14 +354,14 @@ function VirtualTableEditor({
 		if (!readOnly) {
 			cols.push({
 				id: "_actions",
-				header: "Actions",
+				header: labels.actionsHeader,
 				enableSorting: false,
 				cell: ({ row }) => {
 					const index = rowIndexOf(row.index);
 					return (
 						<Flex gap="1" justify="flex-end">
 							<IconButton
-								aria-label={`Edit row ${String(index + 1)}`}
+								aria-label={rowActionLabel(labels.editRowAction, index)}
 								size="xs"
 								variant="ghost"
 								onClick={() => setDraft({ index })}
@@ -356,7 +370,7 @@ function VirtualTableEditor({
 							</IconButton>
 							{canRemove && (
 								<IconButton
-									aria-label={`Delete row ${String(index + 1)}`}
+									aria-label={rowActionLabel(labels.deleteRowAction, index)}
 									size="xs"
 									variant="ghost"
 									onClick={() => deleteRow(index)}
@@ -381,6 +395,7 @@ function VirtualTableEditor({
 		readOnly,
 		canRemove,
 		deleteRow,
+		labels,
 	]);
 
 	const draftErrors = useMemo(
@@ -398,7 +413,7 @@ function VirtualTableEditor({
 						onClick={() => setDraft({ index: null })}
 					>
 						<Plus size={16} aria-hidden="true" />
-						Add row
+						{labels.addRow}
 					</Button>
 				</Flex>
 			)}
@@ -410,7 +425,7 @@ function VirtualTableEditor({
 					variant="line"
 					emptyState={
 						<Text fontSize="sm" color="fg.muted">
-							No rows yet.
+							{labels.empty}
 						</Text>
 					}
 					total={rows.length}
@@ -428,7 +443,7 @@ function VirtualTableEditor({
 					rowSpec={rowSpec}
 					initialValues={draft.index == null ? undefined : rows[draft.index]}
 					initialErrors={draftErrors}
-					title={draft.index == null ? "Add row" : "Edit row"}
+					title={draft.index == null ? labels.addRowTitle : labels.editRowTitle}
 					onSave={saveDraft}
 					onCancel={() => setDraft(null)}
 				/>

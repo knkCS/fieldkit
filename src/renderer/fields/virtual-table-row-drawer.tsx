@@ -9,7 +9,12 @@ import type { Field } from "../../schema/types";
 import { getDefaultValues, specToZodSchema } from "../../schema/zod-builder";
 import { FormConditionRecord } from "../condition-record";
 import { FieldRenderer } from "../field-renderer";
+import { useFieldTypeLabels } from "../field-type-labels";
 import { useFieldKit } from "../provider";
+import {
+	DEFAULT_VIRTUAL_TABLE_LABELS,
+	type VirtualTableLabels,
+} from "./virtual-table-labels";
 
 export interface VirtualTableRowDrawerProps {
 	/** The resolved Row Spec — the columns, rendered here as a form. */
@@ -50,6 +55,10 @@ export function VirtualTableRowDrawer({
 }: VirtualTableRowDrawerProps) {
 	const { getAllPlugins } = useFieldKit();
 	const plugins = getAllPlugins();
+	const labels = useFieldTypeLabels<VirtualTableLabels>(
+		"virtual_table",
+		DEFAULT_VIRTUAL_TABLE_LABELS,
+	);
 
 	const resolver = useMemo(
 		() => zodResolver(specToZodSchema(rowSpec, plugins)),
@@ -96,8 +105,8 @@ export function VirtualTableRowDrawer({
 			onClose={onCancel}
 			title={title}
 			onSave={submit}
-			saveLabel="Save"
-			closeLabel="Cancel"
+			saveLabel={labels.save}
+			closeLabel={labels.cancel}
 		>
 			<Stack gap="4" data-testid="virtual-table-row-drawer">
 				{rowLevelError !== undefined && (
@@ -107,7 +116,7 @@ export function VirtualTableRowDrawer({
 				)}
 				{rowSpec.length === 0 ? (
 					<Text fontSize="sm" color="fg.muted">
-						This table's Row Spec has no fields.
+						{labels.noRowSpecFields}
 					</Text>
 				) : (
 					<FormProvider {...methods}>

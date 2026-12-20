@@ -475,6 +475,28 @@ prop (default `true`; `false` hides the grips) and an `insertAdopts` prop
 `projectInsertDepth`'s new `adopting: false` does), and an insert request's
 `commit` keeps a Reference's `children` as its branch.
 
+The built-in `virtual_table`, `reference` and `single_reference` read their
+strings from `labels.fieldTypes` too (#585, fieldkit#306), with today's
+English as the default; a key left out keeps it. `virtual_table`
+(`VirtualTableLabels`, `DEFAULT_VIRTUAL_TABLE_LABELS`): `rowSingular`,
+`rowPlural`, `empty`, `addRow`, `addRowTitle`, `editRowTitle`, `viewRow`,
+`editRowAction`, `deleteRowAction`, `viewRowAction` (`{index}`, the row's
+place from 1), `actionsHeader`, `issueHeader`, `save`, `cancel`,
+`noRowSpecFields`, `loadingRowSpec`, `rowSpecLoadFailed` and
+`blueprintAdapterMissing`. `reference` and `single_reference`, each under its
+own id (`ReferenceCellLabels`, `DEFAULT_REFERENCE_CELL_LABELS`):
+`countSingular`, `countPlural`, `edit` and `popover`. `viewRow`,
+`viewRowAction`, `edit` and `popover` are declared ahead of the read-mode
+table and the Reference cells' popover that show them (contenthub#967). The
+types are exported from `/schema` and `/renderer`, the defaults from
+`/renderer` (and the Reference cells' from `/table`). A `SpecDataTable`
+outside SpecForm takes them from a `FieldTypeLabelsProvider` around it.
+`FieldTypeLabelsProvider` now merges its labels over those of a provider
+above it, key by key, rather than replacing them, so a SpecForm nested in
+one — `SpecDataTable`'s row drawer — keeps the Consumer's strings.
+`referenceCountProps`, internal to the cells, became the hook
+`useReferenceCountProps(typeId, count)`. Additive; nothing to migrate.
+
 ### `@knkcs/fieldkit/publishing`: the Manipulation Tree is editable (#486)
 
 `manipulation_tree` no longer shows its value as JSON: its `fieldComponent` is

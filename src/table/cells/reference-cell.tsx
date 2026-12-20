@@ -1,18 +1,31 @@
 import { CountCell } from "@knkcs/anker/components";
+import { useFieldTypeLabels } from "../../renderer/field-type-labels";
 import type { CellProps } from "../../schema/plugin";
 import { readReferenceTree } from "../../schema/reference-tree";
+import {
+	DEFAULT_REFERENCE_CELL_LABELS,
+	type ReferenceCellLabels,
+} from "./reference-cell-labels";
 
 /**
  * How both Reference cells word a count, so the tree Field and the Single
  * Reference cannot read differently in the same table. Zero is `null` rather
  * than "0 references": an empty cell is the table's own convention for
  * nothing, and every other cell obeys it.
+ *
+ * The words are the cell's type's own labels (`ReferenceCellLabels`), read
+ * under `typeId` — `reference` or `single_reference` — so a Consumer can word
+ * the two alike or not.
  */
-export function referenceCountProps(count: number) {
+export function useReferenceCountProps(typeId: string, count: number) {
+	const labels = useFieldTypeLabels<ReferenceCellLabels>(
+		typeId,
+		DEFAULT_REFERENCE_CELL_LABELS,
+	);
 	return {
 		value: count === 0 ? null : count,
-		singular: "reference",
-		plural: "references",
+		singular: labels.countSingular,
+		plural: labels.countPlural,
 	} as const;
 }
 
@@ -33,6 +46,7 @@ export function ReferenceCell({ value }: CellProps) {
 	// only as well-formed as whatever produced it, and a cell must render the
 	// empty dash rather than throw or print "[object Object]".
 	const count = Array.isArray(value) ? readReferenceTree(value).length : 0;
-	return <CountCell {...referenceCountProps(count)} />;
+	const countProps = useReferenceCountProps("reference", count);
+	return <CountCell {...countProps} />;
 }
 ReferenceCell.displayName = "ReferenceCell";

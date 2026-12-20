@@ -1,5 +1,11 @@
 // @knkcs/fieldkit/schema — Field types, registry, Zod generation, defineSpec()
 
+// The label key types of the built-in types' strings under SpecForm's
+// `labels.fieldTypes` (fieldkit#306), here too so a Consumer types its
+// translations from the package's main entry. Types only: their files import
+// nothing, and the defaults are `/renderer`'s.
+export type { VirtualTableLabels } from "../renderer/fields/virtual-table-labels";
+export type { ReferenceCellLabels } from "../table/cells/reference-cell-labels";
 // The Accessor a name suggests — the editor's preset, shared with blueprinthub
 export { ACCESSOR_MAX_LENGTH, accessorFromName } from "./accessor";
 // Which Consumers can serve a type through their Adapters (advice), ADR-0027
