@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { builtInFieldTypes } from "../../schema/field-types";
 import type { VirtualTableSettings } from "../../schema/field-types/virtual-table";
 import type { Field } from "../../schema/types";
+import { createFakeReferenceAdapter } from "../../test/fake-reference-adapter";
 import type { FieldKitAdapters } from "../adapters";
 import { FieldKitProvider } from "../provider";
 import { SpecForm } from "../spec-form/spec-form";
@@ -269,4 +270,67 @@ export const ReadModeLinked: Story = {
 
 export const ReadModeEmpty: Story = {
 	render: () => <ReadModeStory field={lineItems({}, ROW_SPEC)} rows={[]} />,
+};
+
+/** A Row Spec whose columns point at Contents: one Single Reference, one
+ * Reference Tree. */
+const REFERENCE_ROW_SPEC: Field[] = [
+	rowField("text", "Description", "description"),
+	{
+		...rowField("single_reference", "Author", "author"),
+		settings: { blueprints: [], pin_mode: "none" },
+	},
+	{
+		...rowField("reference", "Sources", "sources"),
+		settings: { blueprints: [], pin_mode: "none" },
+	},
+];
+
+const REFERENCE_ROWS = [
+	{
+		_id: "ref-row-1",
+		description: "Binding",
+		author: { _id: "a1", id: "author-1" },
+		sources: [
+			{ _id: "s1", id: "article-1" },
+			{ _id: "s2", id: "article-2", children: [{ _id: "s3", id: "gone-1" }] },
+		],
+	},
+	{
+		_id: "ref-row-2",
+		description: "Cover",
+		author: { _id: "a2", id: "author-2" },
+		sources: [{ _id: "s4", id: "article-3" }],
+	},
+];
+
+const referenceAdapter = createFakeReferenceAdapter();
+
+/** Reference cells named, the page's names resolved in one `fetch`; the
+ * count of several opens their names, with "Edit" opening the row. */
+export const References: Story = {
+	render: () => (
+		<FieldStoryWrapper
+			fields={[
+				lineItems(
+					{},
+					REFERENCE_ROW_SPEC,
+					"Click a count for its References, then Edit to open the row",
+				),
+			]}
+			defaultValues={{ line_items: REFERENCE_ROWS }}
+			adapters={{ reference: referenceAdapter }}
+		/>
+	),
+};
+
+/** The same in read mode: the popover lists the names and offers no Edit. */
+export const ReadModeReferences: Story = {
+	render: () => (
+		<ReadModeStory
+			field={lineItems({}, REFERENCE_ROW_SPEC)}
+			rows={REFERENCE_ROWS}
+			adapters={{ reference: referenceAdapter }}
+		/>
+	),
 };

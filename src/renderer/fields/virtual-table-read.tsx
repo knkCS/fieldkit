@@ -36,7 +36,9 @@ import {
  *
  * What edit mode adds is left out: no Add row, no drag handle, no edit or
  * delete. A row's one action is "View row", which opens the row read in a
- * drawer, every value in full where its cell has one line of height.
+ * drawer, every value in full where its cell has one line of height. Nor
+ * does a Reference cell's popover offer "Edit": only the edit table tells
+ * its cells how to open their row.
  */
 export function VirtualTableReadValue({
 	field,
@@ -90,7 +92,12 @@ export function VirtualTableReadValue({
 
 	return (
 		<Stack gap="2" data-testid="virtual-table-read">
-			<VirtualTableDataTable columns={columns} paging={paging} />
+			<VirtualTableDataTable
+				field={field}
+				rowSpec={rowSpec}
+				columns={columns}
+				paging={paging}
+			/>
 			{viewedRow && (
 				<VirtualTableRowViewDrawer
 					rowSpec={rowSpec}

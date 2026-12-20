@@ -22,6 +22,7 @@ import {
 	ReferenceName,
 	referenceHref,
 } from "../../renderer/fields/reference-name";
+import type { ReferenceFindState } from "../../schema/reference-find";
 import {
 	DEFAULT_REFERENCE_CELL_LABELS,
 	type ReferenceCellLabels,
@@ -49,6 +50,47 @@ export interface ReferenceCellRowActions {
 
 export const ReferenceCellRowContext =
 	createContext<ReferenceCellRowActions | null>(null);
+
+/**
+ * The names a table has already resolved for every Reference cell it draws,
+ * so its cells read them rather than each asking the Adapter for its own.
+ *
+ * A cell resolving its own value is one `fetch` per cell: a Virtual Table
+ * page of twenty-five rows with two Reference columns would be fifty round
+ * trips for what one batched lookup answers (name-references-in-a-table
+ * AC9). The table knows the page; the cell knows only its value — so the
+ * table collects the page's ids, resolves them once, and hands the answer
+ * down here. A cell finding it does not fetch; one without it — a
+ * `SpecDataTable`, any table outside a Virtual Table — resolves its own, as
+ * before.
+ *
+ * The state travels with the names, as `useResolvedContentNames` answers
+ * them: a cell shows its count while they are still arriving, exactly as it
+ * would over its own lookup.
+ *
+ * Internal, like {@link ReferenceCellRowContext}.
+ */
+export interface ReferenceCellNames {
+	/** Every id the table asked for. A cell holding one it did not ask for —
+	 * a cell the table did not know would read these names — resolves its
+	 * own rather than show an id where a name exists. */
+	asked: ReadonlySet<string>;
+	/** The names that have arrived, keyed by Content id. */
+	names: Record<string, string>;
+	/**
+	 * How far these names can be relied on for one cell's ids.
+	 *
+	 * Per cell rather than the table's one state, because the table asks for
+	 * its whole page again whenever the page's ids change — a saved row, a
+	 * Reference added — and a cell whose ids were all answered already must
+	 * not drop back to its count while the rest of the page is asked again.
+	 * A cell resolving its own would not have; neither does it here.
+	 */
+	stateFor: (ids: readonly string[]) => ReferenceFindState;
+}
+
+export const ReferenceCellNamesContext =
+	createContext<ReferenceCellNames | null>(null);
 
 /** One Reference as the cell lists it: where it sits, and what it points at. */
 export interface ReferenceCellEntry {
