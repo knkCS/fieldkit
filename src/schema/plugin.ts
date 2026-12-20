@@ -371,6 +371,14 @@ export interface FieldTypePlugin<S = unknown> {
 	 */
 	readComponent?: ComponentType<ReadProps<S>>;
 
+	/** When true, read mode hands an Unset value to this type's
+	 * `readComponent` instead of drawing the em dash — as `undefined`,
+	 * whichever of absent, `null`, `""` or `[]` it arrived as, since Unset is
+	 * one state (ADR-0021). Use it only for a type whose reading has its own
+	 * word for "nothing", such as the Virtual Table's empty-state line
+	 * (read-a-virtual-table). It has no effect without a `readComponent`. */
+	readsUnset?: boolean;
+
 	/** `composeChildren` is what a container type needs and its own Field
 	 * cannot give it (#53). It is optional on both sides: every plugin written
 	 * against the one-argument signature keeps compiling and behaves

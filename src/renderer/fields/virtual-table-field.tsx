@@ -1,50 +1,33 @@
-import { Box, Button, Flex, IconButton, Stack, Text } from "@chakra-ui/react";
-import { DataTable } from "@knkcs/anker/components";
+import { Button, Flex, IconButton, Stack, Text } from "@chakra-ui/react";
 import { FormField } from "@knkcs/anker/forms";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import {
-	type ReactNode,
-	useCallback,
-	useEffect,
-	useMemo,
-	useState,
-} from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
 	useFieldArray,
 	useFormContext,
 	useFormState,
 	useWatch,
 } from "react-hook-form";
-import { linkedBlueprintId } from "../../schema/blueprint-link";
 import type { VirtualTableSettings } from "../../schema/field-types/virtual-table";
 import type { FieldProps } from "../../schema/plugin";
 import { mintId } from "../../schema/row-ids";
 import type { Field as FieldDef } from "../../schema/types";
-import { getCellForFieldType } from "../../table/get-cell-for-type";
 import { useFieldTypeLabels } from "../field-type-labels";
-import { useFieldKit } from "../provider";
 import {
 	DEFAULT_VIRTUAL_TABLE_LABELS,
 	rowActionLabel,
 	type VirtualTableLabels,
 } from "./virtual-table-labels";
 import { VirtualTableRowDrawer } from "./virtual-table-row-drawer";
+import { pageCount, rowErrorMessages } from "./virtual-table-rows";
 import {
-	absoluteRowIndex,
-	clampPage,
-	pageCount,
-	pageOfRows,
-	rowErrorMessages,
-	rowsPerPage,
-} from "./virtual-table-rows";
-
-/** One empty array for every Field whose value is not one yet, so a table with
- * nothing stored does not hand `DataTable` a new `data` array each render. */
-const NO_ROWS: Record<string, unknown>[] = [];
-
-/** "ready" covers both "nothing to fetch" and "the fetch came back". */
-type ResolveStatus = "ready" | "loading" | "error";
+	rowsOf,
+	useResolvedRowSpec,
+	useRowPaging,
+	useRowSpecColumns,
+	VirtualTableDataTable,
+} from "./virtual-table-table";
 
 /** Which row the drawer is editing: a position in the array, or `null` for a
  * row being added — one that has no position until it is saved. */
@@ -53,15 +36,10 @@ type RowDraft = { index: number | null };
 /**
  * `virtual_table` — the repeating table type, edited as a table.
  *
- * Its columns are the resolved Row Spec's Fields: `field.children`, whether
- * they were authored there (an **embedded** Row Spec) or put there by
- * `resolveSpec()` from the Blueprint the Field links (ADR-0017). One shape,
- * whichever way the Author declared it — the same thing the Schema builder and
- * the table cell read.
- *
- * A Consumer who skipped `resolveSpec()` gets the Fieldset degrade path: a
- * linked Row Spec is self-resolved here **for display only**, so the table has
- * columns even though the Schema was built before those Fields existed.
+ * Its columns are the resolved Row Spec's Fields, self-resolved for display
+ * when the Consumer skipped `resolveSpec()` (`useResolvedRowSpec`). The table,
+ * its columns and its paging are the ones read mode draws too
+ * (`virtual-table-table.tsx`), so the two modes cannot drift.
  *
  * Rows are added and edited in a drawer, never inline: a Row Spec column is a
  * Field with its own control, its own validation and its own drawer of its own
@@ -71,100 +49,26 @@ export function VirtualTableField({
 	field,
 	readOnly,
 }: FieldProps<VirtualTableSettings>) {
-	const { adapters } = useFieldKit();
-	const labels = useFieldTypeLabels<VirtualTableLabels>(
-		"virtual_table",
-		DEFAULT_VIRTUAL_TABLE_LABELS,
-	);
 	const { config } = field;
-	const accessor = config.api_accessor;
-	const blueprintAdapter = adapters.blueprint;
-	const blueprintId = linkedBlueprintId(field);
-
-	// Presence, not length, exactly as a Fieldset reads it: `resolveSpec()`
-	// attaches an EMPTY array for a Blueprint with no Fields, and that is a
-	// resolved Row Spec — re-fetching it would be the double round-trip
-	// resolving exists to avoid.
-	const isResolved = field.children != null;
-	const needsFetch = !isResolved && !!blueprintAdapter && !!blueprintId;
-
-	const [fetched, setFetched] = useState<FieldDef[] | null>(null);
-	// Seeded rather than defaulted to "ready", so the empty-Row-Spec table does
-	// not flash before the first effect runs.
-	const [status, setStatus] = useState<ResolveStatus>(() =>
-		needsFetch ? "loading" : "ready",
-	);
-
-	useEffect(() => {
-		// Nothing to fetch — and that includes a Blueprint the Author has just
-		// cleared, so the columns and the status from the previous one go with
-		// it rather than sitting on screen under a Field that no longer names
-		// it.
-		if (isResolved || !blueprintAdapter || !blueprintId) {
-			setFetched(null);
-			setStatus("ready");
-			return;
-		}
-
-		let cancelled = false;
-		setStatus("loading");
-		blueprintAdapter
-			.getSchema(blueprintId)
-			.then((fields) => {
-				if (cancelled) return;
-				setFetched(fields);
-				setStatus("ready");
-			})
-			.catch((error) => {
-				if (cancelled) return;
-				console.error("Blueprint schema fetch failed:", error);
-				setFetched(null);
-				setStatus("error");
-			});
-
-		// A Blueprint swapped mid-flight must not be overwritten by the
-		// previous Blueprint's fields arriving late.
-		return () => {
-			cancelled = true;
-		};
-	}, [isResolved, blueprintAdapter, blueprintId]);
-
-	const resolvedChildren = field.children;
-	const rowSpec = useMemo(
-		() =>
-			(isResolved ? (resolvedChildren ?? []) : (fetched ?? [])).filter(
-				(column) => !column.config.hidden,
-			),
-		[isResolved, resolvedChildren, fetched],
-	);
+	const { rowSpec, statusLine } = useResolvedRowSpec(field);
 
 	return (
 		<FormField
-			name={accessor}
+			name={config.api_accessor}
 			label={config.name}
 			helperText={config.instructions || undefined}
 			required={config.required}
 			readOnly={readOnly}
 		>
-			{() => {
-				if (!isResolved && blueprintId && !blueprintAdapter) {
-					return <StatusText>{labels.blueprintAdapterMissing}</StatusText>;
-				}
-				if (status === "loading") {
-					return <StatusText>{labels.loadingRowSpec}</StatusText>;
-				}
-				if (status === "error") {
-					return <StatusText>{labels.rowSpecLoadFailed}</StatusText>;
-				}
-
-				return (
+			{() =>
+				statusLine ?? (
 					<VirtualTableEditor
 						field={field}
 						rowSpec={rowSpec}
 						readOnly={readOnly}
 					/>
-				);
-			}}
+				)
+			}
 		</FormField>
 	);
 }
@@ -190,7 +94,6 @@ function VirtualTableEditor({
 	readOnly,
 }: VirtualTableEditorProps) {
 	const { control, trigger } = useFormContext();
-	const { getAllPlugins } = useFieldKit();
 	const labels = useFieldTypeLabels<VirtualTableLabels>(
 		"virtual_table",
 		DEFAULT_VIRTUAL_TABLE_LABELS,
@@ -206,27 +109,14 @@ function VirtualTableEditor({
 		name: accessor,
 	});
 	const watched = useWatch({ control, name: accessor });
-	const rows: Record<string, unknown>[] = Array.isArray(watched)
-		? watched
-		: NO_ROWS;
+	const rows = rowsOf(watched);
 
 	const { errors, isSubmitted } = useFormState({ control, name: accessor });
 
-	const pageSize = rowsPerPage(settings?.max_records_per_page);
-	const [requestedPage, setRequestedPage] = useState(1);
-	const page = clampPage(requestedPage, rows.length, pageSize);
-	const pageRows = useMemo(
-		() => pageOfRows(rows, page, pageSize),
-		[rows, page, pageSize],
-	);
+	const paging = useRowPaging(rows, settings?.max_records_per_page);
+	const { pageSize, setRequestedPage, rowIndexOf } = paging;
 
 	const [draft, setDraft] = useState<RowDraft | null>(null);
-
-	const rowIndexOf = useCallback(
-		(indexOnPage: number) =>
-			absoluteRowIndex(indexOnPage, page, pageSize, rows.length),
-		[page, pageSize, rows.length],
-	);
 
 	const messagesFor = useCallback(
 		(index: number) => rowErrorMessages(errors, accessor, index),
@@ -277,7 +167,15 @@ function VirtualTableEditor({
 			setDraft(null);
 			revalidate();
 		},
-		[draft, append, update, revalidate, rows.length, pageSize],
+		[
+			draft,
+			append,
+			update,
+			revalidate,
+			rows.length,
+			pageSize,
+			setRequestedPage,
+		],
 	);
 
 	const deleteRow = useCallback(
@@ -310,16 +208,9 @@ function VirtualTableEditor({
 		[rowIndexOf, move, revalidate],
 	);
 
+	const rowSpecColumns = useRowSpecColumns(rowSpec);
 	const columns = useMemo((): ColumnDef<Record<string, unknown>>[] => {
-		// Sorting is off on every column: the rows are a stored, ordered array
-		// — a Consumer reads row 3 as the third line of the order — and a
-		// header that reordered what is on screen would say otherwise without
-		// changing anything. The order is changed by dragging a row, which
-		// anker only reports correctly on an unsorted table.
-		const cols: ColumnDef<Record<string, unknown>>[] = getCellForFieldType(
-			rowSpec,
-			getAllPlugins(),
-		).map((col) => ({ ...col, enableSorting: false }));
+		const cols: ColumnDef<Record<string, unknown>>[] = [...rowSpecColumns];
 
 		if (hasRowErrors) {
 			// Underscored, as anker underscores its own `_select`: a Row Spec
@@ -386,8 +277,7 @@ function VirtualTableEditor({
 
 		return cols;
 	}, [
-		rowSpec,
-		getAllPlugins,
+		rowSpecColumns,
 		hasRowErrors,
 		messagesFor,
 		rowIndexOf,
@@ -418,25 +308,13 @@ function VirtualTableEditor({
 				</Flex>
 			)}
 
-			<Box>
-				<DataTable
-					columns={columns}
-					data={pageRows}
-					variant="line"
-					emptyState={
-						<Text fontSize="sm" color="fg.muted">
-							{labels.empty}
-						</Text>
-					}
-					total={rows.length}
-					page={page}
-					pageSize={pageSize}
-					onPageChange={setRequestedPage}
-					// Read-only offers no handle at all: the column is injected
-					// only when this callback is set.
-					onRowReorder={readOnly ? undefined : reorderRow}
-				/>
-			</Box>
+			<VirtualTableDataTable
+				columns={columns}
+				paging={paging}
+				// Read-only offers no handle at all: the column is injected
+				// only when this callback is set.
+				onRowReorder={readOnly ? undefined : reorderRow}
+			/>
 
 			{draft && (
 				<VirtualTableRowDrawer
@@ -452,12 +330,3 @@ function VirtualTableEditor({
 	);
 }
 VirtualTableEditor.displayName = "VirtualTableEditor";
-
-function StatusText({ children }: { children: ReactNode }) {
-	return (
-		<Text color="fg.muted" fontSize="sm">
-			{children}
-		</Text>
-	);
-}
-StatusText.displayName = "StatusText";

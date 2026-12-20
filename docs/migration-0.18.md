@@ -497,6 +497,14 @@ one — `SpecDataTable`'s row drawer — keeps the Consumer's strings.
 `referenceCountProps`, internal to the cells, became the hook
 `useReferenceCountProps(typeId, count)`. Additive; nothing to migrate.
 
+SpecForm's read mode draws a `virtual_table` as its table, read only, with a
+"View row" drawer (#586), where it showed the cell's "N rows". For it,
+`FieldTypePlugin` gains an optional `readsUnset`: read mode hands an Unset
+value to the plugin's `readComponent` as `undefined` instead of drawing the
+em dash, so an empty Virtual Table reads as its empty-state line.
+`VirtualTableLabels` gains `close` (`Close`), the View row drawer's button.
+Additive; nothing to migrate.
+
 ### The Reference cells name their Content (#587)
 
 Inside a `FieldKitProvider` whose reference adapter has `fetch`,

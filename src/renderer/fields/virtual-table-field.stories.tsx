@@ -1,7 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react";
+import { builtInFieldTypes } from "../../schema/field-types";
 import type { VirtualTableSettings } from "../../schema/field-types/virtual-table";
 import type { Field } from "../../schema/types";
 import type { FieldKitAdapters } from "../adapters";
+import { FieldKitProvider } from "../provider";
+import { SpecForm } from "../spec-form/spec-form";
 import {
 	FieldStoryWrapper,
 	type FieldStoryWrapperProps,
@@ -215,4 +218,55 @@ export const NoAdapter: Story = {
 			defaultValues={{ line_items: [] }}
 		/>
 	),
+};
+
+/** SpecForm's read mode, with no form around it: the table read only, a
+ * "View row" per row opening it read in a drawer. */
+function ReadModeStory({
+	field,
+	rows,
+	adapters,
+}: {
+	field: Field<VirtualTableSettings>;
+	rows: Record<string, unknown>[];
+	adapters?: FieldKitAdapters;
+}) {
+	return (
+		<FieldKitProvider plugins={builtInFieldTypes} adapters={adapters}>
+			<SpecForm schema={[field]} mode="read" values={{ line_items: rows }} />
+		</FieldKitProvider>
+	);
+}
+ReadModeStory.displayName = "ReadModeStory";
+
+const ROWS_WITH_IDS = ROWS.map((row, index) => ({
+	_id: `row-${index}`,
+	...row,
+}));
+
+export const ReadMode: Story = {
+	render: () => (
+		<ReadModeStory
+			field={lineItems(
+				{ max_records_per_page: 3 },
+				ROW_SPEC,
+				"Read mode: the same table, paged, with View row",
+			)}
+			rows={ROWS_WITH_IDS}
+		/>
+	),
+};
+
+export const ReadModeLinked: Story = {
+	render: () => (
+		<ReadModeStory
+			field={lineItems({ blueprint: "line_item_bp" }, null)}
+			rows={ROWS_WITH_IDS.slice(0, 2)}
+			adapters={{ blueprint: mockBlueprintAdapter }}
+		/>
+	),
+};
+
+export const ReadModeEmpty: Story = {
+	render: () => <ReadModeStory field={lineItems({}, ROW_SPEC)} rows={[]} />,
 };

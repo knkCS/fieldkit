@@ -389,14 +389,17 @@ a bare-div stand-in) for the proof.
 `FormProvider` in the tree — it never calls `useFormContext`/`useFormState`.
 Each field's value is resolved in this order:
 
-1. Empty values (`undefined`, `null`, `""`, or an empty array) render an
-   em dash (`—`).
+1. Unset values (`undefined`, `null`, `""`, or an empty array) render an
+   em dash (`—`) — unless the plugin declares `readsUnset` and has a
+   `readComponent`: then that component is handed `undefined`, whichever way
+   the value was Unset (ADR-0021), and draws its own "nothing". Only
+   `virtual_table` declares it, for its empty-state line.
 2. Otherwise, the field type's own `readComponent`, when the plugin declares
    one. This is where a type whose reading differs from its table cell says
    so, and read mode names no field type to find it (ADR-0007). It receives
    `field`, `value`, and a `renderChild(field, value)` callback that runs this
    same four-step resolution — so a container renders what it holds without
-   read mode knowing what that is. Three built-ins declare one:
+   read mode knowing what that is. These built-ins declare one:
    - `group` renders each item as its own indented row of child fields, where
      its cell counts them;
    - `single_reference` resolves the referenced Content's name through the
@@ -408,7 +411,13 @@ Each field's value is resolved in this order:
      row, and the label counts its References; past the tree's collapse
      threshold it opens folded and carries a Find control, over the same
      functions the editable tree folds and Reveals with; nothing it does
-     writes.
+     writes;
+   - `virtual_table` renders the table it is edited in, read only — the same
+     columns, cells, paging and empty state, its linked Row Spec
+     self-resolved through the Blueprint Adapter when it was not resolved —
+     with no Add row, drag handle, edit or delete; each row's one action,
+     *View row*, opens the row read in a drawer, every visible Field in
+     full, with no Save.
 
    A cell can do none of this: it has neither adapter access nor async
    (ADR-0008). Read mode sits inside the renderer, so it has both.

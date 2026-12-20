@@ -2,6 +2,7 @@ import { Table2 } from "lucide-react";
 import { z } from "zod";
 import { VirtualTableSettingsEditor } from "../../editor/field-settings/virtual-table-settings";
 import { VirtualTableField } from "../../renderer/fields/virtual-table-field";
+import { VirtualTableReadValue } from "../../renderer/fields/virtual-table-read";
 import { DEFAULT_MAX_RECORDS_PER_PAGE } from "../../renderer/fields/virtual-table-rows";
 import { VirtualTableCell } from "../../table/cells/virtual-table-cell";
 import { BLUEPRINT_PIN } from "../blueprint-link";
@@ -34,6 +35,11 @@ export const virtualTablePlugin: FieldTypePlugin<VirtualTableSettings> = {
 
 	fieldComponent: VirtualTableField,
 	cellComponent: VirtualTableCell,
+	// Read mode draws the table it is edited in, read only, where the cell
+	// only counts its rows (read-a-virtual-table). An empty table reaches it
+	// too, for its empty-state line rather than the em dash.
+	readComponent: VirtualTableReadValue,
+	readsUnset: true,
 	settingsComponent: VirtualTableSettingsEditor,
 
 	/**

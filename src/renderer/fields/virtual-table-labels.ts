@@ -26,9 +26,7 @@ export interface VirtualTableLabels {
 	addRowTitle?: string;
 	/** The drawer's title while it edits a row. */
 	editRowTitle?: string;
-	/** The read-mode row action, and the title of the drawer it opens. The
-	 * read table that shows it is a later slice of contenthub#967; the key is
-	 * declared now so the label type changes once. */
+	/** The title of the drawer read mode's "View row" action opens. */
 	viewRow?: string;
 	/** The accessible name of a row's edit action; `{index}`. */
 	editRowAction?: string;
@@ -44,6 +42,8 @@ export interface VirtualTableLabels {
 	save?: string;
 	/** The drawer's cancel button. */
 	cancel?: string;
+	/** The close button of read mode's "View row" drawer, which has no Save. */
+	close?: string;
 	/** What the drawer says when the Row Spec has no Fields. */
 	noRowSpecFields?: string;
 	/** Shown in place of the table while a linked Row Spec is fetched. */
@@ -72,6 +72,7 @@ export const DEFAULT_VIRTUAL_TABLE_LABELS: Required<VirtualTableLabels> = {
 	issueHeader: "Issue",
 	save: "Save",
 	cancel: "Cancel",
+	close: "Close",
 	noRowSpecFields: "This table's Row Spec has no fields.",
 	loadingRowSpec: "Loading table schema...",
 	rowSpecLoadFailed: "Failed to load schema",

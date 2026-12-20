@@ -72,8 +72,11 @@ function formatFallback(
  *
  * Four answers, tried in order, and the order is the whole contract:
  *
- * 1. **Empty is an em dash**, before any plugin is consulted — the four ways a
- *    value is absent all read the same, whatever type it is.
+ * 1. **Unset is an em dash** — the four ways a value is absent all read the
+ *    same, whatever type it is — unless the plugin declares `readsUnset` and
+ *    has a `readComponent`: then that component is handed `undefined`, one
+ *    form for every way of being Unset (ADR-0021), and draws its own word for
+ *    "nothing" (the Virtual Table's empty-state line).
  * 2. **The plugin's own `readComponent`**, when it has one. This is where a
  *    type whose reading differs from its table cell says so: a Group shows its
  *    rows where the cell counts them, a Reference Field resolves and nests
@@ -99,16 +102,17 @@ export function ReadValue({
 	labels: ReadValueLabels;
 }) {
 	const { getPlugin } = useFieldKit();
-	if (isEmpty(value)) return <EmptyReadValue />;
-
 	const plugin = getPlugin(field.field_type);
-
 	const Read = plugin?.readComponent;
+
+	const unset = isEmpty(value);
+	if (unset && !(Read && plugin?.readsUnset)) return <EmptyReadValue />;
+
 	if (Read) {
 		return (
 			<Read
 				field={field}
-				value={value}
+				value={unset ? undefined : value}
 				renderChild={(child, childValue) => (
 					// A child's controls are the child's: whatever label row the
 					// container draws into, the child never reaches it.
