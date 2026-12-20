@@ -1,0 +1,61 @@
+{
+	"description": "A reference Field sits in a Virtual Table's Row Spec (the row Position, #599, ADR-0017 amended): its tree is shown in the cell as a name or a count and edited in the row drawer — valid, beside a single_reference column",
+	"spec": [
+		{
+			"field_type": "virtual_table",
+			"config": {
+				"name": "Rows",
+				"api_accessor": "rows",
+				"required": false,
+				"instructions": ""
+			},
+			"settings": {
+				"max_records_per_page": 5
+			},
+			"children": [
+				{
+					"field_type": "text",
+					"config": {
+						"name": "Label",
+						"api_accessor": "label",
+						"required": false,
+						"instructions": ""
+					},
+					"system": false
+				},
+				{
+					"field_type": "single_reference",
+					"config": {
+						"name": "Primary",
+						"api_accessor": "primary",
+						"required": false,
+						"instructions": ""
+					},
+					"system": false
+				},
+				{
+					"field_type": "reference",
+					"config": {
+						"name": "Sources",
+						"api_accessor": "sources",
+						"required": false,
+						"instructions": ""
+					},
+					"settings": {
+						"blueprints": [
+							{
+								"blueprint": "book"
+							}
+						],
+						"max_depth": 2
+					},
+					"system": false
+				}
+			],
+			"system": false
+		}
+	],
+	"expect": {
+		"validateSpec": []
+	}
+}

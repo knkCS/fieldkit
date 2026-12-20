@@ -18,3 +18,13 @@ The type is available in every context (blueprint, task, form). The editor offer
 
 - **A Row Spec holds only value fields without children:** text-like, number, date, time, boolean, the choice types, lookup, and media or single references where the Consumer supports them. No markers and no containers, because each column must fit a cell and a drawer, and a Consumer's row validation stays one level deep.
 - **The plugin's renderer becomes a full editor** on anker's `DataTable`. Row reordering is added to that component rather than wrapped around it here, which puts an anker release in front of this one (ADR-0014).
+
+## Amended: a Reference Tree may be a column (fieldkit#599)
+
+The Operator decided on 2026-12-20, on fieldkit#599, that the rule "a Row Spec holds only value fields without children" has one exception: **`reference`**. A Reference Field's value is a tree, but its cell does not draw the tree. It shows one Reference by its Content's name, and several as a count whose popover lists them (ADR-0008, amended on knkCS/contenthub#967). The row drawer edits the tree as it does at the root, never inline in the table. So the column fits a cell and a drawer, which is what the rule protects. The built-in `reference` plugin lists the `row` Position, and the Catalogue carries it, so Go's `ValidateSpec` follows without code of its own (ADR-0022).
+
+The exception is the built-in type's alone. A reference-shaped type a Consumer mints with `createReferencePlugin` (ADR-0010) still defaults to the root and a Block Type, and lists `row` itself if it wants a column. Nothing else changes: markers and containers stay out of a Row Spec, and a Reference Spec still may not hold a `reference`.
+
+### Why not keep the rejection
+
+contenthub#967 built the column's cell, its popover and its "Edit" into the row drawer for exactly this case, and its Consumers author such columns. Keeping the rejection would have left the cells' Reference behaviour useful only to `single_reference`. Accepting more Specs is a growth of the data contract that ADR-0019 allows, and no stored value changes shape.

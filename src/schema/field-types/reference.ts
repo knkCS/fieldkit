@@ -164,9 +164,12 @@ export interface ReferencePluginOptions {
 	 * every Consumer, as the built-in `reference` is offered. */
 	consumers?: Consumer[];
 	/** Where in a Spec a Field of the type may sit (ADR-0022). Defaults to
-	 * where the built-in `reference` may: the root and a Block Type — never a
-	 * Row Spec, which holds one flat value per cell, and never a Reference
-	 * Spec, the recursion nothing would catch. */
+	 * the root and a Block Type — never a Reference Spec, the recursion
+	 * nothing would catch, and not a Row Spec either. The built-in
+	 * `reference` alone adds `row` (#599, ADR-0017 amended): its cell names
+	 * or counts the tree and the row drawer edits it, which a Consumer's
+	 * minted type opts into by listing `row` itself rather than inheriting a
+	 * column it may not have a cell for. */
 	positions?: Position[];
 	/**
 	 * Settings a new Field of this type starts with, merged **over** the
@@ -328,10 +331,17 @@ export function createReferencePlugin({
  * A Reference Tree: an ordered list of References, each of which may hold
  * References of its own.
  *
- * Minted with nothing overridden, so the factory's defaults above simply *are*
- * this plugin. That is the point: a Consumer's reference-shaped type is the
- * same object with a different catalogue entry, and cannot drift from this one
- * without the drift being deliberate.
+ * Minted with nothing overridden but its Positions, so the factory's other
+ * defaults simply *are* this plugin. That is the point: a Consumer's
+ * reference-shaped type is the same object with a different catalogue entry,
+ * and cannot drift from this one without the drift being deliberate. The one
+ * deliberate drift is `row`, which only the built-in type lists (#599).
  */
 export const referencePlugin: FieldTypePlugin<ReferenceSettings> =
-	createReferencePlugin({ id: "reference", name: "Reference" });
+	createReferencePlugin({
+		id: "reference",
+		name: "Reference",
+		// A Virtual Table column too (#599, ADR-0017 amended): the cell shows
+		// the tree as a name or a count, the row drawer edits it.
+		positions: ["root", "row", "block_type"],
+	});

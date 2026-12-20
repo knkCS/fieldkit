@@ -38,6 +38,14 @@ Settings are strict (ADR-0018): a key a type does not declare is
   `invalid_setting`.
 - **Positions:** `positions` gains `block_type` on every Catalogue type
   (#209).
+- **`reference` may be a Virtual Table column** (ADR-0017, amended; #599):
+  the built-in `reference` lists the `row` Position, so a Row Spec holding a
+  `reference` Field, which was `invalid_position` at
+  `/<table>/children/<column>`, now validates in TS and Go. Its cell names or
+  counts the tree (#587), and the row drawer edits it. A type minted with
+  `createReferencePlugin` still defaults to `root` and `block_type`; pass
+  `positions` with `row` to opt in. Nothing to migrate: only more Specs
+  validate.
 - **New core type `computed_text`, the Template Text** (ADR-0034, #564): its
   one setting, `template`, a Go `text/template` source, is required and
   non-empty; its value is that template rendered over the Content's data by

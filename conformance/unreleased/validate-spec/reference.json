@@ -1,5 +1,5 @@
 {
-	"description": "Reference and Single Reference settings (ADR-0008, amended): Blueprints each with an optional linked Reference Spec, an embedded Reference Spec in the reference_spec Position, pin_mode none or release and the tree's caps — valid; and each thing refused: an unknown setting, the removed version pin_mode, a Blueprint as a bare string, a Blueprint listed twice, an entry's spec without a spec_blueprint, a Reference Spec that is not Fields, and a Field in a Reference Spec that may not sit there",
+	"description": "Reference and Single Reference settings (ADR-0008, amended): Blueprints each with an optional linked Reference Spec, an embedded Reference Spec in the reference_spec Position, both types as Virtual Table columns in the row Position (#599), pin_mode none or release and the tree's caps — valid; and each thing refused: an unknown setting, the removed version pin_mode, a Blueprint as a bare string, a Blueprint listed twice, an entry's spec without a spec_blueprint, a Reference Spec that is not Fields, and a Field in a Reference Spec that may not sit there",
 	"spec": [
 		{
 			"field_type": "reference",
@@ -296,10 +296,6 @@
 			{
 				"path": "/misplaced/settings/spec/_hidden",
 				"code": "reserved_accessor"
-			},
-			{
-				"path": "/rows/children/cells",
-				"code": "invalid_position"
 			}
 		]
 	}

@@ -7,6 +7,7 @@
 // what a fixture cannot — the hooks and the types outside the Catalogue.
 import { describe, expect, it } from "vitest";
 import { builtInFieldTypes } from "../field-types";
+import { createReferencePlugin } from "../field-types/reference";
 import type { FieldTypePlugin } from "../plugin";
 import type { Field } from "../types";
 import { type SpecPolicy, validateSpec } from "../validate-spec";
@@ -162,5 +163,48 @@ describe("validateSpec — config.search on a type outside the Catalogue", () =>
 		const prose = field("rich_text", "prose");
 		prose.config.search = "A";
 		expect(validateSpec([prose], builtIns).fieldErrors).toEqual([]);
+	});
+});
+
+describe("validateSpec — a Reference Tree as a Virtual Table column", () => {
+	// The Operator's decision on #599, amending ADR-0017: `reference` sits in
+	// a Row Spec, its tree shown in the cell as a name or a count and edited
+	// in the row drawer, never inline.
+	it("accepts a Row Spec holding a reference Field", () => {
+		const result = validateSpec(
+			[
+				field("virtual_table", "rows", {
+					children: [
+						field("text", "label"),
+						field("reference", "sources", {
+							settings: { spec: [field("number", "page")] },
+						}),
+					],
+				}),
+			],
+			builtIns,
+		);
+		expect(result.fieldErrors).toEqual([]);
+		expect(result.valid).toBe(true);
+	});
+
+	it("keeps a Consumer-minted reference type out of a Row Spec by default", () => {
+		const plugins = new Map(builtIns);
+		const minted = createReferencePlugin({
+			id: "toc_reference",
+			name: "TOC",
+		});
+		plugins.set(minted.id, minted);
+		const result = validateSpec(
+			[
+				field("virtual_table", "rows", {
+					children: [field("toc_reference", "toc")],
+				}),
+			],
+			plugins,
+		);
+		expect(result.fieldErrors.map((e) => [e.path, e.code])).toEqual([
+			["/rows/children/toc", "invalid_position"],
+		]);
 	});
 });

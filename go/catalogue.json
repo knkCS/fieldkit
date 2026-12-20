@@ -643,6 +643,7 @@
 			},
 			"positions": [
 				"root",
+				"row",
 				"block_type"
 			],
 			"consumers": [
