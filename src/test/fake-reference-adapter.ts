@@ -132,10 +132,9 @@ export interface FakeReferenceAdapter
 	/**
 	 * Every id list `fetch` was called with, oldest first.
 	 *
-	 * The one way to prove a surface resolved *no* names — which a table cell
-	 * must not, having neither Adapter access nor async. Nothing rendered can
-	 * show that: a cell showing a count looks the same whether or not it also
-	 * asked.
+	 * The one way to prove how often a surface resolved names — none for an
+	 * empty table cell, one batch per tree. Nothing rendered can show that: a
+	 * cell showing a count looks the same whether or not it also asked.
 	 */
 	readonly fetches: string[][];
 	/**

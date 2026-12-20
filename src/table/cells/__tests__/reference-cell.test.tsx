@@ -1,8 +1,12 @@
+import { ChakraProvider, defaultSystem } from "@chakra-ui/react";
 import { render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import type { FieldKitAdapters } from "../../../renderer/adapters";
 import { FieldKitProvider } from "../../../renderer/provider";
+import { builtInFieldTypes } from "../../../schema/field-types";
 import type { Field } from "../../../schema/types";
 import { createFakeReferenceAdapter } from "../../../test/fake-reference-adapter";
+import { SpecDataTable } from "../../spec-data-table";
 import { ReferenceCell } from "../reference-cell";
 
 const makeField = (overrides?: {
@@ -21,10 +25,10 @@ const makeField = (overrides?: {
 });
 
 /**
- * A cell has neither Adapter access nor async, so it cannot resolve a name.
- * A count is the one thing that reads correctly at table density.
+ * Without a reference Adapter there is nothing to name a Content with, and an
+ * id is not a name: a count is what reads correctly at table density.
  */
-describe("ReferenceCell", () => {
+describe("ReferenceCell without a reference Adapter", () => {
 	it("counts the References", () => {
 		render(
 			<ReferenceCell
@@ -96,19 +100,122 @@ describe("ReferenceCell", () => {
 		expect(screen.getByText("1 reference")).toBeDefined();
 	});
 
-	it("never asks the Adapter for a name", async () => {
-		const adapter = createFakeReferenceAdapter();
+	it("counts inside a provider that has no reference Adapter", () => {
 		render(
-			<FieldKitProvider plugins={[]} adapters={{ reference: adapter }}>
+			<FieldKitProvider plugins={[]}>
 				<ReferenceCell field={makeField()} value={[{ id: "article-1" }]} />
 			</FieldKitProvider>,
 		);
+		expect(screen.getByText("1 reference")).toBeDefined();
+	});
+});
 
-		// Given every chance to: a resolution would land on a later tick.
-		await waitFor(() => {
-			expect(screen.getByText("1 reference")).toBeInTheDocument();
+describe("ReferenceCell with the reference Adapter's fetch", () => {
+	function renderInTable(
+		value: unknown,
+		reference: FieldKitAdapters["reference"],
+		onError?: (error: Error, fieldId: string) => void,
+	) {
+		return render(
+			<ChakraProvider value={defaultSystem}>
+				<FieldKitProvider
+					plugins={builtInFieldTypes}
+					adapters={{ reference }}
+					onError={onError}
+				>
+					<SpecDataTable
+						schema={[makeField()]}
+						data={[{ test: value }]}
+						plugins={builtInFieldTypes}
+					/>
+				</FieldKitProvider>
+			</ChakraProvider>,
+		);
+	}
+
+	it("names one Reference in a SpecDataTable", async () => {
+		renderInTable([{ id: "article-1" }], createFakeReferenceAdapter());
+		expect(await screen.findByText("Cats of the world")).toBeInTheDocument();
+		expect(screen.queryByText("1 reference")).not.toBeInTheDocument();
+	});
+
+	it("links that name to hrefFor's href", async () => {
+		renderInTable([{ id: "article-1" }], {
+			...createFakeReferenceAdapter(),
+			hrefFor: (id) => `/contents/${id}`,
 		});
-		expect(adapter.fetches).toHaveLength(0);
+		const link = await screen.findByRole("link", { name: "Cats of the world" });
+		expect(link).toHaveAttribute("href", "/contents/article-1");
+	});
+
+	it("names it as plain text where hrefFor answers none", async () => {
+		renderInTable([{ id: "article-1" }], {
+			...createFakeReferenceAdapter(),
+			hrefFor: () => null,
+		});
+		await screen.findByText("Cats of the world");
+		expect(screen.queryByRole("link")).not.toBeInTheDocument();
+	});
+
+	it("shows a root with one child as a count of two, as a button", async () => {
+		renderInTable(
+			[{ id: "article-1", children: [{ id: "article-2" }] }],
+			createFakeReferenceAdapter(),
+		);
+		expect(
+			await screen.findByRole("button", { name: "2 references" }),
+		).toBeInTheDocument();
 		expect(screen.queryByText("Cats of the world")).not.toBeInTheDocument();
+	});
+
+	it("shows the empty cell for no References, and asks for nothing", async () => {
+		const adapter = createFakeReferenceAdapter();
+		renderInTable([], adapter);
+		expect(screen.getByText("—")).toBeInTheDocument();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(adapter.fetches).toHaveLength(0);
+	});
+
+	it("shows the empty cell for a malformed value", () => {
+		renderInTable({ id: "article-1" }, createFakeReferenceAdapter());
+		expect(screen.getByText("—")).toBeInTheDocument();
+	});
+
+	it("counts while fetch is pending", async () => {
+		const adapter = createFakeReferenceAdapter({ holdFetch: true });
+		renderInTable([{ id: "article-1" }], adapter);
+		expect(screen.getByText("1 reference")).toBeInTheDocument();
+		await waitFor(() => expect(adapter.fetches).toEqual([["article-1"]]));
+		expect(screen.getByText("1 reference")).toBeInTheDocument();
+		adapter.releaseFetches();
+		expect(await screen.findByText("Cats of the world")).toBeInTheDocument();
+	});
+
+	it("shows an id fetch leaves out as the id itself", async () => {
+		renderInTable([{ id: "gone-1" }], createFakeReferenceAdapter());
+		expect(await screen.findByText("gone-1")).toBeInTheDocument();
+	});
+
+	it("reports a failed fetch on onError for the column's Field, and shows the id", async () => {
+		const onError = vi.fn();
+		renderInTable(
+			[{ id: "article-1" }],
+			createFakeReferenceAdapter({ failFetch: new Error("down") }),
+			onError,
+		);
+		expect(await screen.findByText("article-1")).toBeInTheDocument();
+		expect(onError).toHaveBeenCalledTimes(1);
+		expect(onError.mock.calls[0][1]).toBe("test");
+	});
+
+	it("asks for each distinct id once", async () => {
+		const adapter = createFakeReferenceAdapter();
+		renderInTable(
+			[{ id: "article-1" }, { id: "article-1" }, { id: "article-2" }],
+			adapter,
+		);
+		await screen.findByRole("button", { name: "3 references" });
+		await waitFor(() => expect(adapter.fetches).toHaveLength(1));
+		expect(adapter.fetches[0]).toEqual(["article-1", "article-2"]);
 	});
 });

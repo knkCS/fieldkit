@@ -45,8 +45,9 @@ export const singleReferencePlugin: FieldTypePlugin<SingleReferenceSettings> = {
 	settingsComponent: SingleReferenceSettingsEditor,
 	fieldComponent: SingleReferenceField,
 	cellComponent: SingleReferenceCell,
-	// The cell counts, because a cell cannot resolve a name; read mode reaches
-	// the adapter and says which Content it is (ADR-0008).
+	// The cell names the Content where the provider's reference adapter can
+	// fetch it, and counts where it cannot; read mode renders the name without
+	// a cell's one-line limit (ADR-0008, amended).
 	readComponent: SingleReferenceReadValue,
 
 	toZodType(

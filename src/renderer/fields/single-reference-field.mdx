@@ -192,11 +192,22 @@ for the Schema's message to reach the field instead of a browser bubble (see
 
 ## Table Cell and Read Mode
 
-The table cell renders a **count** — "1 reference", or the empty-cell dash
-when there is none. A cell has neither adapter access nor async and so cannot
-resolve a name, and an id is storage rather than a name; a count is what the
-tree Reference Field's cell shows for the same reason (ADR-0008), so a column
-of one and a column of the other read alike.
+Inside a `FieldKitProvider` whose reference adapter has `fetch`, the table
+cell **names** the referenced Content, as the Reference Field's cell names a
+single Reference (ADR-0008, amended; after ADR-0029's media cell): the name
+`fetch` returns, linked where `hrefFor` answers an address (ADR-0031) and plain
+text where it does not. While `fetch` is pending it shows the count —
+"1 reference" — so the cell is never blank; an id `fetch` leaves out shows as
+the id itself, and a failed `fetch` is reported on the provider's `onError`,
+attributed to the column's Field, and degrades to the id. An unset value is
+the empty-cell dash.
+
+Without a reference adapter, or outside a provider, the cell renders the
+**count** — "1 reference", or the dash — as it always has: an id is storage
+rather than a name, and the tree Reference Field's cell counts on the same
+terms, so a column of one and a column of the other read alike. The count's
+words are the type's field-type labels (`ReferenceCellLabels` under
+`single_reference`).
 
 Read mode bypasses the cell and renders the resolved name, falling back to the
 id when the Content cannot be resolved. That bypass is the plugin's own
