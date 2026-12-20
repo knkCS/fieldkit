@@ -92,6 +92,20 @@ async function countButton(name: string) {
 	});
 }
 
+/** The popover is in the DOM before zag has made it a dismissable layer
+ * and moved focus into it; Escape or a click outside sent before that is
+ * not the popover's to handle and is lost. Whether that window is still
+ * open when the test acts depends on what ran before in the file (after a
+ * test that chose "Edit" it is), so a test that closes the popover waits
+ * for focus inside it first (fieldkit#604). */
+async function openedPopover() {
+	const dialog = await screen.findByRole("dialog");
+	await waitFor(() =>
+		expect(dialog).toContainElement(document.activeElement as HTMLElement),
+	);
+	return dialog;
+}
+
 async function openPopover(name = "4 references") {
 	fireEvent.click(await countButton(name));
 	return screen.findByRole("dialog");
@@ -224,14 +238,23 @@ describe("ReferenceCellPopover", () => {
 
 	it.each([
 		["Escape", (user: UserEvent) => user.keyboard("{Escape}")],
-		["a click outside", (user: UserEvent) => user.click(document.body)],
+		[
+			"a click outside",
+			async (user: UserEvent) => {
+				// zag listens for a pointerdown outside only from a timer it starts
+				// on opening, so the opening click itself is not "outside"; a click
+				// before that timer has fired is not seen (fieldkit#604).
+				await new Promise((resolve) => setTimeout(resolve, 50));
+				await user.click(document.body);
+			},
+		],
 	])("returns focus to the count when %s closes it, without opening the row", async (_, close) => {
 		const user = userEvent.setup();
 		const editRow = vi.fn();
 		renderWithRowContext(editRow);
 		const trigger = await countButton("4 references");
 		await user.click(trigger);
-		await screen.findByRole("dialog");
+		await openedPopover();
 		await close(user);
 		await waitFor(() =>
 			expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
@@ -253,7 +276,7 @@ describe("ReferenceCellPopover", () => {
 		);
 		await waitFor(() => expect(editRow).toHaveBeenCalledTimes(1));
 		await user.click(trigger);
-		await screen.findByRole("dialog");
+		await openedPopover();
 		await user.keyboard("{Escape}");
 		await waitFor(() =>
 			expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
