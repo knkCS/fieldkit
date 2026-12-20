@@ -6,6 +6,7 @@ import {
 	waitFor,
 	within,
 } from "@testing-library/react";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { FieldKitAdapters } from "../../../renderer/adapters";
 import { FieldTypeLabelsProvider } from "../../../renderer/field-type-labels";
@@ -175,10 +176,9 @@ describe("ReferenceCellPopover", () => {
 		expect(onRowClick).not.toHaveBeenCalled();
 	});
 
-	// No table provides the row context yet — the Virtual Table's edit mode
-	// will — so it is driven by hand here, to prove "Edit" waits on it alone.
-	it("offers Edit where the table says how to open the row", async () => {
-		const editRow = vi.fn();
+	/** A cell inside a row context, driven by hand: the Virtual Table's edit
+	 * mode provides the context, but these tests are about "Edit" alone. */
+	function renderWithRowContext(editRow: () => void) {
 		render(
 			<ChakraProvider value={defaultSystem}>
 				<FieldKitProvider
@@ -191,8 +191,73 @@ describe("ReferenceCellPopover", () => {
 				</FieldKitProvider>
 			</ChakraProvider>,
 		);
+	}
+
+	it("offers Edit where the table says how to open the row", async () => {
+		const user = userEvent.setup();
+		const editRow = vi.fn();
+		renderWithRowContext(editRow);
 		const dialog = await openPopover();
-		fireEvent.click(within(dialog).getByRole("button", { name: "Edit" }));
+		await user.click(within(dialog).getByRole("button", { name: "Edit" }));
+		await waitFor(() => expect(editRow).toHaveBeenCalledTimes(1));
+	});
+
+	// The row's drawer is a dismissable layer too; opened while the popover's
+	// layer is still on the stack, zag 1.43 dismisses it when the popover's
+	// is removed (fieldkit#596). So "Edit" opens the row only once the
+	// popover is gone. The lockfile's zag 1.35 does not dismiss it, so this
+	// pins the order rather than reproducing the dismissal: keep it.
+	it("opens the row only once the popover has closed", async () => {
+		const user = userEvent.setup();
+		// Its content is still in the DOM when its exit completes (it unmounts
+		// right after), so the state it is in is what tells.
+		const popoverOpenAtEdit: boolean[] = [];
+		renderWithRowContext(() => {
+			popoverOpenAtEdit.push(
+				screen.queryByRole("dialog")?.getAttribute("data-state") === "open",
+			);
+		});
+		const dialog = await openPopover();
+		await user.click(within(dialog).getByRole("button", { name: "Edit" }));
+		await waitFor(() => expect(popoverOpenAtEdit).toEqual([false]));
+	});
+
+	it.each([
+		["Escape", (user: UserEvent) => user.keyboard("{Escape}")],
+		["a click outside", (user: UserEvent) => user.click(document.body)],
+	])("returns focus to the count when %s closes it, without opening the row", async (_, close) => {
+		const user = userEvent.setup();
+		const editRow = vi.fn();
+		renderWithRowContext(editRow);
+		const trigger = await countButton("4 references");
+		await user.click(trigger);
+		await screen.findByRole("dialog");
+		await close(user);
+		await waitFor(() =>
+			expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+		);
+		await waitFor(() => expect(trigger).toHaveFocus());
+		expect(editRow).not.toHaveBeenCalled();
+	});
+
+	it("does not open the row on a later close after Edit was chosen once", async () => {
+		const user = userEvent.setup();
+		const editRow = vi.fn();
+		renderWithRowContext(editRow);
+		const trigger = await countButton("4 references");
+		await user.click(trigger);
+		await user.click(
+			within(await screen.findByRole("dialog")).getByRole("button", {
+				name: "Edit",
+			}),
+		);
+		await waitFor(() => expect(editRow).toHaveBeenCalledTimes(1));
+		await user.click(trigger);
+		await screen.findByRole("dialog");
+		await user.keyboard("{Escape}");
+		await waitFor(() =>
+			expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+		);
 		expect(editRow).toHaveBeenCalledTimes(1);
 	});
 

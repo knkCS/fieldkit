@@ -14,6 +14,7 @@ import {
 	type ReactNode,
 	type SyntheticEvent,
 	useContext,
+	useRef,
 	useState,
 } from "react";
 import { useFieldTypeLabels } from "../../renderer/field-type-labels";
@@ -220,11 +221,37 @@ export function ReferenceCellPopover({
 	);
 	const rowActions = useContext(ReferenceCellRowContext);
 	const [open, setOpen] = useState(false);
+	// "Edit" closes the popover and opens the row's drawer — but only once
+	// the popover has finished closing (`onExitComplete`), never in the same
+	// click. Both are zag dismissable layers on one stack, and from zag 1.43
+	// on removing a layer dismisses every layer stacked above it
+	// (`layerStack.remove`). A drawer opened in the click pushes its layer
+	// while the closing popover's is still on the stack, so the popover's
+	// removal a moment later dismisses the drawer as "interact-outside": it
+	// mounts and closes at once (fieldkit#596). zag 1.35, which this repo's
+	// lockfile installs, did not do this; a Consumer's Chakra 3.37 brings
+	// zag 1.43, which the peer ranges admit.
+	// Opened after the exit, the drawer's layer is the only one. Turning off
+	// the popover's focus restore instead was tried and does not help: focus
+	// is not what closes it. The pending choice is a ref, not state — it only
+	// carries "Edit was chosen" from the click to the exit, and nothing
+	// renders from it. It is cleared whenever the popover opens: one
+	// reopened before its exit completed never completes that exit, and a
+	// pending Edit left over would open the row on the next Escape.
+	const editPending = useRef(false);
 	return (
 		<CellInteractive>
 			<Popover
 				open={open}
-				onOpenChange={(event) => setOpen(event.open)}
+				onOpenChange={(event) => {
+					if (event.open) editPending.current = false;
+					setOpen(event.open);
+				}}
+				onExitComplete={() => {
+					if (!editPending.current) return;
+					editPending.current = false;
+					rowActions?.editRow();
+				}}
 				lazyMount
 				unmountOnExit
 			>
@@ -259,8 +286,8 @@ export function ReferenceCellPopover({
 									size="xs"
 									variant="outline"
 									onClick={() => {
+										editPending.current = true;
 										setOpen(false);
-										rowActions.editRow();
 									}}
 								>
 									{labels.edit}
