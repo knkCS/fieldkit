@@ -15,10 +15,10 @@ import {
  * resolved through the Adapter, falling back to its id when it cannot be
  * resolved so the Reference is visible rather than gone.
  *
- * This is why the type's cell is bypassed. A cell has neither Adapter access
- * nor async, so it counts (`1 reference`) exactly as the tree Reference
- * Field's cell does; read mode sits inside the renderer, reaches the adapter,
- * and can say which Content it is (ADR-0008).
+ * The type's cell names the Content too, where the provider's reference
+ * Adapter can fetch it, and counts (`1 reference`) where it cannot; read mode
+ * is its own component so it reads as every other read value does, and says
+ * which Content it is wherever an Adapter is (ADR-0008, amended).
  */
 export function SingleReferenceReadValue({
 	field,

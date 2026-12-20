@@ -10,9 +10,10 @@
  *
  * One shape for both types: their cells word a count alike, so a column of
  * one and a column of the other read alike (ADR-0008). `edit` and `popover`
- * belong to the popover a count of several References opens, which a later
- * slice of contenthub#967 adds; the keys are declared now so this type
- * changes once. A Single Reference never holds several and never shows them.
+ * belong to the popover a count of several References opens
+ * (`ReferenceCellPopover`); "Edit" shows only where a Virtual Table's edit
+ * mode says how to open the row. A Single Reference never holds several and
+ * never shows them.
  *
  * This file imports nothing, so `/schema` can re-export the type without
  * reaching React.
