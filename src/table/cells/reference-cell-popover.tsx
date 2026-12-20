@@ -10,6 +10,7 @@ import {
 } from "@knkcs/anker/primitives";
 import {
 	createContext,
+	type KeyboardEvent,
 	type ReactNode,
 	type SyntheticEvent,
 	useContext,
@@ -93,12 +94,18 @@ function nest(entries: readonly ReferenceCellEntry[]): EntryNode[] {
  */
 const stopRowActivation = (event: SyntheticEvent) => event.stopPropagation();
 
+/** Only the keys that activate a row (anker's DataTable: Enter and Space), so
+ * a row's other keyboard handling still reaches it from inside the cell. */
+const stopRowActivationKey = (event: KeyboardEvent) => {
+	if (event.key === "Enter" || event.key === " ") event.stopPropagation();
+};
+
 /** Wraps an interactive part of a cell so the row under it does not also
  * react to it. */
 export function CellInteractive({ children }: { children: ReactNode }) {
 	return (
 		// biome-ignore lint/a11y/noStaticElementInteractions: it only stops the row's own handlers; the control inside is what is interactive
-		<span onClick={stopRowActivation} onKeyDown={stopRowActivation}>
+		<span onClick={stopRowActivation} onKeyDown={stopRowActivationKey}>
 			{children}
 		</span>
 	);
@@ -196,7 +203,7 @@ export function ReferenceCellPopover({
 					maxHeight="20rem"
 					overflowY="auto"
 					onClick={stopRowActivation}
-					onKeyDown={stopRowActivation}
+					onKeyDown={stopRowActivationKey}
 				>
 					<PopoverBody>
 						<ReferenceList

@@ -1,5 +1,11 @@
 import { ChakraProvider, defaultSystem } from "@chakra-ui/react";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { FieldKitAdapters } from "../../../renderer/adapters";
 import { FieldTypeLabelsProvider } from "../../../renderer/field-type-labels";
@@ -75,10 +81,14 @@ function renderTable({
 /** The count's own button — a clickable row is a button named by its text
  * too, the count included. */
 async function countButton(name: string) {
-	const buttons = await screen.findAllByRole("button", { name });
-	const own = buttons.filter((button) => button.tagName === "BUTTON");
-	expect(own).toHaveLength(1);
-	return own[0];
+	// Waited for: the count is a plain count until the names have arrived.
+	return waitFor(() => {
+		const own = screen
+			.getAllByRole("button", { name })
+			.filter((button) => button.tagName === "BUTTON");
+		expect(own).toHaveLength(1);
+		return own[0];
+	});
 }
 
 async function openPopover(name = "4 references") {
@@ -184,5 +194,22 @@ describe("ReferenceCellPopover", () => {
 		const dialog = await openPopover();
 		fireEvent.click(within(dialog).getByRole("button", { name: "Edit" }));
 		expect(editRow).toHaveBeenCalledTimes(1);
+	});
+
+	it("lists the ids after a failed fetch", async () => {
+		renderTable({
+			reference: createFakeReferenceAdapter({ failFetch: new Error("down") }),
+		});
+		const dialog = await openPopover();
+		expect(within(dialog).getByText("article-2")).toBeInTheDocument();
+		expect(within(dialog).getByText("author-1")).toBeInTheDocument();
+	});
+
+	it("counts, without a button, while the names are on their way", async () => {
+		const adapter = createFakeReferenceAdapter({ holdFetch: true });
+		renderTable({ reference: adapter });
+		expect(screen.getByText("4 references").tagName).not.toBe("BUTTON");
+		adapter.releaseFetches();
+		expect(await countButton("4 references")).toBeInTheDocument();
 	});
 });

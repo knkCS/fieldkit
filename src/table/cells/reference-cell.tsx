@@ -54,13 +54,32 @@ export function useCanNameReferences(): boolean {
 	return typeof kit?.adapters.reference?.fetch === "function";
 }
 
-interface NamedReferencesCellProps {
+interface ReferenceEntriesCellProps {
 	field: Field;
 	/** The cell's type id, whose labels word the count. */
 	typeId: string;
-	/** Every Reference, depth-first in stored order; never empty. */
+	/** Every Reference, depth-first in stored order. */
 	entries: readonly ReferenceCellEntry[];
 }
+
+/**
+ * What both Reference cells render once they have read their value into
+ * entries: the count where they cannot name — no Adapter, no provider, or
+ * nothing to name — and the names where they can.
+ */
+export function ReferenceEntriesCell({
+	field,
+	typeId,
+	entries,
+}: ReferenceEntriesCellProps) {
+	const countProps = useReferenceCountProps(typeId, entries.length);
+	const canName = useCanNameReferences();
+	if (!canName || entries.length === 0) return <CountCell {...countProps} />;
+	return (
+		<NamedReferencesCell field={field} typeId={typeId} entries={entries} />
+	);
+}
+ReferenceEntriesCell.displayName = "ReferenceEntriesCell";
 
 /**
  * The cell once it can name (ADR-0008, amended; after ADR-0029's MediaCell):
@@ -70,17 +89,18 @@ interface NamedReferencesCellProps {
  * A separate component, not a branch in the cells, because it calls the
  * hooks that need a provider — and hooks cannot be called conditionally.
  *
- * Until the names arrive one Reference shows its count, so the cell is never
- * blank and never flashes an id that is about to become a name. An id the
- * Adapter leaves out — a Content that no longer exists — and every id after
- * a failed lookup show as the id itself: visible rather than gone. A failure
- * is reported on the provider's `onError`, attributed to the column's Field.
+ * Until the names arrive the cell shows its plain count, however many it
+ * holds, so it is never blank and neither the cell nor a popover opened too
+ * early flashes ids that are about to become names. An id the Adapter leaves
+ * out — a Content that no longer exists — and every id after a failed lookup
+ * show as the id itself: visible rather than gone. A failure is reported on
+ * the provider's `onError`, attributed to the column's Field.
  */
-export function NamedReferencesCell({
+function NamedReferencesCell({
 	field,
 	typeId,
 	entries,
-}: NamedReferencesCellProps) {
+}: ReferenceEntriesCellProps) {
 	const ids = useMemo(
 		() => [...new Set(entries.map((entry) => entry.id))],
 		[entries],
@@ -92,6 +112,7 @@ export function NamedReferencesCell({
 	const hrefFor = useReferenceHrefFor();
 	const countProps = useReferenceCountProps(typeId, entries.length);
 
+	if (nameState === "resolving") return <CountCell {...countProps} />;
 	if (entries.length > 1) {
 		return (
 			<ReferenceCellPopover
@@ -102,18 +123,13 @@ export function NamedReferencesCell({
 			/>
 		);
 	}
-	if (nameState === "resolving") return <CountCell {...countProps} />;
 	const [{ id }] = entries;
-	return (
-		<CellInteractive>
-			<ReferenceName
-				as="span"
-				name={names[id] ?? id}
-				href={referenceHref(hrefFor, id)}
-				truncate
-			/>
-		</CellInteractive>
+	const href = referenceHref(hrefFor, id);
+	const name = (
+		<ReferenceName as="span" name={names[id] ?? id} href={href} truncate />
 	);
+	// Only a link is kept from the row: a plain name is the row's to click.
+	return href ? <CellInteractive>{name}</CellInteractive> : name;
 }
 NamedReferencesCell.displayName = "NamedReferencesCell";
 
@@ -148,11 +164,8 @@ export function ReferenceCell({ field, value }: CellProps) {
 				: [],
 		[value],
 	);
-	const countProps = useReferenceCountProps("reference", entries.length);
-	const canName = useCanNameReferences();
-	if (!canName || entries.length === 0) return <CountCell {...countProps} />;
 	return (
-		<NamedReferencesCell field={field} typeId="reference" entries={entries} />
+		<ReferenceEntriesCell field={field} typeId="reference" entries={entries} />
 	);
 }
 ReferenceCell.displayName = "ReferenceCell";

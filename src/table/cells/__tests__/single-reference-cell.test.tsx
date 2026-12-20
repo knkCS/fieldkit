@@ -1,5 +1,11 @@
 import { ChakraProvider, defaultSystem } from "@chakra-ui/react";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { FieldKitAdapters } from "../../../renderer/adapters";
 import { FieldKitProvider } from "../../../renderer/provider";
@@ -90,6 +96,35 @@ describe("SingleReferenceCell with the reference Adapter's fetch", () => {
 		expect(screen.getByText("—")).toBeInTheDocument();
 		await new Promise((resolve) => setTimeout(resolve, 0));
 		expect(adapter.fetches).toHaveLength(0);
+	});
+
+	it("shows the empty cell for a malformed value, and never throws", () => {
+		renderInTable(
+			[{ primary_article: ["article-1"] }, { primary_article: 42 }],
+			createFakeReferenceAdapter(),
+		);
+		expect(screen.getAllByText("—")).toHaveLength(2);
+	});
+
+	it("leaves a click on a plain name to the row", async () => {
+		const onRowClick = vi.fn();
+		render(
+			<ChakraProvider value={defaultSystem}>
+				<FieldKitProvider
+					plugins={builtInFieldTypes}
+					adapters={{ reference: createFakeReferenceAdapter() }}
+				>
+					<SpecDataTable
+						schema={[field]}
+						data={[{ primary_article: { id: "article-1" } }]}
+						plugins={builtInFieldTypes}
+						onRowClick={onRowClick}
+					/>
+				</FieldKitProvider>
+			</ChakraProvider>,
+		);
+		fireEvent.click(await screen.findByText("Cats of the world"));
+		expect(onRowClick).toHaveBeenCalledTimes(1);
 	});
 
 	it("links the name to the href hrefFor answers", async () => {

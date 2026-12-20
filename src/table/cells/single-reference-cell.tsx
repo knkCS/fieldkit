@@ -1,12 +1,7 @@
-import { CountCell } from "@knkcs/anker/components";
 import { useMemo } from "react";
 import type { CellProps } from "../../schema/plugin";
 import { asReference } from "../../schema/reference";
-import {
-	NamedReferencesCell,
-	useCanNameReferences,
-	useReferenceCountProps,
-} from "./reference-cell";
+import { ReferenceEntriesCell } from "./reference-cell";
 
 /**
  * The referenced Content at table density.
@@ -25,12 +20,11 @@ import {
 export function SingleReferenceCell({ field, value }: CellProps) {
 	const reference = asReference(value);
 	const id = reference?.id;
+	// One root entry: a Single Reference is a tree of at most one, so it reads
+	// through the same cell the tree Field's does.
 	const entries = useMemo(() => (id ? [{ key: "0", id, depth: 0 }] : []), [id]);
-	const countProps = useReferenceCountProps("single_reference", entries.length);
-	const canName = useCanNameReferences();
-	if (!canName || entries.length === 0) return <CountCell {...countProps} />;
 	return (
-		<NamedReferencesCell
+		<ReferenceEntriesCell
 			field={field}
 			typeId="single_reference"
 			entries={entries}
