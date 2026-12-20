@@ -74,7 +74,7 @@ export const DEFAULT_VIRTUAL_TABLE_LABELS: Required<VirtualTableLabels> = {
 	save: "Save",
 	cancel: "Cancel",
 	close: "Close",
-	noRowSpecFields: "This table's Row Spec has no fields.",
+	noRowSpecFields: "This row has no fields to show.",
 	loadingRowSpec: "Loading table schema...",
 	rowSpecLoadFailed: "Failed to load schema",
 	blueprintAdapterMissing: "Blueprint adapter not configured",

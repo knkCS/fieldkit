@@ -350,11 +350,11 @@ describe("Virtual Table — read mode's View row drawer", () => {
 		expect(within(drawer).getByText("note")).toBeInTheDocument();
 		expect(within(drawer).queryByText("Binding")).not.toBeInTheDocument();
 		expect(
-			within(drawer).queryByText("This table's Row Spec has no fields."),
+			within(drawer).queryByText("This row has no fields to show."),
 		).not.toBeInTheDocument();
 	});
 
-	it("falls back to the English line when the labels leave it out", async () => {
+	it("falls back to the English line, true of an all-hidden row, when the labels leave it out", async () => {
 		const user = userEvent.setup();
 		renderRead({
 			schema: [lineItems({}, ALL_CONDITIONED)],
@@ -364,7 +364,7 @@ describe("Virtual Table — read mode's View row drawer", () => {
 		await user.click(screen.getByRole("button", { name: "View row 1" }));
 		const drawer = await screen.findByTestId("virtual-table-row-view");
 		expect(
-			within(drawer).getByText("This table's Row Spec has no fields."),
+			within(drawer).getByText("This row has no fields to show."),
 		).toBeInTheDocument();
 	});
 
