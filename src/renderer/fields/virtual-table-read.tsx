@@ -47,7 +47,7 @@ export function VirtualTableReadValue({
 		"virtual_table",
 		DEFAULT_VIRTUAL_TABLE_LABELS,
 	);
-	const { rowSpec, status } = useResolvedRowSpec(field);
+	const { rowSpec, statusLine } = useResolvedRowSpec(field);
 	const rows = rowsOf(value);
 	const paging = useRowPaging(rows, field.settings?.max_records_per_page);
 	const { rowIndexOf } = paging;
@@ -84,13 +84,13 @@ export function VirtualTableReadValue({
 		[rowSpecColumns, rowIndexOf, labels],
 	);
 
-	if (status) return status;
+	if (statusLine) return statusLine;
 
 	const viewedRow = viewing === null ? undefined : rows[viewing];
 
 	return (
 		<Stack gap="2" data-testid="virtual-table-read">
-			<VirtualTableDataTable columns={columns} rows={rows} paging={paging} />
+			<VirtualTableDataTable columns={columns} paging={paging} />
 			{viewedRow && (
 				<VirtualTableRowViewDrawer
 					rowSpec={rowSpec}

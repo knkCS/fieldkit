@@ -8,6 +8,8 @@ import { builtInFieldTypes } from "../../../schema/field-types";
 import type { VirtualTableSettings } from "../../../schema/field-types/virtual-table";
 import type { Field } from "../../../schema/types";
 import { specToZodSchema } from "../../../schema/zod-builder";
+import { VirtualTableCell } from "../../../table/cells/virtual-table-cell";
+import { FieldTypeLabelsProvider } from "../../field-type-labels";
 import { FieldKitProvider } from "../../provider";
 import { SpecForm } from "../../spec-form/spec-form";
 import type { VirtualTableLabels } from "../virtual-table-labels";
@@ -57,6 +59,7 @@ const GERMAN: Required<VirtualTableLabels> = {
 	issueHeader: "Problem",
 	save: "Speichern",
 	cancel: "Abbrechen",
+	close: "Schließen",
 	noRowSpecFields: "Keine Felder.",
 	loadingRowSpec: "Lädt…",
 	rowSpecLoadFailed: "Fehler",
@@ -188,8 +191,19 @@ describe("virtual_table — field-type labels (fieldkit#306)", () => {
 		expect(screen.getByText("Kein Blueprint-Adapter")).toBeInTheDocument();
 	});
 
-	it("counts rows in read mode with the given words", () => {
-		renderRead(lineItems(), [{ _id: "a" }, { _id: "b" }], GERMAN);
+	it("counts rows in its cell with the given words", () => {
+		// Read mode draws the table now (#586); the count is the cell's, as a
+		// SpecDataTable draws it.
+		render(
+			<ChakraProvider value={defaultSystem}>
+				<FieldTypeLabelsProvider labels={{ virtual_table: GERMAN }}>
+					<VirtualTableCell
+						field={lineItems()}
+						value={[{ _id: "a" }, { _id: "b" }]}
+					/>
+				</FieldTypeLabelsProvider>
+			</ChakraProvider>,
+		);
 		expect(screen.getByText("2 Zeilen")).toBeInTheDocument();
 	});
 
@@ -212,7 +226,9 @@ describe("virtual_table — field-type labels (fieldkit#306)", () => {
 	it("shows the English without labels, in both modes", () => {
 		renderEdit(lineItems(), []);
 		expect(screen.getByText("No rows yet.")).toBeInTheDocument();
-		renderRead(lineItems(), [{ _id: "a" }]);
-		expect(screen.getByText("1 row")).toBeInTheDocument();
+		renderRead(lineItems(), [{ _id: "a", description: "One" }]);
+		expect(
+			screen.getByRole("button", { name: "View row 1" }),
+		).toBeInTheDocument();
 	});
 });

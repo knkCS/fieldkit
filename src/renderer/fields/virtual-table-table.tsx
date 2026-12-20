@@ -52,10 +52,10 @@ type ResolveStatus = "ready" | "loading" | "error";
 export interface ResolvedRowSpec {
 	/** The resolved Row Spec, hidden columns already dropped. */
 	rowSpec: FieldDef[];
-	/** What to show in place of the table while there is no Row Spec to draw
-	 * it from — the Blueprint Adapter missing, the fetch pending or failed —
-	 * or `null` once there is one. */
-	status: ReactNode | null;
+	/** The line shown in place of the table while there is no Row Spec to
+	 * draw it from — the Blueprint Adapter missing, the fetch pending or
+	 * failed — or `null` once there is one. */
+	statusLine: ReactNode;
 }
 
 /**
@@ -150,7 +150,8 @@ export function useResolvedRowSpec(
 
 	return {
 		rowSpec,
-		status: statusText === null ? null : <StatusText>{statusText}</StatusText>,
+		statusLine:
+			statusText === null ? null : <StatusText>{statusText}</StatusText>,
 	};
 }
 
@@ -182,6 +183,8 @@ export interface RowPaging {
 	page: number;
 	pageSize: number;
 	pageRows: Record<string, unknown>[];
+	/** How many rows there are in all, on every page. */
+	total: number;
 	/** Ask for a page; the shown one is clamped from it. */
 	setRequestedPage: (page: number) => void;
 	/** Position in the whole array of the row shown at `indexOnPage`. */
@@ -208,13 +211,18 @@ export function useRowPaging(
 			absoluteRowIndex(indexOnPage, page, pageSize, rows.length),
 		[page, pageSize, rows.length],
 	);
-	return { page, pageSize, pageRows, setRequestedPage, rowIndexOf };
+	return {
+		page,
+		pageSize,
+		pageRows,
+		total: rows.length,
+		setRequestedPage,
+		rowIndexOf,
+	};
 }
 
 export interface VirtualTableDataTableProps {
 	columns: ColumnDef<Record<string, unknown>>[];
-	/** Every row, for the total. */
-	rows: Record<string, unknown>[];
 	paging: RowPaging;
 	/** Set only by a table that can be reordered: anker injects the drag
 	 * handle column only when it is. */
@@ -225,7 +233,6 @@ export interface VirtualTableDataTableProps {
  * paging controls, and the empty-state line from the labels. */
 export function VirtualTableDataTable({
 	columns,
-	rows,
 	paging,
 	onRowReorder,
 }: VirtualTableDataTableProps) {
@@ -244,7 +251,7 @@ export function VirtualTableDataTable({
 						{labels.empty}
 					</Text>
 				}
-				total={rows.length}
+				total={paging.total}
 				page={paging.page}
 				pageSize={paging.pageSize}
 				onPageChange={paging.setRequestedPage}

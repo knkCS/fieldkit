@@ -50,7 +50,7 @@ export function VirtualTableField({
 	readOnly,
 }: FieldProps<VirtualTableSettings>) {
 	const { config } = field;
-	const { rowSpec, status } = useResolvedRowSpec(field);
+	const { rowSpec, statusLine } = useResolvedRowSpec(field);
 
 	return (
 		<FormField
@@ -61,7 +61,7 @@ export function VirtualTableField({
 			readOnly={readOnly}
 		>
 			{() =>
-				status ?? (
+				statusLine ?? (
 					<VirtualTableEditor
 						field={field}
 						rowSpec={rowSpec}
@@ -310,7 +310,6 @@ function VirtualTableEditor({
 
 			<VirtualTableDataTable
 				columns={columns}
-				rows={rows}
 				paging={paging}
 				// Read-only offers no handle at all: the column is injected
 				// only when this callback is set.
