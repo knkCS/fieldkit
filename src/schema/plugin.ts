@@ -61,8 +61,11 @@ export type ValueCapability = "reference.search" | "media" | "lookup";
  * does not list as `invalid_position`, in TS and in Go.
  *
  * - `root` — the top level of a Spec.
- * - `row` — a Virtual Table's Row Spec (ADR-0017): flat value Fields only, each
- *   one a cell and a drawer control.
+ * - `row` — a Virtual Table's Row Spec (ADR-0017): flat value Fields, each one
+ *   a cell and a drawer control — and one exception, the built-in `reference`
+ *   (ADR-0017, amended on fieldkit#599), whose tree its cell shows as a name or
+ *   a count and the row drawer edits, never inline. A `createReferencePlugin`
+ *   type is a column only when it lists `row` itself.
  * - `reference_spec` — the Reference Spec of a Reference Field, filled in per
  *   Reference in a drawer. No Marker (there is no Tab or Card in a drawer), no
  *   container (a Fieldset there would never resolve), and no reference type

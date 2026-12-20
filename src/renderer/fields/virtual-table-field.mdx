@@ -18,11 +18,13 @@ Use **Virtual Table** for a repeating set of records edited as a table rather th
 
 ## What a Row Spec may hold
 
-**Only flat value Fields**, because each one must fit a table cell and a row drawer:
+**Flat value Fields**, because each one must fit a table cell and a row drawer:
 
 `text`, `textarea`, `markdown`, `number`, `date`, `time`, `boolean`, `select`, `radio`, `checkboxes`, `email`, `url`, `slug`, `color`, `lookup`, `media`, `single_reference`
 
-No Markers (`section`, `card`) and no containers (`group`, `fieldset`, `blocks`, `array`, `list`, a nested `virtual_table`) — `validateSpec()` reports each offending Field with the `invalid_position` code, in TS and in Go. The list is the `row` Position (ADR-0022): each type that may be a column lists `row` in its plugin's `positions`, and the row-field picker offers exactly those.
+**And one exception, `reference`** (ADR-0017, amended on fieldkit#599). A Reference Field's value is a tree, but its cell never draws the tree: it shows one Reference by its Content's name, and several as a count whose popover lists them. The tree is edited in the row drawer, never inline in the table, so the column still fits a cell and a drawer. The exception is the built-in type's alone: a type minted with `createReferencePlugin` (ADR-0010) is a column only when it lists `row` itself.
+
+No Markers (`section`, `card`) and no containers (`group`, `fieldset`, `blocks`, `array`, `list`, a nested `virtual_table`) — `validateSpec()` reports each offending Field with the `invalid_position` code, in TS and in Go. The list is the `row` Position (ADR-0022): each type that may be a column lists `row` in its plugin's `positions`, and the row-field picker offers exactly those, `reference` among them.
 
 ## Settings
 
