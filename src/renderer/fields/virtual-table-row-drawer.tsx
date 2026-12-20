@@ -8,7 +8,7 @@ import { FormProvider, useForm } from "react-hook-form";
 import type { RenderReadValue } from "../../schema/plugin";
 import type { Field } from "../../schema/types";
 import { getDefaultValues, specToZodSchema } from "../../schema/zod-builder";
-import { FormConditionRecord } from "../condition-record";
+import { FormConditionRecord, shownInRecord } from "../condition-record";
 import { FieldRenderer } from "../field-renderer";
 import { useFieldTypeLabels } from "../field-type-labels";
 import { useFieldKit } from "../provider";
@@ -155,6 +155,14 @@ export interface VirtualTableRowViewDrawerProps {
  * height, and no input anywhere. A Field whose Condition does not hold in
  * this row is left out, as the edit drawer would not show it (ADR-0032).
  *
+ * When no Field is left to show — a Row Spec without Fields, or one whose
+ * every Field's Condition fails in this row — the drawer says so with the
+ * `noRowSpecFields` line rather than opening on an empty body, which reads
+ * as a failure to load (#598). Asked of `shownInRecord`, the rule
+ * `ReadRecordFields` lays the row out by, so the two cannot disagree.
+ * The edit drawer above still asks only whether the Row Spec has Fields; #598
+ * changed read mode's drawer alone.
+ *
  * No Save: there is nothing to save. Only the close button, which returns to
  * the table.
  */
@@ -168,6 +176,10 @@ export function VirtualTableRowViewDrawer({
 		"virtual_table",
 		DEFAULT_VIRTUAL_TABLE_LABELS,
 	);
+	const nothingShown = useMemo(
+		() => shownInRecord(rowSpec, row).length === 0,
+		[rowSpec, row],
+	);
 	return (
 		<DrawerRoot
 			open
@@ -176,7 +188,7 @@ export function VirtualTableRowViewDrawer({
 			closeLabel={labels.close}
 		>
 			<Box data-testid="virtual-table-row-view">
-				{rowSpec.length === 0 ? (
+				{nothingShown ? (
 					<Text fontSize="sm" color="fg.muted">
 						{labels.noRowSpecFields}
 					</Text>

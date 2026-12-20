@@ -297,6 +297,77 @@ describe("Virtual Table — read mode's View row drawer", () => {
 		expect(screen.getByRole("table")).toBeInTheDocument();
 	});
 
+	// A Condition naming a `hidden` Field never holds (ADR-0032), so this Row
+	// Spec shows none of its Fields in any row.
+	const ALL_CONDITIONED: Field[] = [
+		rowField("text", "Kind", "kind", { hidden: true }),
+		rowField("text", "Description", "description", {
+			condition: { field: "kind", operator: "eq", value: "article" },
+		}),
+		rowField("number", "Quantity", "quantity", {
+			condition: { field: "kind", operator: "eq", value: "article" },
+		}),
+	];
+
+	it("says the row has no Fields to show when every Field's Condition fails in it", async () => {
+		const user = userEvent.setup();
+		renderRead({
+			schema: [lineItems({}, ALL_CONDITIONED)],
+			values: {
+				[ACCESSOR]: [
+					{ _id: "r1", kind: "article", description: "Binding", quantity: 3 },
+				],
+			},
+			labels: {
+				fieldTypes: { virtual_table: { noRowSpecFields: "Keine Felder." } },
+			},
+		});
+
+		await user.click(screen.getByRole("button", { name: "View row 1" }));
+		const drawer = await screen.findByTestId("virtual-table-row-view");
+		expect(within(drawer).getByText("Keine Felder.")).toBeInTheDocument();
+		expect(within(drawer).queryByText("Binding")).not.toBeInTheDocument();
+	});
+
+	it("shows a row's visible Fields, and no line, when only some Conditions fail", async () => {
+		const user = userEvent.setup();
+		renderRead({
+			schema: [
+				lineItems({}, [
+					rowField("text", "Kind", "kind"),
+					rowField("text", "Description", "description", {
+						condition: { field: "kind", operator: "eq", value: "article" },
+					}),
+				]),
+			],
+			values: {
+				[ACCESSOR]: [{ _id: "r1", kind: "note", description: "Binding" }],
+			},
+		});
+
+		await user.click(screen.getByRole("button", { name: "View row 1" }));
+		const drawer = await screen.findByTestId("virtual-table-row-view");
+		expect(within(drawer).getByText("note")).toBeInTheDocument();
+		expect(within(drawer).queryByText("Binding")).not.toBeInTheDocument();
+		expect(
+			within(drawer).queryByText("This table's Row Spec has no fields."),
+		).not.toBeInTheDocument();
+	});
+
+	it("falls back to the English line when the labels leave it out", async () => {
+		const user = userEvent.setup();
+		renderRead({
+			schema: [lineItems({}, ALL_CONDITIONED)],
+			values: { [ACCESSOR]: [{ _id: "r1", kind: "article", quantity: 3 }] },
+		});
+
+		await user.click(screen.getByRole("button", { name: "View row 1" }));
+		const drawer = await screen.findByTestId("virtual-table-row-view");
+		expect(
+			within(drawer).getByText("This table's Row Spec has no fields."),
+		).toBeInTheDocument();
+	});
+
 	it("names the action and the drawer from the labels", async () => {
 		const user = userEvent.setup();
 		renderRead({

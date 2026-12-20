@@ -44,7 +44,8 @@ export interface VirtualTableLabels {
 	cancel?: string;
 	/** The close button of read mode's "View row" drawer, which has no Save. */
 	close?: string;
-	/** What the drawer says when the Row Spec has no Fields. */
+	/** What a row drawer says when it has no Field to show: the Row Spec has
+	 * none, or — in read mode's "View row" — every one is hidden in that row. */
 	noRowSpecFields?: string;
 	/** Shown in place of the table while a linked Row Spec is fetched. */
 	loadingRowSpec?: string;
