@@ -362,8 +362,8 @@ export const WithLinkedReferenceSpec: Story = {
 /**
  * Read mode: the same structure editing shows, resolved and static.
  *
- * It bypasses the table cell — which can only count, having neither adapter
- * access nor async — and renders the tree: each Content's current name at the
+ * It bypasses the table cell — which names one Reference and counts several,
+ * one line high — and renders the tree: each Content's current name at the
  * depth it sits at, with its values against it (ADR-0008). No form
  * is involved; `SpecForm` in read mode needs no `FormProvider`.
  */

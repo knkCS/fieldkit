@@ -50,10 +50,10 @@ const NO_PINS: readonly string[] = [];
  * A Reference Tree in read mode: the same structure editing shows, resolved
  * and static.
  *
- * It bypasses `ReferenceCell` for the reason ADR-0008 gives. A cell has
- * neither Adapter access nor async, so a count is the honest answer at table
- * density — the alternative is a row of raw ids. Read mode sits inside the
- * renderer, reaches the adapter, and so can show what the tree actually holds:
+ * It bypasses `ReferenceCell` for the reason ADR-0008 gives. A cell is one
+ * line high, so several References are a count there, opened into a popover
+ * of names — and without an Adapter a count is all a cell can say. Read mode
+ * has the height a table row does not, and so can show what the tree holds:
  * every Content's current name, at the depth it sits at, with the Attribute
  * values that belong to it.
  *

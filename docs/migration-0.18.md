@@ -505,6 +505,26 @@ em dash, so an empty Virtual Table reads as its empty-state line.
 `VirtualTableLabels` gains `close` (`Close`), the View row drawer's button.
 Additive; nothing to migrate.
 
+### The Reference cells name their Content (#587)
+
+Inside a `FieldKitProvider` whose reference adapter has `fetch`,
+`SingleReferenceCell` and `ReferenceCell` no longer only count (ADR-0008,
+amended). A set Single Reference, and a Reference Field holding exactly one
+Reference, show the Content's name, linked where `hrefFor` answers an address;
+a Reference Field holding several shows its count — over every level — as a
+button opening a popover of every name, nested as stored. While `fetch` is
+pending the cells count, an id it leaves out shows as the id, and a failure
+goes to `onError` under the column's Field and degrades to ids. Their
+signatures are unchanged.
+
+What a Consumer sees changes: a table under a provider with a reference
+adapter now calls `fetch` for its Reference cells, one call per cell for now
+(a Virtual Table will batch its page; contenthub#967), and shows names where
+it showed "1 reference". Without a reference adapter, or outside a provider,
+the cells count exactly as before. Nothing to migrate; a test that asserted a
+cell never fetches, or read "1 reference" under such a provider, now sees the
+name.
+
 ### `@knkcs/fieldkit/publishing`: the Manipulation Tree is editable (#486)
 
 `manipulation_tree` no longer shows its value as JSON: its `fieldComponent` is

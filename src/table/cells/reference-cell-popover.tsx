@@ -1,0 +1,234 @@
+// src/table/cells/reference-cell-popover.tsx
+import { Box } from "@chakra-ui/react";
+import { Button } from "@knkcs/anker/atoms";
+import { pluralize } from "@knkcs/anker/components";
+import {
+	Popover,
+	PopoverBody,
+	PopoverContent,
+	PopoverTrigger,
+} from "@knkcs/anker/primitives";
+import {
+	createContext,
+	type KeyboardEvent,
+	type ReactNode,
+	type SyntheticEvent,
+	useContext,
+	useState,
+} from "react";
+import { useFieldTypeLabels } from "../../renderer/field-type-labels";
+import {
+	type ReferenceHrefFor,
+	ReferenceName,
+	referenceHref,
+} from "../../renderer/fields/reference-name";
+import {
+	DEFAULT_REFERENCE_CELL_LABELS,
+	type ReferenceCellLabels,
+} from "./reference-cell-labels";
+
+/**
+ * How a Reference cell's popover opens the row its cell sits in, for "Edit".
+ *
+ * A cell is handed only its Field and its value (`CellProps`): it knows
+ * nothing of the row, the table or whether that table edits at all. Only the
+ * table that draws the row can say how to open it, so the answer reaches the
+ * cell through this context rather than through the cell's props — which a
+ * plugin's every Consumer would see. The Virtual Table's edit mode provides
+ * it, per row (contenthub#967). A cell without it — read mode, a
+ * `SpecDataTable`, a table outside a Virtual Table — offers no "Edit", which
+ * is the point: a read page must never suggest it edits.
+ *
+ * Internal: not exported from any entry. A Consumer's own table has its own
+ * way of opening a row.
+ */
+export interface ReferenceCellRowActions {
+	/** Opens the cell's row for editing — the row's drawer. */
+	editRow: () => void;
+}
+
+export const ReferenceCellRowContext =
+	createContext<ReferenceCellRowActions | null>(null);
+
+/** One Reference as the cell lists it: where it sits, and what it points at. */
+export interface ReferenceCellEntry {
+	/** Stable for as long as the value is: its path in the stored tree. */
+	key: string;
+	/** The referenced Content's id. */
+	id: string;
+	/** 0 for a root, 1 for its children, and so on. */
+	depth: number;
+}
+
+/** A node of the nested list the popover draws, rebuilt from the depths. */
+interface EntryNode {
+	entry: ReferenceCellEntry;
+	children: EntryNode[];
+}
+
+/**
+ * The flat, depth-first entries nested back into a tree: each entry is the
+ * child of the nearest entry above it one level up. Nested lists rather than
+ * indentation alone, so the tree's shape is in the markup a screen reader
+ * announces ("list, 2 items, level 2") and not only in the padding.
+ */
+function nest(entries: readonly ReferenceCellEntry[]): EntryNode[] {
+	const roots: EntryNode[] = [];
+	const stack: EntryNode[] = [];
+	for (const entry of entries) {
+		const node: EntryNode = { entry, children: [] };
+		while (stack.length > 0 && stack.length > entry.depth) stack.pop();
+		const parent = stack[stack.length - 1];
+		(parent ? parent.children : roots).push(node);
+		stack.push(node);
+	}
+	return roots;
+}
+
+/**
+ * A cell sits in a row that may itself be clickable — an editable
+ * `SpecDataTable` opens its row drawer on a click or Enter anywhere in the
+ * row. A click meant for the count, a name in the list or a link must not
+ * also open that drawer. React bubbles through the popover's portal too, so
+ * its content stops them as well.
+ */
+const stopRowActivation = (event: SyntheticEvent) => event.stopPropagation();
+
+/** Only the keys that activate a row (anker's DataTable: Enter and Space), so
+ * a row's other keyboard handling still reaches it from inside the cell. */
+const stopRowActivationKey = (event: KeyboardEvent) => {
+	if (event.key === "Enter" || event.key === " ") event.stopPropagation();
+};
+
+/** Wraps an interactive part of a cell so the row under it does not also
+ * react to it. */
+export function CellInteractive({ children }: { children: ReactNode }) {
+	return (
+		// biome-ignore lint/a11y/noStaticElementInteractions: it only stops the row's own handlers; the control inside is what is interactive
+		<span onClick={stopRowActivation} onKeyDown={stopRowActivationKey}>
+			{children}
+		</span>
+	);
+}
+CellInteractive.displayName = "CellInteractive";
+
+interface ReferenceListProps {
+	nodes: EntryNode[];
+	names: Record<string, string>;
+	hrefFor: ReferenceHrefFor;
+	nested?: boolean;
+}
+
+function ReferenceList({ nodes, names, hrefFor, nested }: ReferenceListProps) {
+	return (
+		<Box
+			as="ul"
+			listStyleType="none"
+			margin="0"
+			paddingInlineStart={nested ? "4" : "0"}
+		>
+			{nodes.map(({ entry, children }) => (
+				<Box as="li" key={entry.key} paddingBlock="0.5">
+					<ReferenceName
+						name={names[entry.id] ?? entry.id}
+						href={referenceHref(hrefFor, entry.id)}
+						textStyle="sm"
+					/>
+					{children.length > 0 && (
+						<ReferenceList
+							nodes={children}
+							names={names}
+							hrefFor={hrefFor}
+							nested
+						/>
+					)}
+				</Box>
+			))}
+		</Box>
+	);
+}
+
+export interface ReferenceCellPopoverProps {
+	/** The cell's type id — whose field-type labels word it. */
+	typeId: string;
+	/** Every Reference of the tree, depth-first in stored order. */
+	entries: readonly ReferenceCellEntry[];
+	/** The names that have arrived; an id absent here shows as itself. */
+	names: Record<string, string>;
+	hrefFor: ReferenceHrefFor;
+}
+
+/**
+ * Several References at table density: their count, as a button that opens
+ * every one of them by name, nested as the tree nests them (contenthub#967).
+ *
+ * The count rather than the names in the cell, because a cell stays one line
+ * high; the popover is where the names have the room. "Edit" appears only
+ * where the table said how to open the row ({@link ReferenceCellRowContext}).
+ */
+export function ReferenceCellPopover({
+	typeId,
+	entries,
+	names,
+	hrefFor,
+}: ReferenceCellPopoverProps) {
+	const labels = useFieldTypeLabels<ReferenceCellLabels>(
+		typeId,
+		DEFAULT_REFERENCE_CELL_LABELS,
+	);
+	const rowActions = useContext(ReferenceCellRowContext);
+	const [open, setOpen] = useState(false);
+	return (
+		<CellInteractive>
+			<Popover
+				open={open}
+				onOpenChange={(event) => setOpen(event.open)}
+				lazyMount
+				unmountOnExit
+			>
+				<PopoverTrigger asChild>
+					<Button size="xs" variant="ghost">
+						{/* Worded as CountCell words it, so the count reads the same
+						    whether or not it opens anything. */}
+						{entries.length}{" "}
+						{pluralize(
+							entries.length,
+							labels.countSingular,
+							labels.countPlural,
+						)}
+					</Button>
+				</PopoverTrigger>
+				<PopoverContent
+					aria-label={labels.popover}
+					maxHeight="20rem"
+					overflowY="auto"
+					onClick={stopRowActivation}
+					onKeyDown={stopRowActivationKey}
+				>
+					<PopoverBody>
+						<ReferenceList
+							nodes={nest(entries)}
+							names={names}
+							hrefFor={hrefFor}
+						/>
+						{rowActions && (
+							<Box paddingTop="2">
+								<Button
+									size="xs"
+									variant="outline"
+									onClick={() => {
+										setOpen(false);
+										rowActions.editRow();
+									}}
+								>
+									{labels.edit}
+								</Button>
+							</Box>
+						)}
+					</PopoverBody>
+				</PopoverContent>
+			</Popover>
+		</CellInteractive>
+	);
+}
+ReferenceCellPopover.displayName = "ReferenceCellPopover";
