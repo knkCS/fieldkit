@@ -160,6 +160,8 @@ export interface VirtualTableRowViewDrawerProps {
  * `noRowSpecFields` line rather than opening on an empty body, which reads
  * as a failure to load (#598). Asked of `shownInRecord`, the rule
  * `ReadRecordFields` lays the row out by, so the two cannot disagree.
+ * The edit drawer above still asks only whether the Row Spec has Fields; #598
+ * changed read mode's drawer alone.
  *
  * No Save: there is nothing to save. Only the close button, which returns to
  * the table.
