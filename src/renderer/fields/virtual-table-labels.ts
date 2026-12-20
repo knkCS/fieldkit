@@ -57,7 +57,8 @@ export interface VirtualTableLabels {
 }
 
 /** The English every `VirtualTableLabels` key falls back to — the strings the
- * Virtual Table showed before they were translatable. */
+ * Virtual Table showed before they were translatable, save `noRowSpecFields`,
+ * reworded to hold for a View row whose every Field is hidden too (#607). */
 export const DEFAULT_VIRTUAL_TABLE_LABELS: Required<VirtualTableLabels> = {
 	rowSingular: "row",
 	rowPlural: "rows",
@@ -74,7 +75,7 @@ export const DEFAULT_VIRTUAL_TABLE_LABELS: Required<VirtualTableLabels> = {
 	save: "Save",
 	cancel: "Cancel",
 	close: "Close",
-	noRowSpecFields: "This table's Row Spec has no fields.",
+	noRowSpecFields: "This row has no fields to show.",
 	loadingRowSpec: "Loading table schema...",
 	rowSpecLoadFailed: "Failed to load schema",
 	blueprintAdapterMissing: "Blueprint adapter not configured",

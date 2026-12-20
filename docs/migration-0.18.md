@@ -491,8 +491,11 @@ English as the default; a key left out keeps it. `virtual_table`
 `editRowAction`, `deleteRowAction`, `viewRowAction` (`{index}`, the row's
 place from 1), `actionsHeader`, `issueHeader`, `save`, `cancel`,
 `noRowSpecFields`, `loadingRowSpec`, `rowSpecLoadFailed` and
-`blueprintAdapterMissing`. `reference` and `single_reference`, each under its
-own id (`ReferenceCellLabels`, `DEFAULT_REFERENCE_CELL_LABELS`):
+`blueprintAdapterMissing`. `noRowSpecFields` alone is reworded, to "This row
+has no fields to show.", since View row shows it for a row whose every Field
+is hidden too, where "This table's Row Spec has no fields." was untrue (#607).
+`reference` and `single_reference`, each under its own id
+(`ReferenceCellLabels`, `DEFAULT_REFERENCE_CELL_LABELS`):
 `countSingular`, `countPlural`, `edit` and `popover`. `viewRow`,
 `viewRowAction`, `edit` and `popover` are declared ahead of the read-mode
 table and the Reference cells' popover that show them (contenthub#967). The
