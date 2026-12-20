@@ -341,7 +341,6 @@ export const referencePlugin: FieldTypePlugin<ReferenceSettings> =
 	createReferencePlugin({
 		id: "reference",
 		name: "Reference",
-		// A Virtual Table column too (#599, ADR-0017 amended): the cell shows
-		// the tree as a name or a count, the row drawer edits it.
+		// A Virtual Table column too (#599, ADR-0017 amended).
 		positions: ["root", "row", "block_type"],
 	});

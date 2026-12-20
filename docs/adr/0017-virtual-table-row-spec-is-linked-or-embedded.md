@@ -16,7 +16,7 @@ The type is available in every context (blueprint, task, form). The editor offer
 
 ## Consequences
 
-- **A Row Spec holds only value fields without children:** text-like, number, date, time, boolean, the choice types, lookup, and media or single references where the Consumer supports them. No markers and no containers, because each column must fit a cell and a drawer, and a Consumer's row validation stays one level deep.
+- **A Row Spec holds only value fields without children:** text-like, number, date, time, boolean, the choice types, lookup, and media or single references where the Consumer supports them. No markers and no containers, because each column must fit a cell and a drawer, and a Consumer's row validation stays one level deep. `reference` is the one exception ([amended](#amended-a-reference-tree-may-be-a-column-fieldkit599)).
 - **The plugin's renderer becomes a full editor** on anker's `DataTable`. Row reordering is added to that component rather than wrapped around it here, which puts an anker release in front of this one (ADR-0014).
 
 ## Amended: a Reference Tree may be a column (fieldkit#599)
@@ -25,6 +25,7 @@ The Operator decided on 2026-12-20, on fieldkit#599, that the rule "a Row Spec h
 
 The exception is the built-in type's alone. A reference-shaped type a Consumer mints with `createReferencePlugin` (ADR-0010) still defaults to the root and a Block Type, and lists `row` itself if it wants a column. Nothing else changes: markers and containers stay out of a Row Spec, and a Reference Spec still may not hold a `reference`.
 
-### Why not keep the rejection
+### Why not the alternatives
 
-contenthub#967 built the column's cell, its popover and its "Edit" into the row drawer for exactly this case, and its Consumers author such columns. Keeping the rejection would have left the cells' Reference behaviour useful only to `single_reference`. Accepting more Specs is a growth of the data contract that ADR-0019 allows, and no stored value changes shape.
+- **Keeping the rejection.** contenthub#967 built the column's cell, its popover and its "Edit" into the row drawer for exactly this case, and its Consumers author such columns. Keeping the rejection would have left the cells' Reference behaviour useful only to `single_reference`. Accepting more Specs is a growth of the data contract that ADR-0019 allows, and no stored value changes shape.
+- **Giving every minted type `row` by default.** A Consumer's reference-shaped type may carry a cell or a control of its own (`toc_reference`, the publishing types) that was never made for a table column; widening its Positions silently would let Specs validate that it cannot draw. It opts in by listing `row`.
