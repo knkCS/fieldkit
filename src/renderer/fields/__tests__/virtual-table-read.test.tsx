@@ -354,7 +354,7 @@ describe("Virtual Table — read mode's View row drawer", () => {
 		).not.toBeInTheDocument();
 	});
 
-	it("falls back to the English line, true of an all-hidden row, when the labels leave it out", async () => {
+	it("falls back to the English line on an all-hidden row", async () => {
 		const user = userEvent.setup();
 		renderRead({
 			schema: [lineItems({}, ALL_CONDITIONED)],
