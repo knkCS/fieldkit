@@ -75,7 +75,9 @@ The Field renders as anker's `DataTable`:
 - **Add row** appends; it disappears once `max_items` rows are stored, and *delete* disappears once only `min_items` are left — the same caps `group` honours.
 - **A drag handle** per row, injected by anker when reordering is offered — that is, everywhere but a read-only Field and SpecForm's read mode.
 
-The Row Spec's resolution, the columns, the paging and the empty state live in `virtual-table-table.tsx`, which this Field and its read mode both draw through, so the two cannot drift.
+- **Reference cells are named a page at a time.** Inside a `FieldKitProvider` whose reference Adapter has `fetch`, the table collects the ids of every Reference cell on the page it shows — a `single_reference`, every level of a `reference` tree — and resolves them in one `useResolvedContentNames` lookup, one `fetch` per batch, rather than one per cell. Its cells read their names from it (`virtual-table-reference-names.tsx`); showing another page resolves that page's ids. A count of several References opens a popover listing their names, and in the edit table only — not read-only, not read mode — it offers **Edit**, which opens that row's drawer.
+
+The Row Spec's resolution, the columns, the paging, the page's Reference names and the empty state live in `virtual-table-table.tsx`, which this Field and its read mode both draw through, so the two cannot drift.
 
 ## Read mode
 
@@ -258,6 +260,14 @@ SpecForm's read mode: the same table, paged, with *View row* opening a row read 
 The Row Spec self-resolved through the Blueprint Adapter, for display.
 
 <Canvas of={Stories.ReadModeLinked} />
+
+### References
+
+<Canvas of={Stories.References} />
+
+### Read Mode, References
+
+<Canvas of={Stories.ReadModeReferences} />
 
 ### Read Mode, Empty
 

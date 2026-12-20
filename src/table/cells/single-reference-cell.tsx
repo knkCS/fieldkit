@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import type { CellProps } from "../../schema/plugin";
 import { asReference } from "../../schema/reference";
 import { ReferenceEntriesCell } from "./reference-cell";
+import type { ReferenceCellEntry } from "./reference-cell-popover";
 
 /**
  * The referenced Content at table density.
@@ -18,11 +19,7 @@ import { ReferenceEntriesCell } from "./reference-cell";
  * `SingleReferenceReadValue`.
  */
 export function SingleReferenceCell({ field, value }: CellProps) {
-	const reference = asReference(value);
-	const id = reference?.id;
-	// One root entry: a Single Reference is a tree of at most one, so it reads
-	// through the same cell the tree Field's does.
-	const entries = useMemo(() => (id ? [{ key: "0", id, depth: 0 }] : []), [id]);
+	const entries = useMemo(() => singleReferenceCellEntries(value), [value]);
 	return (
 		<ReferenceEntriesCell
 			field={field}
@@ -32,3 +29,16 @@ export function SingleReferenceCell({ field, value }: CellProps) {
 	);
 }
 SingleReferenceCell.displayName = "SingleReferenceCell";
+
+/**
+ * A Single Reference's value as the cell lists it: one root entry, or none.
+ * A Single Reference is a tree of at most one, so it reads through the same
+ * cell the tree Field's does. Exported for the table that resolves its page's
+ * names at once, as `referenceCellEntries` is.
+ */
+export function singleReferenceCellEntries(
+	value: unknown,
+): ReferenceCellEntry[] {
+	const id = asReference(value)?.id;
+	return id ? [{ key: "0", id, depth: 0 }] : [];
+}

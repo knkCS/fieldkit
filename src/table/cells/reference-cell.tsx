@@ -18,8 +18,14 @@ import {
 import {
 	CellInteractive,
 	type ReferenceCellEntry,
+	ReferenceCellNamesContext,
 	ReferenceCellPopover,
 } from "./reference-cell-popover";
+
+/** What a cell hands its own lookup when its table already resolved the
+ * names: nothing to ask, so nothing is fetched. One array, so the lookup's
+ * question stays the same one render after render. */
+const NO_IDS: string[] = [];
 
 /**
  * How both Reference cells word a count, so the tree Field and the Single
@@ -105,10 +111,17 @@ function NamedReferencesCell({
 		() => [...new Set(entries.map((entry) => entry.id))],
 		[entries],
 	);
-	const { names, nameState } = useResolvedContentNames(
-		ids,
+	// The table's names where it resolved its page at once (a Virtual
+	// Table), the cell's own lookup otherwise. Hooks cannot be skipped, so the
+	// own lookup is asked for nothing rather than not called.
+	const table = useContext(ReferenceCellNamesContext);
+	const shared = table && ids.every((id) => table.asked.has(id)) ? table : null;
+	const own = useResolvedContentNames(
+		shared ? NO_IDS : ids,
 		field.config.api_accessor,
 	);
+	const names = shared ? shared.names : own.names;
+	const nameState = shared ? shared.stateFor(ids) : own.nameState;
 	const hrefFor = useReferenceHrefFor();
 	const countProps = useReferenceCountProps(typeId, entries.length);
 
@@ -150,22 +163,27 @@ NamedReferencesCell.displayName = "NamedReferencesCell";
  * `ReferenceReadValue`.
  */
 export function ReferenceCell({ field, value }: CellProps) {
-	// A value that is not a list of References is a tree of none — form data is
-	// only as well-formed as whatever produced it, and a cell must render the
-	// empty dash rather than throw or print "[object Object]".
-	const entries = useMemo<ReferenceCellEntry[]>(
-		() =>
-			Array.isArray(value)
-				? readReferenceTree(value).map((row) => ({
-						key: row.key,
-						id: row.reference.id,
-						depth: row.depth,
-					}))
-				: [],
-		[value],
-	);
+	const entries = useMemo(() => referenceCellEntries(value), [value]);
 	return (
 		<ReferenceEntriesCell field={field} typeId="reference" entries={entries} />
 	);
 }
 ReferenceCell.displayName = "ReferenceCell";
+
+/**
+ * A Reference Tree's value as the cell lists it: every Reference, depth-first
+ * in stored order. Exported so a table resolving its page's names at once
+ * collects exactly the ids its cells will look up (`virtual-table-reference-
+ * names.tsx`), rather than a second reading of the value that could differ.
+ */
+export function referenceCellEntries(value: unknown): ReferenceCellEntry[] {
+	// A value that is not a list of References is a tree of none — form data is
+	// only as well-formed as whatever produced it, and a cell must render the
+	// empty dash rather than throw or print "[object Object]".
+	if (!Array.isArray(value)) return [];
+	return readReferenceTree(value).map((row) => ({
+		key: row.key,
+		id: row.reference.id,
+		depth: row.depth,
+	}));
+}

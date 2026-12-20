@@ -20,6 +20,7 @@ import {
 	DEFAULT_VIRTUAL_TABLE_LABELS,
 	type VirtualTableLabels,
 } from "./virtual-table-labels";
+import { VirtualTableReferenceNames } from "./virtual-table-reference-names";
 import {
 	absoluteRowIndex,
 	clampPage,
@@ -222,6 +223,11 @@ export function useRowPaging(
 }
 
 export interface VirtualTableDataTableProps {
+	/** The Virtual Table Field — a failed name lookup is reported against
+	 * it. */
+	field: FieldDef;
+	/** The resolved Row Spec the columns were built from. */
+	rowSpec: FieldDef[];
 	columns: ColumnDef<Record<string, unknown>>[];
 	paging: RowPaging;
 	/** Set only by a table that can be reordered: anker injects the drag
@@ -230,8 +236,12 @@ export interface VirtualTableDataTableProps {
 }
 
 /** anker's `DataTable` as a Virtual Table draws it: one page of its rows, the
- * paging controls, and the empty-state line from the labels. */
+ * paging controls, and the empty-state line from the labels — with the
+ * page's Reference names resolved at once for its cells
+ * (`VirtualTableReferenceNames`). */
 export function VirtualTableDataTable({
+	field,
+	rowSpec,
 	columns,
 	paging,
 	onRowReorder,
@@ -241,23 +251,29 @@ export function VirtualTableDataTable({
 		DEFAULT_VIRTUAL_TABLE_LABELS,
 	);
 	return (
-		<Box>
-			<DataTable
-				columns={columns}
-				data={paging.pageRows}
-				variant="line"
-				emptyState={
-					<Text fontSize="sm" color="fg.muted">
-						{labels.empty}
-					</Text>
-				}
-				total={paging.total}
-				page={paging.page}
-				pageSize={paging.pageSize}
-				onPageChange={paging.setRequestedPage}
-				onRowReorder={onRowReorder}
-			/>
-		</Box>
+		<VirtualTableReferenceNames
+			field={field}
+			rowSpec={rowSpec}
+			pageRows={paging.pageRows}
+		>
+			<Box>
+				<DataTable
+					columns={columns}
+					data={paging.pageRows}
+					variant="line"
+					emptyState={
+						<Text fontSize="sm" color="fg.muted">
+							{labels.empty}
+						</Text>
+					}
+					total={paging.total}
+					page={paging.page}
+					pageSize={paging.pageSize}
+					onPageChange={paging.setRequestedPage}
+					onRowReorder={onRowReorder}
+				/>
+			</Box>
+		</VirtualTableReferenceNames>
 	);
 }
 VirtualTableDataTable.displayName = "VirtualTableDataTable";

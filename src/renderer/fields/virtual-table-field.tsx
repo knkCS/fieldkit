@@ -1,8 +1,8 @@
 import { Button, Flex, IconButton, Stack, Text } from "@chakra-ui/react";
 import { FormField } from "@knkcs/anker/forms";
-import type { ColumnDef } from "@tanstack/react-table";
+import { type ColumnDef, flexRender } from "@tanstack/react-table";
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useMemo, useState } from "react";
 import {
 	useFieldArray,
 	useFormContext,
@@ -13,6 +13,7 @@ import type { VirtualTableSettings } from "../../schema/field-types/virtual-tabl
 import type { FieldProps } from "../../schema/plugin";
 import { mintId } from "../../schema/row-ids";
 import type { Field as FieldDef } from "../../schema/types";
+import { ReferenceCellRowContext } from "../../table/cells/reference-cell-popover";
 import { useFieldTypeLabels } from "../field-type-labels";
 import {
 	DEFAULT_VIRTUAL_TABLE_LABELS,
@@ -209,8 +210,35 @@ function VirtualTableEditor({
 	);
 
 	const rowSpecColumns = useRowSpecColumns(rowSpec);
+	// Each cell is told how to open its row, so a Reference cell's popover
+	// offers "Edit" (name-references-in-a-table AC8): the row's drawer, where
+	// its References are changed as ever. Read-only gives no such way, and its
+	// popovers no "Edit".
+	//
+	// A memo of its own, apart from `columns` below: anker renders a column's
+	// `cell` as a component, so a new wrapper is a new component type and
+	// remounts every cell under it — an open popover closes, a cell's state
+	// goes. `columns` is rebuilt on every change of the form's errors; these
+	// only when the Row Spec, the page or `readOnly` changes.
+	const dataColumns = useMemo(
+		(): ColumnDef<Record<string, unknown>>[] =>
+			readOnly
+				? rowSpecColumns
+				: rowSpecColumns.map((column) => ({
+						...column,
+						cell: (context) => (
+							<RowActionsProvider
+								index={rowIndexOf(context.row.index)}
+								onEdit={setDraft}
+							>
+								{flexRender(column.cell, context)}
+							</RowActionsProvider>
+						),
+					})),
+		[rowSpecColumns, rowIndexOf, readOnly],
+	);
 	const columns = useMemo((): ColumnDef<Record<string, unknown>>[] => {
-		const cols: ColumnDef<Record<string, unknown>>[] = [...rowSpecColumns];
+		const cols: ColumnDef<Record<string, unknown>>[] = [...dataColumns];
 
 		if (hasRowErrors) {
 			// Underscored, as anker underscores its own `_select`: a Row Spec
@@ -277,7 +305,7 @@ function VirtualTableEditor({
 
 		return cols;
 	}, [
-		rowSpecColumns,
+		dataColumns,
 		hasRowErrors,
 		messagesFor,
 		rowIndexOf,
@@ -309,6 +337,8 @@ function VirtualTableEditor({
 			)}
 
 			<VirtualTableDataTable
+				field={field}
+				rowSpec={rowSpec}
 				columns={columns}
 				paging={paging}
 				// Read-only offers no handle at all: the column is injected
@@ -330,3 +360,30 @@ function VirtualTableEditor({
 	);
 }
 VirtualTableEditor.displayName = "VirtualTableEditor";
+
+interface RowActionsProviderProps {
+	/** The row's position in the whole array, not on its page. */
+	index: number;
+	onEdit: (draft: RowDraft) => void;
+	children: ReactNode;
+}
+
+/** Tells a row's cells how to open it — the edit drawer, as the row's pencil
+ * does. Memoised per row, so a cell does not re-render for a new object
+ * that says the same thing. */
+function RowActionsProvider({
+	index,
+	onEdit,
+	children,
+}: RowActionsProviderProps) {
+	const actions = useMemo(
+		() => ({ editRow: () => onEdit({ index }) }),
+		[index, onEdit],
+	);
+	return (
+		<ReferenceCellRowContext.Provider value={actions}>
+			{children}
+		</ReferenceCellRowContext.Provider>
+	);
+}
+RowActionsProvider.displayName = "RowActionsProvider";
